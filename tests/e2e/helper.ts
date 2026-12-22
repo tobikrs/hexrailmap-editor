@@ -1,0 +1,70 @@
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Page } from 'playwright-core';
+import { createServer } from 'vite';
+
+const CHROMIUM = '/usr/bin/chromium';
+/** WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. */
+export const CHROMIUM_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const screenshotDir = fileURLToPath(new URL('./screenshots/', import.meta.url));
+
+export interface App {
+  page: Page;
+  url: string;
+  /** Konsolenfehler und unbehandelte Ausnahmen seit dem Start. */
+  errors: string[];
+  /** Speichert `tests/e2e/screenshots/<name>.png` und gibt den Pfad zurück. */
+  screenshot(name: string): Promise<string>;
+  close(): Promise<void>;
+}
+
+/** Startet Vite auf einem freien Port und öffnet die App in Chromium. */
+export async function startApp(viewport = { width: 1280, height: 800 }): Promise<App> {
+  const cleanup: (() => Promise<void>)[] = [];
+  const close = async () => {
+    const results = await Promise.allSettled(cleanup.splice(0).reverse().map((end) => end()));
+    const failed = results.find((r) => r.status === 'rejected');
+    if (failed) throw failed.reason;
+  };
+
+  try {
+    const server = await createServer({
+      root,
+      logLevel: 'error',
+      server: { host: '127.0.0.1', port: 0 },
+    });
+    cleanup.push(() => server.close());
+    await server.listen();
+    const address = server.httpServer?.address();
+    if (!address || typeof address === 'string') throw new Error('Vite-Server ohne Port');
+    const url = `http://127.0.0.1:${address.port}/`;
+
+    const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
+    cleanup.push(() => browser.close());
+    const page = await browser.newPage({ viewport });
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(url);
+
+    return {
+      page,
+      url,
+      errors,
+      close,
+      async screenshot(name) {
+        await mkdir(screenshotDir, { recursive: true });
+        const path = `${screenshotDir}${name}.png`;
+        await page.screenshot({ path });
+        return path;
+      },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

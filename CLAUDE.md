@@ -8,12 +8,26 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Noch kein Code, kein Detailplan, kein Technik-Stack. Als Nächstes folgt eine eigene Planungssitzung. Build-, Lint- und Testbefehle werden hier ergänzt, sobald es sie gibt.
+Etappe 0 (Fundament) ist fertig: Web-App ohne Server mit Svelte 5, TypeScript und Vite, noch ohne Editor. Plan: [`docs/plan.md`](docs/plan.md), Stand: [`docs/fortschritt.md`](docs/fortschritt.md).
+
+## Befehle
+
+```bash
+npm run dev       # Entwicklungsserver auf http://localhost:5173
+npm run check     # svelte-check
+npm run test      # Unit-Tests
+npm run test:e2e  # Browsertests
+npm run build     # Build nach dist/
+npm run verify    # alles nacheinander, vor jedem Commit
+```
 
 ## Dokumente
 
 - [`docs/anforderungen.md`](docs/anforderungen.md): was das Tool können soll. Vor jeder Planung oder Umsetzung lesen.
 - [`docs/offene-fragen.md`](docs/offene-fragen.md): noch nicht entschiedene Punkte. Nicht stillschweigend selbst festlegen; Entscheidungen dort bzw. in den Anforderungen nachtragen.
+- [`docs/plan.md`](docs/plan.md): freigegebener Plan mit Etappen und verbindlichen Regeln.
+- [`docs/fortschritt.md`](docs/fortschritt.md): erledigte Etappen, Eigenheiten, offene Punkte.
+- [`docs/entscheidungen.md`](docs/entscheidungen.md): selbst getroffene Entscheidungen.
 
 ## Alter Prototyp
 
@@ -21,4 +35,4 @@ Noch kein Code, kein Detailplan, kein Technik-Stack. Als Nächstes folgt eine ei
 
 ## Umgebung
 
-Entwicklung unter WSL2. `node` war bei der Initialisierung (Dezember 2026) in der Shell von Claude Code nicht zu finden; vor dem Aufsetzen eines JavaScript-Projekts prüfen.
+Entwicklung unter WSL2. Node 26 (über nvm), npm und `/usr/bin/chromium` sind vorhanden. Browsertests nutzen dieses Chromium über `playwright-core`, ohne Browser-Download.
