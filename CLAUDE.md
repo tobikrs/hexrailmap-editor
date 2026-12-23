@@ -10,13 +10,13 @@ Dokumentation wird auf Deutsch geschrieben.
 
 ## Stand
 
-Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele sind fertig, ebenso die Rechnung für den geplanten Kartenmodus (noch ohne Oberfläche). Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
+Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus sind fertig. Dem Kartenmodus fehlen noch Regler, Heimatland und Plangröße; bis dahin bleibt der Dialog „Generieren“. Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
 
 ## Aufbau
 
 - `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Spielbarkeits-Check (`check.ts`), Plandatei. Ohne Svelte und Browser.
 - `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende, Kontrollstrecke und Beiblatt, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
-- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan, `live/` rechnet die Vorschau des Kartenmodus in Blöcken (noch ohne Oberfläche). Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
+- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan, `live/` rechnet die Vorschau des Kartenmodus in Blöcken. Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
 - `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
 - `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
 - `beispiele/`: drei Pläne mit PDF, erzeugt mit `node scripts/beispiele.ts`; die App lädt die JSON-Dateien über „Beispiel öffnen“.

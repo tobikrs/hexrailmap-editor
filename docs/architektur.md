@@ -64,6 +64,7 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 - **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
 - **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplement` das Beiblatt.
 - **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten.
+- **`block.ts`**: `blockShapes` und `riverShape` zeichnen für den Kartenmodus einen Block mit den Maßen aus `scene.ts`.
 - **`pdf.ts`**: `renderPdf` läuft auch in Node. `ui/export.ts` lädt Schriften und PDF-Bibliothek erst beim Export.
 - **Maße:** Feld 12,0 mm, verkleinert auf zwei A4-Blätter 11,3 mm. Die Kontrollstrecke misst immer 100 mm. `tests/unit/print.test.ts` misst nach.
 
@@ -96,17 +97,19 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 
 ## Live-Rechnung (`src/geo/live/`)
 
-Rechnet Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern, gedacht für den geplanten Kartenmodus. Noch nutzt sie keine Oberfläche. Spalten und Zeilen sind überall Eingabe.
+Rechnet für den Kartenmodus Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern. Spalten und Zeilen sind überall Eingabe.
 
 | Modul | Aufgabe |
 | --- | --- |
-| `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `frameAt`) |
+| `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `middleOf`, `frameAt`) |
 | `lands.ts`, `coast.ts`, `river-net.ts` | Landmassen, Küstenregel, Flüsse nah dran |
 | `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
 | `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen, Grenzen und Landmassen |
 | `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt |
 | `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
 | `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
+| `plan-worker.ts` | Rechnet den fertigen Plan in einem zweiten Worker; Einstieg ist `src/ui/plan-worker.ts` |
+| `files.ts` | Der zweite Worker holt seine Dateien über den Kachelspeicher des ersten (`MessageChannel`) |
 
 **Ablauf:** `Preview.show({ lattice, from, to })` liefert Blöcke, `planPart` schneidet daraus den Plan, `loadPlanData` und `finishPlan` machen ihn fertig.
 
@@ -121,6 +124,30 @@ Rechnet Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern, gedacht f�
 - `Block.borders` nicht zeichnen: Die Linien enthalten alle Grenzen und weichen vom fertigen Plan ab.
 - `loadPlanData` lädt keine Höhen. In `planSources` trotzdem `elevation: true` angeben, denn die Hügel stammen daraus.
 - Die Nachricht `state` nennt in `error` den Grund eines Fehlers, in `missing` die offenen Blöcke.
+- Die Nachricht `block` nennt in `ms` die Rechenzeit, `null` bei einem Block aus dem Speicher.
+
+## Kartenmodus (`src/ui/`)
+
+Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Spalten und Zeilen kommen aus dem Plan im Editor.
+
+| Modul | Aufgabe |
+| --- | --- |
+| `MapMode.svelte` | Oberfläche, Gesten, Tastatur, Suche, Übernehmen, Quellenangaben, Messwerte |
+| `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
+| `wheel.ts` | Mausrad, Wischen und Spreizen unterscheiden, auch für die Zeichenfläche des Editors |
+| `map-session.svelte.ts` | `MapSession` verbindet Kamera, beide Worker und Zeichenfläche und bestellt den Plan, wenn die Karte ruht |
+| `map-layers.ts`, `paint.ts` | Blöcke als Bilder zwischenspeichern und zeichnen |
+| `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern |
+| `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
+| `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
+
+**Zoomstufen.** Feste Stufen von 213 bis 0,15 km je Feld. Hat ein Plan einen eigenen Maßstab, ersetzt sein Gitter die nächste Stufe (`excerptOfFrame`). So öffnet er deckungsgleich, und Übernehmen ohne Bewegen ändert den Ausschnitt nicht.
+
+**Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zum Ausschnitt passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
+
+**Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch „Generieren“ und die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
+
+**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern.
 
 ## Oberfläche (`src/ui/`)
 
@@ -135,7 +162,7 @@ Rechnet Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern, gedacht f�
 
 Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e -- start`. Importe von TypeScript-Dateien tragen die Endung `.ts`.
 
-- **Browsertests:** `startApp()` in `tests/e2e/helper.ts` startet Entwicklungsserver und Chromium, `errors` sammelt Konsolenfehler. `tests/e2e/map.ts` rechnet Planmaße in Bildschirmpunkte um und liest den gespeicherten Plan. Screenshots landen in `tests/e2e/screenshots/`.
+- **Browsertests:** `startApp()` in `tests/e2e/helper.ts` startet Entwicklungsserver und Chromium, `errors` sammelt Konsolenfehler. `startMapApp()` in `kartenmodus-helfer.ts` beantwortet die Kartendienste aus gespeicherten Daten und kann einzelne ausfallen lassen. `tests/e2e/map.ts` rechnet Planmaße in Bildschirmpunkte um und liest den gespeicherten Plan. Screenshots landen in `tests/e2e/screenshots/`.
 - **WebGL ohne Grafikkarte** braucht die Schalter in `CHROMIUM_ARGS`.
 - **`beispiel-format2` und `beispiel-format3`** in `tests/fixtures/` sind alte Plandateien. Nicht neu erzeugen, sie prüfen die Umwandlung.
 - **Gespeicherte Kartendaten** in `tests/fixtures/` sind zusammen höchstens 10 MB groß.
@@ -153,7 +180,7 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 ### Editor
 
 - Ein bestehender Plan lässt sich nicht vergrößern oder beschneiden.
-- Die Zeichenfläche lässt sich nicht mit der Tastatur bedienen, alles andere schon.
+- Die Zeichenfläche des Editors lässt sich nicht mit der Tastatur bedienen, alles andere schon.
 - Zwei Fenster teilen sich eine Sicherung, der zuletzt geänderte Plan gewinnt, mit Meldung.
 - Auf sehr großen Plänen reagiert das Malen träge: je Mausbewegung rund 0,05 s beim Standardplan, 0,44 s bei 120 × 80 Feldern (Chromium ohne Grafikkarte).
 - Wird eine Grenze im Spielfeld radiert, bleiben ihre blassen Stücke am Kartenrand stehen.
@@ -187,3 +214,11 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Die Regler für Hügel und Flüsse wirken noch nicht, gerechnet wird mit 100 %.
 - In dünn besiedelten Gegenden bleiben einige Nummern frei, weil weniger Kacheln nachgeladen werden als im Dialog.
 - Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.
+
+### Kartenmodus
+
+- Er rechnet ohne Heimatland und mit den Reglern auf 100 %. Ein Plan mit abgegrenztem Ausland hat nach dem Übernehmen keine Grenzen mehr.
+- Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
+- Nach dem Anhalten dauert es ein bis zwei Sekunden bis zum fertigen Plan, beim ersten Öffnen ohne gespeicherte Daten rund fünf.
+- Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
+- Bildrate und Blockzeit sind nur ohne Grafikkarte gemessen. Mit nachgebildeter Grafikkarte, wie in den Browsertests, ruckelt das Schieben stark.

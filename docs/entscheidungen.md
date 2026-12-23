@@ -211,3 +211,25 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Der fertige Plan lädt keine Höhen,** denn er übernimmt die Hügel der Vorschau.
 - **Fällt der Höhendienst aus, bleibt die Vorschau stehen** und nennt den Grund. Ohne Höhen gäbe es Blöcke ohne Hügel, die sich später ändern.
 - **Einzelne Flusskanten zwischen zwei Gewässern entfallen** ab 9 km je Feld auch in der Vorschau, wie im Generator.
+
+## Kartenmodus
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Der blaue Rahmen steht fest, die Karte wandert darunter,** im Vollbild. Tempo und Handhabung sollen dem Spike entsprechen.
+- **Beim Verschieben und Anhalten springt nichts.** Ausgenommen bleiben einzelne Küstenfelder und kleine Inseln unter 9 km je Feld.
+- **Um den Rahmen liegen blasse Felder, nicht die echte Karte.** Der letzte Plan bleibt liegen, bis der nächste fertig ist.
+- **Keine Staatsgrenzen,** solange kein Heimatland wählbar ist.
+
+### Selbst entschieden
+
+- **Zwei Worker:** einer für die Vorschau, einer für den fertigen Plan. Sonst stockt das Bild, während Orte berechnet werden. Beide teilen sich den Kachelspeicher und die sechs Abrufleitungen.
+- **Ein Hinweis statt einer Rückfrage** vor dem Ersetzen eines bearbeiteten Plans. Übernehmen lässt sich rückgängig machen, der alte Plan liegt zusätzlich unter „Frühere Pläne“.
+- **Was „von Hand bearbeitet“ heißt:** Der Plan weicht von dem ab, was Kartenmodus, „Generieren“ oder ein Beispiel geliefert haben. Umbenennen zählt nicht.
+- **Ohne Kartenbezug** beginnt der Kartenmodus an der zuletzt besuchten Stelle, sonst über Deutschland.
+- **Titel des übernommenen Plans:** der gesuchte Ort, wenn er im Rahmen liegt, sonst der bisherige, solange die alte Mitte im Rahmen liegt, sonst keiner.
+- **Die Eingabetaste vor dem fertigen Plan** merkt das Übernehmen vor und führt es aus, sobald der Plan da ist.
+- **Liegt der letzte Plan neben dem Rahmen,** zeigt er seinen blassen Kartenrand nicht; er stünde als Streifen auf echten Feldern.
+- **Pfeiltasten** schieben um ein Feld, senkrecht um zwei Reihen, damit man wieder auf Feldern landet; mit Umschalt um acht.
+- **Zur Suche und zum Zurückspringen** geht die Karte sofort an die neue Stelle, ohne Flug.
+- **Messwerte mit Taste M** in der App, damit Bildrate und Blockzeit im eigenen Browser messbar sind.

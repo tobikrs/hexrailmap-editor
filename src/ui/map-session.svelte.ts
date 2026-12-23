@@ -2,8 +2,8 @@
  * Verbindet im Kartenmodus Kamera, Vorschau-Worker, Plan-Worker und Zeichenfläche. Die Oberfläche
  * ruft je Bildschirmbild `frame` auf und liest den Stand.
  */
-import { boardSize, type Point } from '../core/hex.ts';
-import type { Plan } from '../core/plan.ts';
+import { boardSize, vertexPoint, type Point } from '../core/hex.ts';
+import { createPlan, type Plan } from '../core/plan.ts';
 import { blocksIn, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Stats } from '../geo/generate/index.ts';
 import { planPart } from '../geo/live/plan.ts';
@@ -11,9 +11,12 @@ import type { PlanMessage, PlanRequest } from '../geo/live/plan-worker.ts';
 import type { LiveMessage } from '../geo/live/preview.ts';
 import type { TileStats } from '../geo/live/tile-store.ts';
 import type { LiveRequest } from '../geo/live/worker.ts';
+import { outline } from '../render/outline.ts';
+import { polygon } from '../render/shapes.ts';
 import { COLOR_STYLE } from '../render/style.ts';
 import { excerptKey, type Excerpt, type FrameBox, type MapCamera } from './map-camera.ts';
 import { BlockLayers } from './map-layers.ts';
+import { tracePath } from './paint.ts';
 
 /** Fertiger Plan zu einem Ausschnitt. */
 export interface Settled {
@@ -57,6 +60,8 @@ export class MapSession {
   held = false;
 
   readonly #layers = new BlockLayers((lattice) => this.#send({ type: 'forget', lattice }));
+  /** Umriss aller Spielfelder in mm ab der Planecke, ohne den blassen Kartenrand. */
+  readonly #fields = new Path2D();
   #live: Worker | null = null;
   #planner: Worker | null = null;
   #screen: Screen = { width: 0, height: 0, dpr: 1 };
@@ -80,6 +85,7 @@ export class MapSession {
     this.cols = cols;
     this.rows = rows;
     this.#calm = calm;
+    for (const loop of outline(createPlan(cols, rows), () => true)) tracePath(this.#fields, polygon(loop.map(vertexPoint)));
     this.start();
   }
 
@@ -275,16 +281,25 @@ export class MapSession {
     this.#drawFrame(now, context);
   }
 
-  /** Der letzte Plan bleibt liegen und wandert mit der Karte, bis der nächste fertig ist. */
+  /**
+   * Der letzte Plan bleibt liegen und wandert mit der Karte, bis der nächste fertig ist. Seinen
+   * Kartenrand zeigt er nur, solange er genau im Rahmen liegt: Daneben stünde er als blasser Streifen
+   * auf echten Feldern.
+   */
   #drawPlan(now: number, context: CanvasRenderingContext2D, lattice: Lattice, snap: number | null): void {
     const size = boardSize(this.cols, this.rows);
+    const here = this.camera.moving ? '' : excerptKey(this.camera.excerpt);
     const paint = (plan: Settled, alpha: number) => {
       if (plan.excerpt.lattice.id !== lattice.id) return;
       const at = this.camera.planPlacement(plan.excerpt);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
+      context.save();
+      context.translate(round(at.x), round(at.y));
+      context.scale(at.pxPerMm, at.pxPerMm);
+      if (plan.key !== here) context.clip(this.#fields);
       context.globalAlpha = alpha;
-      context.drawImage(plan.image, round(at.x), round(at.y), size.width * at.pxPerMm, size.height * at.pxPerMm);
-      context.globalAlpha = 1;
+      context.drawImage(plan.image, 0, 0, size.width, size.height);
+      context.restore();
     };
     if (!this.settled) return;
     const age = this.#calm ? 1 : Math.min(1, (now - this.settled.since) / FADE);

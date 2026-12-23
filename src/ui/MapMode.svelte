@@ -542,7 +542,14 @@
     min-width: 0;
     padding: 0;
     border: 0;
+    outline: none;
     background: none;
+  }
+  /* Den Fokus zeigt die ganze Pille, nicht ein Kasten darin. */
+  form:focus-within {
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 8px 24px -10px rgb(22 22 26 / 0.28);
   }
   form button {
     border-radius: 99px;
