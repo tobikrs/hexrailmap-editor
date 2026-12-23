@@ -2,16 +2,17 @@
  * Verbindet im Kartenmodus Kamera, Vorschau-Worker, Plan-Worker und Zeichenfläche. Die Oberfläche
  * ruft je Bildschirmbild `frame` auf und liest den Stand.
  */
-import { boardSize, type Point } from '../core/hex.ts';
+import { boardSize, HEX_RADIUS, type Point } from '../core/hex.ts';
 import type { Plan } from '../core/plan.ts';
-import { blocksIn, type BlockRange, type Lattice } from '../geo/live/grid.ts';
+import { BLOCK_HEIGHT, blocksIn, metersAt, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Stats } from '../geo/generate/index.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
 import { planPart } from '../geo/live/plan.ts';
 import type { PlanMessage, PlanRequest } from '../geo/live/plan-worker.ts';
-import type { CountryChoice, LiveMessage } from '../geo/live/preview.ts';
+import type { CountryChoice, LiveMessage, PlanArea } from '../geo/live/preview.ts';
 import type { TileStats } from '../geo/live/tile-store.ts';
 import type { CountriesMessage, LiveRequest } from '../geo/live/worker.ts';
+import { borderPen } from '../render/scene.ts';
 import { COLOR_STYLE } from '../render/style.ts';
 import { excerptKey, type Excerpt, type FrameBox, type MapCamera } from './map-camera.ts';
 import { BlockLayers, FADE_IN } from './map-layers.ts';
@@ -68,7 +69,7 @@ export class MapSession {
   #planner: Worker | null = null;
   #screen: Screen = { width: 0, height: 0, dpr: 1 };
   #box: FrameBox = { x: 0, y: 0, width: 0, height: 0 };
-  #options: GenerateOptions = DEFAULT_OPTIONS;
+  #options = $state.raw<GenerateOptions>(DEFAULT_OPTIONS);
   readonly #questions = new Map<number, (countries: CountryChoice[] | null) => void>();
   #questionCount = 0;
   #asked = '';
@@ -140,28 +141,38 @@ export class MapSession {
   }
 
   /**
-   * Alle Blöcke verwerfen, auch verdeckte, sonst erschienen sie später mit alten Einstellungen. Die
-   * neue Nummer sagt es dem Worker und sortiert aus, was noch unterwegs ist.
+   * Alle Blöcke für ungültig erklären, sichtbare bleiben bis zum Ersatz stehen. Die neue Nummer sagt
+   * es dem Worker und sortiert aus, was noch unterwegs ist.
    */
   #discard(): void {
-    this.#layers.clear();
+    if (this.#screen.width > 0) {
+      this.#layers.expire(this.camera.lattice.id, this.camera.visibleBlocks(this.#screen));
+    } else this.#layers.clear();
     this.#version++;
     this.#under = null;
     this.#asked = '';
     this.#dirty = true;
   }
 
-  /** Länder unter dem Rahmen, die als Heimat zur Wahl stehen; `null`, wenn sie sich nicht laden ließen. */
-  countries(): Promise<CountryChoice[] | null> {
+  /**
+   * Länder unter dem Rahmen oder in `area`, die als Heimat zur Wahl stehen; `null`, wenn sie sich
+   * nicht laden ließen.
+   */
+  countries(area: PlanArea = { ...this.camera.excerpt, cols: this.cols, rows: this.rows }): Promise<CountryChoice[] | null> {
     if (!this.#live) return Promise.resolve(null);
     const id = ++this.#questionCount;
-    this.#send({ type: 'countries', id, area: { ...this.camera.excerpt, cols: this.cols, rows: this.rows } });
+    this.#send({ type: 'countries', id, area });
     return new Promise((resolve) => this.#questions.set(id, resolve));
   }
 
   /** Bisher gezeichnete Blockbilder. */
   get blockImages(): number {
     return this.#layers.rendered;
+  }
+
+  /** Überall, wo man hinsieht, steht ein Block, wenn auch vielleicht noch der alte. */
+  get covered(): boolean {
+    return this.#layers.covers(this.camera.lattice.id, this.camera.visibleBlocks(this.#screen), performance.now());
   }
 
   /** Die Vorschau hat alles geschickt, was zu sehen ist. */
@@ -195,6 +206,7 @@ export class MapSession {
   restart(): void {
     this.stop();
     this.#discard();
+    this.#layers.clear();
     this.#job = this.#previous = null;
     this.settled = null;
     this.#planError = null;
@@ -267,7 +279,11 @@ export class MapSession {
     }
     if (message.version !== this.#version) return;
     if (message.type === 'block') {
-      this.#layers.add(message.lattice, message.block);
+      const { lattice } = this.camera;
+      // Die Stärke richtet sich nach dem Maßstab, wie im fertigen Plan.
+      const geo = { lat: 0, lon: 0, metersPerField: metersAt(lattice, Math.round((message.block.y * BLOCK_HEIGHT) / ROW_MM)) };
+      const { width, color } = borderPen({ geo }, COLOR_STYLE);
+      this.#layers.add(message.lattice, message.block, { width, color });
       if (message.ms !== null) this.blockTimes.push(message.ms);
       this.#dirty = true;
       return;
@@ -380,11 +396,11 @@ export class MapSession {
    */
   #drawPlan(now: number, context: CanvasRenderingContext2D, lattice: Lattice, snap: number | null): void {
     const size = boardSize(this.cols, this.rows);
-    const here = this.camera.moving ? '' : this.#key();
+    const here = this.camera.moving ? '' : excerptKey(this.camera.excerpt);
     const paint = (plan: Settled, alpha: number) => {
       const at = this.camera.planPlacement(plan.excerpt);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
-      const image = plan.key === here ? plan.image.full : plan.image.bare;
+      const image = excerptKey(plan.excerpt) === here ? plan.image.full : plan.image.bare;
       context.globalAlpha = alpha;
       context.drawImage(image, round(at.x), round(at.y), size.width * at.pxPerMm, size.height * at.pxPerMm);
       context.globalAlpha = 1;
@@ -472,6 +488,7 @@ const close = ({ full, bare }: PlanImages): void => {
   bare.close();
 };
 
+const ROW_MM = 1.5 * HEX_RADIUS;
 const DESK = '#e9e9ee';
 const VEIL = 'rgb(240 240 243 / 0.58)';
 const GLEAM = '#a9dcff';

@@ -3,17 +3,19 @@
  * Raster, Schraffen und Umrisse. Flüsse liegen über allen Blöcken und kommen gesondert.
  */
 import {
+  edgeFields,
   edgeVertices,
   fieldCenter,
   fieldEdge,
   fieldVertices,
+  HEX_MM,
   neighbor,
   vertexPoint,
   type EdgeKey,
   type Point,
 } from '../core/hex.ts';
 import { isWater, type Terrain } from '../core/plan.ts';
-import { BLOCK_FIELDS, fieldInBlock } from '../geo/live/grid.ts';
+import { BLOCK_FIELDS, blockOf, fieldInBlock, indexInBlock } from '../geo/live/grid.ts';
 import type { Block } from '../geo/live/live-map.ts';
 import { hachureSegments, RIVER_WIDTH, waveSegments } from './scene.ts';
 import { line, polygon, type Segment, type Shape } from './shapes.ts';
@@ -72,4 +74,27 @@ export function blockShapes(block: Block, lookup: TerrainLookup): Shape[] {
 export function riverShape(edges: readonly EdgeKey[]): Shape {
   const path = edges.flatMap((edge) => line(...(edgeVertices(edge).map(vertexPoint) as [Point, Point])));
   return { type: 'path', path, stroke: COLOR_STYLE.river, width: RIVER_WIDTH };
+}
+
+/**
+ * Die Grenzkanten eines Blocks. Auf einem Fluss hat dieser Vorrang, die Grenze säumt ihn auf der
+ * Seite des Auslands, wie im fertigen Plan.
+ */
+export function borderShape(block: Block, { width, color }: { width: number; color: string }): Shape {
+  const rivers = new Set(block.rivers);
+  const shift = (RIVER_WIDTH + width) / 2;
+  const path = block.borders.flatMap((edge) => {
+    const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
+    if (!rivers.has(edge) || !block.abroad) return line(a, b);
+    const [first, second] = edgeFields(edge);
+    // Eines der beiden Felder gehört sicher zu diesem Block; das andere liegt jeweils gegenüber.
+    const inside = blockOf(first).x === block.x && blockOf(first).y === block.y;
+    const [own, other] = inside ? [first, second] : [second, first];
+    const target = block.abroad[indexInBlock(own)] ? own : other;
+    const c = fieldCenter(target.col, target.row);
+    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * shift;
+    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * shift;
+    return line({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy });
+  });
+  return { type: 'path', path, stroke: color, width };
 }

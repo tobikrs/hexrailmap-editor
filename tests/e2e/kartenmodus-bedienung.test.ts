@@ -121,7 +121,7 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: 20_000 });
   expect(await mode().getAttribute('data-state')).toBe('error');
   // Im Fehlerfall steht an der Stelle von „Übernehmen“ der neue Versuch, der Rahmen bleibt stehen.
-  expect(await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).count()).toBe(0);
+  expect(await page.getByRole('button', { name: 'Neuen Plan anlegen' }).count()).toBe(0);
   const frame = await mode().getAttribute('data-frame');
   app.down(null);
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
@@ -163,4 +163,5 @@ test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
   while ((await meters()) < 100_000) await zoom('-');
   await page.keyboard.press('Escape');
   await closed();
-});
+  // Zwanzig Stufen mit je einem Plan: allein rund 60 s, neben den anderen Testdateien mehr.
+}, 180_000);

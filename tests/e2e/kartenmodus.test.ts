@@ -65,9 +65,9 @@ test('Ort suchen und übernehmen', async () => {
   await page.getByTestId('kartenstatus').getByText(/^Plan fertig: \d+ Orte?, /).waitFor();
   await app.screenshot('kartenmodus');
 
-  await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
+  await page.getByRole('button', { name: 'Neuen Plan anlegen' }).click();
   await closed();
-  await page.getByText(/^Ausschnitt übernommen: /).waitFor();
+  await page.getByText('Dein Plan ist da. Zurück zum Ausschnitt führt die Taste K.').waitFor();
   const plan = await savedPlan(page);
   expectSamePlace(plan.geo!, there.geo);
   expect(plan.title).toBe('Ostfriesland');
@@ -105,10 +105,13 @@ test('Vor dem Ersetzen eines bearbeiteten Plans kommt ein Hinweis', async () => 
   await page.reload();
 
   await open();
-  await page.getByTestId('handarbeit').getByText(/Dein Plan ist bearbeitet/).waitFor();
+  await page.getByTestId('handarbeit').getByText(/Ersetzt deine Änderungen/).waitFor();
+  const start = await shown();
+  await page.keyboard.press('ArrowRight');
+  await moved(start.key);
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
   await closed();
-  await page.getByText(/Frühere Pläne/).waitFor();
+  await page.getByText(/^Dein Plan ist da/).waitFor();
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   expect((await savedPlan(page)).terrain).toEqual(edited.terrain);
 });

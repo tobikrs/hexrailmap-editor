@@ -120,6 +120,22 @@ test.each(CHANGES)('%s innerhalb eines Bildes hin und zurück: Die Umgebung blei
   expect(again.images).toBeGreaterThanOrEqual(20);
 });
 
+test.each(CHANGES)('%s: Die alten Blöcke bleiben stehen, bis die neuen da sind', async (_, there) => {
+  expect(await settle()).toMatchObject({ ready: true });
+  const uncovered = await app.page.evaluate(`(async () => {
+    const { session, frame } = window.probe;
+    (${there.toString()})(session);
+    let bare = 0;
+    const began = performance.now();
+    do {
+      await frame();
+      if (!session.covered) bare++;
+    } while (!(session.current && session.loaded) && performance.now() - began < 20000);
+    return bare;
+  })()`);
+  expect(uncovered).toBe(0);
+});
+
 test('Regler wirken auf Plan und Vorschau, die übrigen Einstellungen nur auf den Plan', async () => {
   const change = (options: Partial<GenerateOptions>) =>
     app.page.evaluate((options) => (window as unknown as ProbeWindow).probe.session.change(options), options);

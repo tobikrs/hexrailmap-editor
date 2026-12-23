@@ -153,7 +153,7 @@ export function borderStrength(geo: GeoReference | undefined): number {
  * Strich der Grenze, im Spielfeld und am Kartenrand. Ganz verschwindet sie nie, denn über sie darf
  * nicht gebaut werden.
  */
-export function borderPen(plan: Plan, style: MapStyle): { width: number; color: string; rim: string } {
+export function borderPen(plan: Pick<Plan, 'geo'>, style: MapStyle): { width: number; color: string; rim: string } {
   const strength = borderStrength(plan.geo);
   const share = 0.15 + 0.85 * strength;
   return {

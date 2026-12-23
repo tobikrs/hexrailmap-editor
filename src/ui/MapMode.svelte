@@ -1,17 +1,21 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
-  import { cornerFor, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
+  import { cornerFor, fieldUnder, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
+  import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
   import { needs } from '../geo/live/live-map.ts';
   import { GeoLoadError } from '../geo/load.ts';
   import { lonLatToWorld, nominalKm, projectionOf, toMm, worldPerMmOf, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
   import { MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
+  import type { CountryChoice } from '../geo/live/preview.ts';
   import { browserServices } from './browser-services.ts';
   import type { Editor } from './editor.svelte.ts';
+  import { isBlank } from './hand-work.ts';
   import Icon from './Icon.svelte';
   import { excerptKey, excerptOfFrame, fitFrame, MapCamera, type Excerpt } from './map-camera.ts';
   import { blockSummary, frameSummary, measureRun } from './map-measure.ts';
+  import MapSettings from './MapSettings.svelte';
   import { MapSession, pointIn } from './map-session.svelte.ts';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
@@ -20,11 +24,34 @@
   const GERMANY = { lat: 51.2, lon: 10.3, metersPerField: 38_000 };
   /** Tastatur mit Umschalt: so viele Felder auf einmal. */
   const LEAP = 8;
+  /** So lange ruht ein Regler, bevor gerechnet wird. */
+  const PAUSE = 150;
+  /** Links die Spalte mit den Einstellungen (272 Punkte samt Rand), rechts die Zoomknöpfe; wie im CSS. */
+  const SIDE_LEFT = 296;
+  const SIDE_RIGHT = 64;
 
   // Der Rahmen hat die Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
   const { cols, rows } = untrack(() => editor.plan);
   const board = boardSize(cols, rows);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Beides steht beim Öffnen fest und ändert sich nicht: Die Leiste unten bleibt gleich hoch.
+  const origin = untrack(() => editor.plan);
+  const placed = origin.geo !== undefined;
+  const warning = untrack(() =>
+    placed ? (editor.handWork ? 'hand' : null) : isBlank(origin) ? null : 'drawn',
+  );
+  const heading = placed ? 'Ausschnitt ändern' : 'Aus echter Landschaft';
+
+  /** Womit der Kartenmodus beginnt; bei älteren Plänen mit Grenzen kommt das Heimatland noch dazu. */
+  let initial: GenerateOptions = { ...DEFAULT_OPTIONS, ...origin.settings };
+  /** Was in der Spalte steht; die Sitzung folgt nach kurzer Ruhe. */
+  let options = $state.raw<GenerateOptions>(initial);
+  let abroad = $state(initial.home !== null || (!origin.settings && origin.borders.size > 0));
+  let inFrame = $state.raw<CountryChoice[] | null>(null);
+  let names = $state.raw<ReadonlyMap<string, string>>(new Map());
+  /** Ausschnitt beim Öffnen, um Unverändertes zu erkennen. */
+  let startKey = '';
 
   let dialog: HTMLDialogElement;
   let surface: HTMLDivElement;
@@ -52,7 +79,7 @@
 
   const status = $derived(session?.status ?? 'loading');
   const settled = $derived(session?.settled ?? null);
-  const handWork = $derived(editor.handWork);
+  const notes = $derived(settled?.notes ?? []);
 
   const length = (meters: number): string =>
     meters >= 10_000
@@ -137,6 +164,7 @@
     surface.focus();
     return () => {
       cancelAnimationFrame(request);
+      clearTimeout(timer);
       run?.abort();
       // Ohne Bezug zur Erde öffnet der nächste Besuch wieder an dieser Stelle.
       if (here) editor.mapSpot = { lat: here.frame.lat, lon: here.frame.lon, metersPerField: here.frame.metersPerField };
@@ -147,7 +175,7 @@
   // Rahmen und Zeichenfläche folgen dem Fenster.
   $effect(() => {
     if (width === 0 || height === 0 || headerHeight === 0 || footerHeight === 0) return;
-    const insets = { top: headerHeight + 8, right: 76, bottom: footerHeight + 8, left: 76 };
+    const insets = { top: headerHeight + 8, right: SIDE_RIGHT, bottom: footerHeight + 8, left: SIDE_LEFT };
     const screen = { width, height, dpr: Math.min(2, devicePixelRatio || 1) };
     const box = fitFrame(screen, insets, cols, rows);
     untrack(() => {
@@ -157,8 +185,82 @@
       if (!session) {
         const camera = new MapCamera({ cols, rows, box, start: startExcerpt(), calm });
         session = new MapSession(camera, cols, rows, calm);
+        session.change(initial);
+        startKey = excerptKey(camera.excerpt);
+        // Ein älterer Plan mit Grenzen weiß nicht, welches Land gemeint war: das in der Mitte.
+        if (abroad && initial.home === null) void chooseMiddle(true);
       }
       session.resize(screen, box);
+    });
+  });
+
+  // ---------- Einstellungen ----------
+
+  let pending: Partial<GenerateOptions> = {};
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function change(changes: Partial<GenerateOptions>): void {
+    taking = false;
+    const next = { ...options, ...changes };
+    next.home = next.home?.length ? next.home : null;
+    options = next;
+    pending = { ...pending, ...changes };
+    clearTimeout(timer);
+    timer = setTimeout(commit, PAUSE);
+  }
+
+  /** Was noch wartet, gleich an die Sitzung geben. */
+  function commit(): void {
+    clearTimeout(timer);
+    if (Object.keys(pending).length > 0) session?.change(pending);
+    pending = {};
+  }
+
+  function setAbroad(on: boolean): void {
+    abroad = on;
+    if (on) void chooseMiddle(false);
+    else change({ home: null });
+    commit();
+  }
+
+  /** Das Land in der Rahmenmitte; liegt dort Wasser, das nächste drumherum. */
+  async function chooseMiddle(fromPlan: boolean): Promise<void> {
+    if (!session) return;
+    const { lattice, corner } = session.camera.excerpt;
+    for (let reach = 0; reach < Math.max(cols, rows) / 2; reach = 2 * reach + 1) {
+      const size = 2 * reach + 1;
+      const first = fieldUnder(corner, (cols >> 1) - reach, (rows >> 1) - reach);
+      const found = await session.countries({ lattice, corner: first, cols: size, rows: size });
+      if (!found) return;
+      const [country] = found;
+      if (!country) continue;
+      // Inzwischen kann jemand selbst gewählt oder abgeschaltet haben.
+      if (!abroad || options.home !== null) return;
+      names = new Map([...names, [country.id, country.name]]);
+      if (fromPlan) initial = { ...initial, home: [country.id] };
+      change({ home: [country.id] });
+      commit();
+      return;
+    }
+  }
+
+  let listed = '';
+  // Die Länderliste ändert sich nur im Stillstand.
+  $effect(() => {
+    if (!session || !abroad || !here || status === 'moving') return;
+    const asked = here.key;
+    untrack(() => {
+      if (asked === listed) return;
+      listed = asked;
+      void session!.countries().then((found) => {
+        if (asked !== listed) return;
+        if (!found) {
+          listed = '';
+          return;
+        }
+        inFrame = found;
+        names = new Map([...names, ...found.map(({ id, name }) => [id, name] as const)]);
+      });
     });
   });
 
@@ -252,26 +354,29 @@
     return old.geo && inside(old.geo) ? old.title : '';
   }
 
+  /** Gleicher Ausschnitt und gleiche Einstellungen wie beim Öffnen: Dann bleibt der Plan samt Handarbeit. */
+  function unchanged(): boolean {
+    if (!placed || !session) return false;
+    const sorted = ({ home, ...rest }: Readonly<GenerateOptions>) => JSON.stringify({ ...rest, home: home && [...home].sort() });
+    return excerptKey(session.camera.excerpt) === startKey && sorted(session.options) === sorted(initial);
+  }
+
   function apply(): void {
     const made = session?.current;
     if (!made) return;
-    const replaced = editor.handWork;
     const frame = frameAt(made.excerpt.lattice, made.excerpt.corner, cols, rows);
     editor.replace({ ...made.plan, title: titleFor(frame) }, 'Ausschnitt übernehmen');
     editor.markPristine();
     editor.filePlan = null;
-    const note = made.notes[0] ? ` ${made.notes[0]}` : '';
-    editor.notify(
-      replaced
-        ? `Ausschnitt übernommen. Dein bearbeiteter Plan liegt unter „Datei“ > „Frühere Pläne“, Strg + Z holt ihn zurück.${note}`
-        : `Ausschnitt übernommen: ${summary}.${note}`,
-    );
+    editor.notify('Dein Plan ist da. Zurück zum Ausschnitt führt die Taste K.');
     dialog.close();
   }
 
   function accept(): void {
     if (!session) return;
-    if (session.current) apply();
+    commit();
+    if (unchanged()) dialog.close();
+    else if (session.current) apply();
     else if (status !== 'error') taking = true;
   }
 
@@ -340,7 +445,7 @@
 <dialog
   bind:this={dialog}
   class="mapmode"
-  aria-label="Karte verschieben"
+  aria-label={heading}
   data-testid="kartenmodus"
   data-state={status}
   data-lattice={here?.lattice.id}
@@ -410,6 +515,22 @@
     <span></span>
   </header>
 
+  <div class="column">
+    <div class="card">
+      <MapSettings
+        {heading}
+        {options}
+        {abroad}
+        {inFrame}
+        {names}
+        {notes}
+        onchange={change}
+        oncommit={commit}
+        onabroad={setAbroad}
+      />
+    </div>
+  </div>
+
   <div class="card zoom" role="group" aria-label="Zoom">
     <button type="button" class="quiet icon" aria-label="Näher heran" title="Näher heran (+)" onclick={() => zoom(1)}><Icon name="plus" /></button>
     <button type="button" class="quiet icon" aria-label="Weiter weg" title="Weiter weg (−)" onclick={() => zoom(-1)}><Icon name="minus" /></button>
@@ -455,9 +576,13 @@
             {/if}
           </p>
         </div>
-        {#if handWork}
+        {#if warning === 'hand'}
           <p class="alert warning" data-testid="handarbeit">
-            <Icon name="warning" /><span>Dein Plan ist bearbeitet. Übernehmen ersetzt ihn, Strg + Z holt ihn zurück.</span>
+            <Icon name="warning" /><span>Ersetzt deine Änderungen. Der alte Plan bleibt unter „Frühere Pläne“.</span>
+          </p>
+        {:else if warning === 'drawn'}
+          <p class="alert drawn" data-testid="gezeichnet">
+            <Icon name="file" /><span>Dein gezeichneter Plan bleibt unter „Datei“ &gt; „Frühere Pläne“.</span>
           </p>
         {/if}
       </div>
@@ -467,7 +592,7 @@
         title={status === 'error' ? 'Die Kartendaten noch einmal laden' : 'Diesen Ausschnitt als Plan übernehmen (Eingabetaste)'}
         onclick={() => (status === 'error' ? session?.retry() : accept())}
       >
-        {status === 'error' ? 'Erneut versuchen' : taking ? 'Plan wird fertig …' : 'Ausschnitt übernehmen'}
+        {status === 'error' ? 'Erneut versuchen' : taking ? 'Plan wird fertig …' : placed ? 'Ausschnitt übernehmen' : 'Neuen Plan anlegen'}
       </button>
     </div>
     <!-- Kurz in der Ecke; alles Weitere, etwa zu den Höhen, auf Klick. -->
@@ -525,15 +650,15 @@
       0 0 0 1px rgb(22 22 26 / 0.06),
       0 8px 24px -10px rgb(22 22 26 / 0.28);
   }
+  /* Kopf und Fuß stehen mittig über und unter dem Rahmen, neben der Spalte. */
   header {
     position: absolute;
     top: 0;
     right: 0;
     left: 0;
-    display: grid;
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, 36rem) minmax(0, 1fr);
-    gap: var(--s3);
-    padding: var(--s2);
+    display: flex;
+    justify-content: center;
+    padding: var(--s2) 4rem var(--s2) 18.5rem;
     pointer-events: none;
   }
   header > *,
@@ -541,14 +666,32 @@
     pointer-events: auto;
   }
   .cancel {
-    justify-self: start;
-    align-self: start;
+    position: absolute;
+    top: var(--s2);
+    left: var(--s2);
     min-height: 2.75rem;
     padding: 0 var(--s4);
     border-radius: 99px;
   }
   .search {
     position: relative;
+    width: min(36rem, 100%);
+  }
+  .column {
+    position: absolute;
+    top: 3.75rem;
+    bottom: var(--s2);
+    left: var(--s2);
+    display: flex;
+    flex-direction: column;
+    width: 17rem;
+    pointer-events: none;
+  }
+  .column > .card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    pointer-events: auto;
   }
   form {
     display: flex;
@@ -606,7 +749,7 @@
   .meter {
     position: absolute;
     top: 4rem;
-    left: var(--s2);
+    right: 4rem;
     display: grid;
     gap: var(--s2);
     width: 24rem;
@@ -629,9 +772,9 @@
   }
   footer {
     position: absolute;
-    right: 0;
+    right: 4rem;
     bottom: 0;
-    left: 0;
+    left: 18.5rem;
     display: grid;
     justify-items: center;
     gap: var(--s1);
@@ -692,6 +835,9 @@
   .bar .alert {
     font-size: var(--text-s);
   }
+  .bar .drawn :global(svg) {
+    color: var(--muted);
+  }
   .accept {
     min-height: 2.75rem;
     min-width: 13rem;
@@ -748,13 +894,5 @@
   }
   .sources li + li {
     margin-top: var(--s1);
-  }
-  /* Neben der Karte unten ist in breiten Fenstern Platz; dann kostet die Zeile keine Höhe. */
-  @media (min-width: 90rem) {
-    .credits {
-      position: absolute;
-      right: var(--s2);
-      bottom: var(--s2);
-    }
   }
 </style>
