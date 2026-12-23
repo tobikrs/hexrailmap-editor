@@ -18,7 +18,6 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 
 ### Selbst entschieden
 
-- **Eine Nummer je Ort.** Das Original kennt Orte mit mehreren Nummern; das Datenmodell sieht das nicht vor.
 - **Seen heller als das Meer**, weiße Fährlinien mit dunklem Saum, damit sie auch über Land zu sehen sind.
 - **ß wird auf der Karte zu ẞ**, nicht zu SS.
 - **Sonderziele heißen S1–S6** und sind gefüllte rote Sechsecke. So sind sie nicht mit Würfelnummern zu verwechseln.
@@ -51,3 +50,20 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Quellenangaben** wörtlich nach den Vorgaben der Anbieter, bei den Höhen je nach Region. Sind sie lang, laufen sie im Druck quer unter dem ganzen Streifen.
 - **Eigener schlichter Kartenstil** statt eines fertigen: Er zeigt nur, was der Generator auswertet.
 - **Der Ausschnitt ist nach dem Laden fest.** Regler wirken sofort, ein anderer Ausschnitt lädt neu.
+
+## Mehrfachnummern
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Große Städte haben mehrere Nummern**, wie im Original. Es bleiben 36 Nummern, ein Plan hat entsprechend weniger Orte. Die Nummern einer Stadt liegen nebeneinander in derselben Zehnergruppe. Von Hand ist alles änderbar.
+
+### Selbst entschieden
+
+- **Höchstens drei Nummern je Ort**, auch von Hand. So viele hat Berlin im Original; mehr passen nicht lesbar in den Ring.
+- **Wer mehrere bekommt:** Nur Großstädte und Hauptstädte. Verglichen wird nach Rang in den Kartendaten, Hauptstädte zählen 3 Ränge besser. Drei Nummern gibt es ab 4 Rängen Vorsprung vor der nächsten Stadt. Zwei bekommen höchstens vier Städte, geschnitten wird beim größten Abstand; gleichrangige Städte werden nie getrennt. Stadtteile bekommen nur eine.
+- **Zusätzliche Nummern verdrängen die zuletzt gewählten**, also unwichtigsten Orte. Auswahl und Abstände sind sonst unverändert.
+- **Gegenden mit genau sechs Nummern:** Kein Ort wird auf zwei Zehnergruppen verteilt, auch wenn eine Gegend dadurch weniger geschlossen liegt.
+- **„Neu nummerieren“ behält die Anzahl je Ort**, legt aber von Hand verstreute Nummern wieder nebeneinander. Orte ohne Nummer bekommen eine, solange welche frei sind.
+- **Vergebene Nummern:** Ändern tauscht wie bisher. Hinzufügen nimmt die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
+- **Größerer Ring bei mehreren Nummern** (10,6 statt 8,8 mm hoch), sonst wären sie auf dem verkleinerten A4 kaum lesbar. Drei stehen als „34/“ über „35/36“.
+- **Der Regler im Dialog zählt Nummern**, nicht Orte.
