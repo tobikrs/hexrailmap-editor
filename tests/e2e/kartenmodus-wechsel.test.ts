@@ -143,9 +143,9 @@ test('Regler wirken auf Plan und Vorschau, die übrigen Einstellungen nur auf de
   expect(await id()).toBe(before);
 });
 
-test('Rasches Ziehen staut sich nicht: Überholte Aufträge verfallen, der letzte Wert gilt', async () => {
+test('Rasches Ziehen staut sich nicht: 60 Änderungen bestellen einen einzigen Plan, der letzte Wert gilt', async () => {
   await settle();
-  const plans = await app.page.evaluate(async () => {
+  const ordered = await app.page.evaluate(async () => {
     const { session, frame } = (window as unknown as ProbeWindow).probe;
     const from = session.current!.id;
     // Eine Sekunde lang in jedem Bild ein anderer Wert.
@@ -156,14 +156,13 @@ test('Rasches Ziehen staut sich nicht: Überholte Aufträge verfallen, der letzt
     session.change({ hillDensity: 2, riverDensity: 0.5 });
     const began = performance.now();
     while (!session.current && performance.now() - began < 20_000) await frame();
-    return { waited: performance.now() - began, ordered: (session.current?.id ?? Infinity) - from };
+    return (session.current?.id ?? Infinity) - from;
   });
+  // Pläne sind durchgezählt. Jede Änderung verwirft die Blöcke, ehe der Plan dazu bestellt ist: nur der letzte zählt.
+  expect(ordered).toBe(1);
   const last = await settle();
   expect(last).toMatchObject({ ready: true, status: 'ready' });
   // Einmal in Ruhe gerechnet kommt dasselbe heraus.
   await app.page.evaluate(() => (window as unknown as ProbeWindow).probe.session.restart());
   expect((await settle()).plan).toEqual(last.plan);
-  expect(plans.ordered).toBeLessThanOrEqual(61);
-  // Ein einzelner Plan braucht hier rund eine Sekunde; angestaute Aufträge bräuchten ein Vielfaches.
-  expect(plans.waited).toBeLessThan(8000);
 });

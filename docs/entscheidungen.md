@@ -217,8 +217,9 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Die Länderflächen bestimmen die Grenze, nicht die genaueren Linien der Kartenkacheln.** So gibt es je Feld genau ein Land, und die Grenze ist immer geschlossen.
 - **Die Regel gilt auch im Dialog „Generieren“.** Pläne ohne Heimatland bleiben unverändert, mit Heimatland ändern sich einzelne Kanten auf dem Kartenrand.
 - **Zur Wahl als Heimat stehen im Kartenmodus Länder mit mindestens einem Feld.** Im Dialog reicht wie bisher ein Zipfel im Ausschnitt.
-- **Weniger Flüsse unter 9 km je Feld: Die kürzesten fallen zuerst weg, immer als Ganzes.** Der Dialog verteilt ein Kontingent über den Plan, das spränge beim Verschieben. Die Länge eines Flusses hängt nur vom Ort ab, und kein Rest endet im Leeren.
-- **Kurze Verbindungen zwischen zwei bleibenden Flüssen oder Seen bleiben,** bis hinunter zu 50 % alle, damit das Netz zusammenhängt. Das Meer zählt nicht als Verbindung, sonst blieben gerade die kleinsten Küstenflüsse stehen.
+- **Weniger Flüsse unter 9 km je Feld: Die kürzesten fallen zuerst weg, immer als Ganzes.** Der Dialog verteilt ein Kontingent über den Plan, das spränge beim Verschieben. Die Länge eines Flusses hängt nur vom Ort ab.
+- **Ein bleibender Fluss nimmt den mit, in den er mündet,** auch wenn dieser kürzer ist. Sonst bliebe der Nebenfluss ohne seinen Hauptfluss, etwa die Pitze ohne den Inn. So endet unter 100 % nichts neu im Leeren; geprüft in 19 Gegenden bei sieben Stellungen.
+- **Kurze Verbindungen zwischen zwei verschiedenen Stellen an bleibenden Flüssen oder Seen bleiben,** damit das Netz zusammenhängt, bis zu einer Länge von 48 Feldern. Ein Ring verbindet nichts und entfällt, ebenso ein Bogen vom selben kleinen See zurück. Ein Seitenarm, der denselben Fluss verlässt und wieder erreicht, bleibt: Fiele er weg, könnten mehr Prozent weniger Flüsse ergeben. Das Meer zählt nicht als Verbindung, sonst blieben gerade die kleinsten Küstenflüsse stehen.
 - **Mehr Flüsse unter 9 km je Feld: Auch kürzere benannte Flüsse zählen.** Was bei 100 % da ist, bleibt.
 - **Ab 9 km je Feld verschiebt der Regler nur den Rang der Flussliste.** Der Dialog ergänzt darüber hinaus Flüsse aus den Kacheln nach Kontingent, das hinge wieder vom Ausschnitt ab.
 - **Ortsnummern, rote Punkte und Sonderziele ändern nur den fertigen Plan,** die Vorschau bleibt dabei stehen.

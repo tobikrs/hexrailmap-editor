@@ -154,7 +154,7 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 | --- | --- |
 | Hügel | `HillMap` mit `hillDensity`, wie im Dialog; bei 0 % keine Höhenkacheln |
 | Flüsse ab 9 km je Feld | `shiftedRank` in `rivers.ts` verschiebt den Rang, gemeinsam mit `layRivers`. Anders als im Dialog kommen keine Flüsse aus den Kacheln dazu |
-| Flüsse darunter, unter 100 % | `RiverChoice`: vom Netz bei 100 % bleiben ganze Flüsse ab einer Mindestlänge, bei 50 % rund 24 Felder. Kürzere bleiben als Verbindung zwischen bleibenden Flüssen und Seen, das Meer zählt dabei nicht |
+| Flüsse darunter, unter 100 % | `RiverChoice`: vom Netz bei 100 % bleiben ganze Flüsse ab einer Mindestlänge, bei 50 % rund 24 Felder, dazu jeder Fluss, in den ein bleibender mündet. Kürzere bleiben als Verbindung von höchstens 48 Feldern zwischen zwei verschiedenen Stellen an bleibenden Flüssen oder Seen; Ringe und das Meer zählen nicht |
 | Flüsse darunter, über 100 % | Auch kürzere benannte Flüsse zählen, bei 200 % ab gut 2 statt 9 Feldern. Das Netz bei 100 % ist die Vorgabe (`given`) und verliert keine Kante |
 
 `LiveMap.setDensity` vergisst nur, was von der geänderten Dichte abhängt.
@@ -258,11 +258,13 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 ### Live-Rechnung
 
 - Unter 9 km je Feld glättet der fertige Plan die Küste nach dem Ausschnitt. Meist wechseln deshalb bis zu 2,6 % der Felder beim Anhalten, in Schärengebieten 3 bis 11 %, dazu einzelne Flusskanten am Wasser.
-- Ein Block braucht im Median 2 bis 11 ms, am längsten im Hochgebirge, dort bei 200 % Flüssen rund 12,5 ms. Einzelne Blöcke brauchen bis rund 110 ms, an Küsten und bei weniger als 100 % Flüssen.
+- Ein Block braucht im Median 2 bis 11 ms, am längsten im Hochgebirge, dort bei 200 % Flüssen rund 12 ms. Einzelne Küstenblöcke brauchen bis rund 100 ms.
+- Unter 100 % Flüssen dauert ein Block nah dran länger, denn die Länge der Flüsse zählt über den Ausschnitt hinaus: Für 25 Blöcke entstehen bei Lyon und Warschau rund 55 Flussnetze. Nur für die Blöcke unter dem Plan sind es bei 50 % im Median 12 bis 13 ms (Lyon), 8 bis 10 ms (Warschau) und 17 bis 18 ms (Tirol) statt 6 bis 9 ms, einzelne bis rund 135 ms. Mit einem Block Rand ringsum verteilt sich das auf 5 bis 6 ms. Es bremst nur den Worker, nicht das Bild.
 - An diesen Küstenfeldern weichen mit Heimatland auch einzelne Grenzkanten ab, in den Stichproben höchstens 6 je Plan. Ab 9 km je Feld stimmen alle überein.
 - Mehr als 100 % Flüsse ändern wenig, wo die Daten nichts mehr hergeben: zwischen 9 und 16 km je Feld gar nichts, um Hamburg, Berlin und Lübeck kaum etwas.
-- Weniger als 100 % lichten Kanalgegenden wie Berlin und Holland kaum aus, denn dort verbindet fast jedes Stück zwei andere.
-- Unter 100 % Flüssen lädt die Vorschau nah dran mehr Kacheln, weil sie Flüsse weiter verfolgt: an der Nordsee 107 statt 85 Dateien, in Tirol rund 117 statt 57.
+- Weniger als 100 % lichten Kanalgegenden wie Berlin und Holland kaum aus, denn dort verbindet fast jedes Stück zwei andere. Wo es nur kurze Flüsse gibt, bleibt umgekehrt fast keiner, etwa um Kopenhagen.
+- Ein Fluss zählt nur so weit als einer, wie seine Stücke in den Daten zusammenhängen. Die Weser unterhalb von Bremen gilt deshalb als eigener Fluss von rund 20 Feldern und fehlt bei 50 % auf dem Plan der Nordseeküste.
+- Unter 100 % Flüssen lädt die Vorschau nah dran mehr Kacheln, weil sie Flüsse weiter verfolgt: an der Nordsee 107 statt 85 Dateien, in Tirol 118 statt 57.
 - Zwischen zwei Stellungen über 100 % können bis zu 8 Flusskanten den Platz wechseln, und einzelne Hügel werden beim Erhöhen zu Pässen. Die Zahl der Hügel und Flusskanten nimmt nie ab.
 - In dünn besiedelten Gegenden bleiben einige Nummern frei, weil weniger Kacheln nachgeladen werden als im Dialog.
 - Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.

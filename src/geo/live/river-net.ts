@@ -41,22 +41,24 @@ export interface Course {
 type Field = { col: number; row: number };
 
 class Graph {
-  readonly at = new Map<VertexKey, Set<EdgeKey>>();
+  /** Höchstens drei Kanten je Ecke. */
+  readonly at = new Map<VertexKey, EdgeKey[]>();
   add(edge: EdgeKey): void {
     for (const v of edgeVertices(edge)) {
-      const set = this.at.get(v);
-      if (set) set.add(edge);
-      else this.at.set(v, new Set([edge]));
+      const edges = this.at.get(v);
+      if (!edges) this.at.set(v, [edge]);
+      else if (!edges.includes(edge)) edges.push(edge);
     }
   }
   remove(edge: EdgeKey): void {
     for (const v of edgeVertices(edge)) {
-      this.at.get(v)?.delete(edge);
-      if (!this.at.get(v)?.size) this.at.delete(v);
+      const left = (this.at.get(v) ?? []).filter((e) => e !== edge);
+      if (left.length) this.at.set(v, left);
+      else this.at.delete(v);
     }
   }
-  degree = (v: VertexKey): number => this.at.get(v)?.size ?? 0;
-  next = (v: VertexKey): VertexKey[] => [...(this.at.get(v) ?? [])].map((e) => other(e, v));
+  degree = (v: VertexKey): number => this.at.get(v)?.length ?? 0;
+  next = (v: VertexKey): VertexKey[] => (this.at.get(v) ?? []).map((e) => other(e, v));
 }
 const other = (edge: EdgeKey, v: VertexKey): VertexKey => {
   const [a, b] = edgeVertices(edge);
@@ -76,8 +78,9 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   const kept = new Map<EdgeKey, boolean>();
   const graph = new Graph();
   const add = (edge: EdgeKey, main: boolean) => {
-    kept.set(edge, main || (kept.get(edge) ?? false));
-    graph.add(edge);
+    const before = kept.get(edge);
+    if (before === undefined) graph.add(edge);
+    if (!before) kept.set(edge, main);
   };
   for (const { edges, main } of courses) for (const e of edges) add(e, main);
   for (const e of given) add(e, true);
@@ -105,8 +108,8 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     for (let i = 1; i < path.length; i++) bridges.push([edgeBetween(path[i - 1]!, path[i]!), main]);
   };
   for (const { graph: own, main } of byName.values()) {
-    const corners = [...own.at.keys()].map((v) => ({ v, p: vertexPoint(v) }));
     const ends = [...own.at.keys()].filter((v) => own.degree(v) === 1 && graph.degree(v) === 1 && !isFixed(v)).sort();
+    const corners = ends.length ? [...own.at.keys()].map((v) => ({ v, p: vertexPoint(v) })) : [];
     for (const end of ends) {
       const p = vertexPoint(end);
       let reached: ReadonlySet<VertexKey> | undefined;
@@ -126,7 +129,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
 
   // 2. Wasserflächen
   const routes: EdgeKey[][] = [];
-  for (const end of [...graph.at.keys()].filter((v) => graph.degree(v) === 1 && !isFixed(v) && kept.get([...graph.at.get(v)!][0]!)).sort()) {
+  for (const end of [...graph.at.keys()].filter((v) => graph.degree(v) === 1 && !isFixed(v) && kept.get(graph.at.get(v)![0]!)).sort()) {
     const route = alongWater(end);
     if (route) routes.push(route);
   }
@@ -185,7 +188,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     let at = v;
     let before: EdgeKey | undefined;
     while (spur.length < PIECE) {
-      const step = [...(graph.at.get(at) ?? [])].find((e) => e !== before);
+      const step = graph.at.get(at)?.find((e) => e !== before);
       if (!step) break;
       spur.push((before = step));
       at = other(step, at);

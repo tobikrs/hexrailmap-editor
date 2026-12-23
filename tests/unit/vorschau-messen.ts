@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { offlineServices, readBundle } from '../../scripts/node-services.ts';
 import { PREVIEWS, REGIONS } from '../../scripts/referenzgegenden.ts';
 import { allLands, countryId, partOf, previewBlocks, previewBorders, type Settings } from '../../scripts/vorschau-daten.ts';
-import { edgeFields, fieldEdge, fieldKey, inBoard, neighbors, type Field } from '../../src/core/hex.ts';
+import { edgeBetween, edgeFields, edgeVertices, fieldEdge, fieldKey, inBoard, neighbors, vertexFields, vertexNeighbors, type EdgeKey, type Field, type VertexKey } from '../../src/core/hex.ts';
 import { isWater, type Plan } from '../../src/core/plan.ts';
 import { inRim, surfaceAt } from '../../src/core/rim.ts';
 import { countriesIn } from '../../src/geo/borders.ts';
@@ -371,6 +371,33 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         });
       }
       expect(compared).toBeGreaterThan(size[0] * size[1]);
+    });
+
+    // Weiter draußen entscheidet der Rang der Flussliste.
+    test.skipIf(far)('bei 50 % endet kein Fluss neu im Leeren, und kein Ring bleibt allein stehen', async () => {
+      const riversAt = async (density: number) => new Set([...(await blocksAt(density)).values()].flatMap((b) => b.rivers));
+      const [all, left] = [await riversAt(1), await riversAt(0.5)];
+      const keyOf = ({ col, row }: Field) => fieldKey(col, row);
+      const wet = new Set([...(await blocksAt(1)).values()].flatMap((b) => b.terrain.flatMap((t, i) => (isWater(t) ? [keyOf(fieldInBlock(b, i))] : []))));
+      const isInside = (f: Field) => {
+        const { x, y } = blockOf(f);
+        return x >= range.from.x && x <= range.to.x && y >= range.from.y && y <= range.to.y;
+      };
+      const next = (edges: ReadonlySet<EdgeKey>, v: VertexKey) => vertexNeighbors(v).filter((n) => edges.has(edgeBetween(v, n)));
+      /** Hier geht es im Wasser oder außerhalb der Blöcke weiter. */
+      const isOpen = (v: VertexKey) => vertexFields(v).some((f) => !isInside(f) || wet.has(keyOf(f)));
+      const corners = new Set([...left].flatMap(edgeVertices));
+      expect([...corners].filter((v) => !isOpen(v) && next(left, v).length === 1 && next(all, v).length > 1)).toEqual([]);
+      const seen = new Set<VertexKey>();
+      for (const start of corners) {
+        if (seen.has(start)) continue;
+        const piece = new Set([start]);
+        for (const v of piece) for (const n of next(left, v)) piece.add(n);
+        for (const v of piece) seen.add(v);
+        const edges = [...piece].reduce((sum, v) => sum + next(left, v).length, 0) / 2;
+        // 48 Kanten sind die Mindestlänge bei 50 %.
+        if (![...piece].some(isOpen)) expect(edges).toBeGreaterThanOrEqual(48);
+      }
     });
 
     test('jeder Block ist gleich, egal wo der Regler vorher stand', async () => {
