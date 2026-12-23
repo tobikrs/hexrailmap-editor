@@ -46,11 +46,18 @@ const CITY_WEIGHT: Record<SettlementKind, number> = {
   island: 8,
 };
 
+/**
+ * Abzug für nachgeladene Orte: Sie füllen nur auf. Die Hauptzoomstufe zeigt je Umgebung die
+ * wichtigsten Orte, sonst verdrängten Großstädte aus Ballungsräumen etwa Passau.
+ */
+const ADDED_PENALTY = 32;
+
 /** Bedeutung eines Orts, 0 = kommt nicht in Frage. */
 export function importance(s: Settlement, metersPerField: number): number {
   const weight = (metersPerField < CITY_SCALE ? CITY_WEIGHT : REGION_WEIGHT)[s.kind];
   if (weight === 0) return 0;
-  return Math.max(1, weight + (s.capital ? 30 : 0) - Math.min(s.rank, 20) - 5 * s.detail + 25);
+  const added = metersPerField >= CITY_SCALE && s.detail > 1 ? ADDED_PENALTY : 0;
+  return Math.max(1, weight + (s.capital ? 30 : 0) - Math.min(s.rank, 20) - 5 * s.detail + 25 - added);
 }
 
 export interface Spot {

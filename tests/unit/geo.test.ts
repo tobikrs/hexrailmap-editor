@@ -236,6 +236,7 @@ test('andere Plangrößen und leere Gegenden brechen nicht', () => {
     ferries: [],
     elevation: null,
     countries: [],
+    borders: [],
   };
   const { plan, notes } = generatePlan(empty, DEFAULT_OPTIONS);
   expect(plan.places).toEqual([]);

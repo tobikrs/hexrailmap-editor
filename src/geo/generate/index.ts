@@ -10,6 +10,7 @@ import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
 import { createBoard, groupFields, indexAt } from './board.ts';
 import { buildCourses } from './courses.ts';
+import { domesticSettlements } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
 import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
 import {
@@ -72,6 +73,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
   const { home } = options;
   const isAbroad = (f: number) =>
     home !== null && country[f] !== null && !home.includes(country[f]!);
+  const domestic = domesticSettlements(data, data.settlements, home);
 
   // Größere Orte liegen meist im Tal; dort soll möglichst kein Hügel stehen.
   const settled = new Set(
@@ -114,7 +116,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
 
   let plan: Plan = { ...createPlan(cols, rows), terrain, rivers: rivers.edges };
   const buildable = (f: number) => canBuildOn(terrain[f]);
-  const allSpots = findSpots(board, coast, data.settlements, buildable, metersPerField);
+  const allSpots = findSpots(board, coast, domestic, buildable, metersPerField);
   if (options.ferries) {
     const worth = new Float64Array(board.size);
     for (const spot of allSpots) worth[spot.field] = Math.max(worth[spot.field]!, spot.value);
@@ -134,7 +136,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
   const spots = findSpots(
     board,
     coast,
-    data.settlements,
+    domestic,
     (f) => reachable.has(f),
     metersPerField,
   );

@@ -12,9 +12,10 @@ import { edgeVertices } from '../../src/core/hex.ts';
 import { createPlan, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
+import { domesticSettlements } from '../../src/geo/generate/countries.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
-import { loadGeoData, TILEJSON_URL } from '../../src/geo/load.ts';
+import { loadGeoData, tileZoom, TILEJSON_URL } from '../../src/geo/load.ts';
 import { planSources } from '../../src/geo/sources.ts';
 import { layoutPages, pageCount } from '../../src/render/tiling.ts';
 
@@ -186,6 +187,66 @@ test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
   expect(names(plan)).toContain('Bern');
   for (const p of plan.places) expect(terrainOf(plan, p.field)).not.toBe('abroad');
   expect((await generate('schweiz')).plan.terrain).not.toContain('abroad');
+});
+
+test('Ausland: Es zählt, in welchem Land eine Stadt liegt, nicht ihr Feld', async () => {
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const countries = countriesIn(atlas, region);
+  const idOf = (name: string) => countries.find((c) => c.name === name)!.id;
+  const data = await dataOf('schweiz');
+  const namesIn = (country: string) =>
+    domesticSettlements(data, data.settlements, [idOf(country)]).map((s) => s.name);
+
+  // Die groben Länderflächen rechnen Konstanz und Bad Säckingen zur Schweiz.
+  const german = ['Konstanz', 'Bad Säckingen', 'Lörrach', 'Weil am Rhein', 'Singen'];
+  const swiss = ['Basel', 'Schaffhausen', 'Genf', 'Lugano'];
+  expect(namesIn('Deutschland')).toEqual(expect.arrayContaining(german));
+  expect(namesIn('Schweiz')).toEqual(expect.arrayContaining(swiss));
+  expect(namesIn('Deutschland').filter((n) => swiss.includes(n))).toEqual([]);
+  expect(namesIn('Schweiz').filter((n) => german.includes(n))).toEqual([]);
+
+  for (const home of ['Deutschland', 'Schweiz', 'Frankreich', 'Österreich']) {
+    const { plan } = await generate('schweiz', { home: [idOf(home)] });
+    const own = new Set(namesIn(home));
+    const towns = plan.places.filter((p) => p.kind === 'town').map((p) => p.name);
+    expect(towns.length, home).toBeGreaterThan(0);
+    expect(towns.filter((n) => !own.has(n)), home).toEqual([]);
+  }
+});
+
+test('Ausland: für die Heimat werden bei Bedarf weitere Orte nachgeladen', async () => {
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const countries = countriesIn(atlas, region);
+  const files = await readBundle(new URL('../fixtures/schweiz.kacheln.gz', import.meta.url).pathname);
+  const requested = async (home: string[] | null) => {
+    const urls: string[] = [];
+    const services = {
+      ...offlineServices(files),
+      get: async (url: string) => {
+        urls.push(url);
+        return files.get(cacheName(url)) ?? null;
+      },
+    };
+    await loadGeoData(region, services, { countries, home });
+    return urls.filter((u) => u.includes(`/${tileZoom(region) + 1}/`) && u.endsWith('.pbf'));
+  };
+  expect(await requested(null)).toEqual([]);
+  const austria = await requested([countries.find((c) => c.name === 'Österreich')!.id]);
+  expect(austria.length).toBeGreaterThan(0);
+  // Nur dort, wo Österreich liegt: am rechten Rand.
+  expect(austria.length).toBeLessThan(30);
+});
+
+test('Beispiel Deutschland: alle Nummern, grenznahe Städte nach ihrem Land', () => {
+  const file = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url);
+  const plan = parsePlan(readFileSync(file, 'utf8'));
+  const towns = plan.places.filter((p) => p.kind === 'town');
+  expect(towns.flatMap((p) => p.numbers).sort()).toEqual([...TOWN_NUMBERS]);
+  expect(names(plan)).toEqual(expect.arrayContaining(['Saarbrücken', 'Passau', 'Flensburg']));
+  for (const foreign of ['Stettin', 'Straßburg', 'Basel', 'Salzburg', 'Mülhausen']) {
+    expect(towns.map((p) => p.name)).not.toContain(foreign);
+  }
+  expect(checkPlan(plan)).toEqual([]);
 });
 
 test('mit allen Quellen passt der Plan in voller Größe auf ein A3-Blatt', async () => {

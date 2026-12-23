@@ -12,7 +12,7 @@ import { cachedServices, cacheName } from './node-services.ts';
 import { REGIONS } from './referenzgegenden.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const LAYERS = ['water', 'waterway', 'place', 'transportation'];
+const LAYERS = ['water', 'waterway', 'place', 'transportation', 'boundary'];
 
 /** Felder einer Protobuf-Nachricht als [Nummer, Rohbytes mit Kopf, Inhalt]. */
 function* fields(bytes: Uint8Array): Generator<[number, Uint8Array, Uint8Array]> {

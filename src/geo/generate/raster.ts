@@ -29,7 +29,7 @@ export const cellCenter = (raster: Raster, index: number): Point => ({
 });
 
 /** Zelle unter einem Punkt, -1 außerhalb des Rasters. */
-export function cellAt(raster: Raster, p: Point): number {
+export function cellAt(raster: Pick<Raster, 'width' | 'height'>, p: Point): number {
   const x = Math.floor((p.x + MARGIN) / CELL);
   const y = Math.floor((p.y + MARGIN) / CELL);
   return x < 0 || y < 0 || x >= raster.width || y >= raster.height ? -1 : y * raster.width + x;
@@ -195,16 +195,25 @@ export function elevationAt(grid: ElevationGrid, p: Point): number {
   );
 }
 
+/** Nummer des Landes je Zelle, -1 ohne Land. */
+export function countryCells(
+  raster: Pick<Raster, 'width' | 'height'>,
+  countries: readonly Country[],
+): Int16Array {
+  const cells = new Int16Array(raster.width * raster.height).fill(-1);
+  countries.forEach((country, index) => {
+    for (const polygon of country.polygons) fillRings(raster, polygon, (i) => (cells[i] = index));
+  });
+  return cells;
+}
+
 /** Land je Feld nach dem größten Flächenanteil; Felder ohne Land (vor der Küste) bekommen `null`. */
 export function countryOfFields(
   raster: Raster,
   fields: number,
   countries: readonly Country[],
 ): (string | null)[] {
-  const cells = new Int16Array(raster.field.length).fill(-1);
-  countries.forEach((country, index) => {
-    for (const polygon of country.polygons) fillRings(raster, polygon, (i) => (cells[i] = index));
-  });
+  const cells = countryCells(raster, countries);
   return sharesByField(raster, fields, (i) => cells[i]!).map((shares) => {
     let best = -1;
     let most = 0;

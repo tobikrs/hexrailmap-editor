@@ -13,7 +13,10 @@ export interface GeoData {
   /** Verlauf echter Fährlinien, an Kachelgrenzen geteilt. */
   ferries: Point[][];
   elevation: ElevationGrid | null;
+  /** Flächen der Länder, vereinfacht und stellenweise ein bis zwei Kilometer ungenau. */
   countries: Country[];
+  /** Genauer Verlauf der Staatsgrenzen, an Kachelgrenzen geteilt. */
+  borders: Point[][];
 }
 
 export type WaterKind = 'ocean' | 'lake' | 'river';

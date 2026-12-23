@@ -5,7 +5,7 @@
   import { countriesIn, type WorldAtlas } from '../geo/borders.ts';
   import { generatePlan, type Generated } from '../geo/generate/index.ts';
   import { DEFAULT_OPTIONS, type GeoData } from '../geo/generate/types.ts';
-  import { GeoLoadError, loadGeoData } from '../geo/load.ts';
+  import { addSettlements, GeoLoadError, loadGeoData } from '../geo/load.ts';
   import { lonLatToWorld, parallelLength, worldToLonLat, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
   import { planSources, SEARCH_SOURCE } from '../geo/sources.ts';
@@ -183,6 +183,8 @@
     try {
       const geo = await loadGeoData(wanted, browserServices, {
         signal: current.signal,
+        countries,
+        home: abroad ? chosen : null,
         onProgress: (value) => {
           if (controller === current) progress = value;
         },
@@ -235,6 +237,25 @@
       untrack(() => result) ? 150 : 0,
     );
     return () => clearTimeout(timer);
+  });
+
+  // Andere Heimatländer in der Vorschau: Dort fehlen womöglich Orte, dann weitere nachladen.
+  $effect(() => {
+    if (!abroad || chosen.length === 0 || progress !== null) return;
+    const [home, borders] = [chosen, countries];
+    const now = untrack(() => data);
+    if (!now) return;
+    const current = new AbortController();
+    addSettlements(now.frame, { ...now.geo, countries: borders }, browserServices, { signal: current.signal, home })
+      .then((geo) => {
+        if (current.signal.aborted || data !== now) return;
+        if (geo.settlements.length > now.geo.settlements.length) data = { frame: now.frame, geo };
+      })
+      // Der Plan steht schon, ihm fehlen nur Orte; das sagt der Hinweis unter dem Ergebnis.
+      .catch((reason: unknown) => {
+        if (!current.signal.aborted) console.warn('Weitere Orte nicht geladen', reason);
+      });
+    return () => current.abort();
   });
 
   function back(): void {

@@ -1,9 +1,18 @@
 /** Lädt alle Kartendaten für einen Ausschnitt. Netz und Bilddekodierung kommen von außen. */
 import { boardSize, type Point } from '../core/hex.ts';
 import { elevationGrid, ELEVATION_TILE } from './elevation.ts';
+import { domesticSettlements } from './generate/countries.ts';
 import { importance } from './generate/places.ts';
 import type { Country, GeoData } from './generate/types.ts';
-import { frameRect, parallelLength, projectionOf, tilesIn, type Frame } from './mercator.ts';
+import {
+  frameRect,
+  parallelLength,
+  projectionOf,
+  tilesIn,
+  toWorld,
+  type Frame,
+  type Rect,
+} from './mercator.ts';
 import { decodeSettlements, decodeTiles, mergeSettlements, type TileBytes, type TileId } from './tiles.ts';
 
 export const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
@@ -33,6 +42,8 @@ export interface LoadOptions {
   /** Fortschritt 0..1. */
   onProgress?: (done: number) => void;
   countries?: readonly Country[];
+  /** Heimatländer (`Country.id`), falls das Ausland abgegrenzt wird. */
+  home?: readonly string[] | null;
 }
 
 /** Fehler mit einer Meldung für den Nutzer. */
@@ -118,28 +129,83 @@ export async function loadGeoData(
   ]);
 
   const decoded = decodeTiles(main, projection);
-  let settlements = mergeSettlements(
-    decoded.settlements,
-    decodeSettlements(middle, projection, -1),
-    decodeSettlements(wide, projection, wideZoom - zoom),
-  );
-  const candidates = () =>
-    settlements.filter((s) => inside(s.at, size) && importance(s, frame.metersPerField) > 0).length;
-  for (let z = zoom + 1; z <= Math.min(zoom + 2, MAX_TILE_ZOOM); z++) {
-    if (candidates() >= MIN_CANDIDATES) break;
-    const finer = await Promise.all(tilesIn(frameRect(frame), z).map(vector));
-    settlements = mergeSettlements(settlements, decodeSettlements(finer, projection, z - zoom));
-  }
-  signal?.throwIfAborted();
-
-  return {
+  const data: GeoData = {
     cols: frame.cols,
     rows: frame.rows,
     metersPerField: frame.metersPerField,
     ...decoded,
-    settlements,
+    settlements: mergeSettlements(
+      decoded.settlements,
+      decodeSettlements(middle, projection, -1),
+      decodeSettlements(wide, projection, wideZoom - zoom),
+    ),
     elevation: elevationGrid(heights.filter((t) => t !== null), projection),
     countries: [...(options.countries ?? [])],
+  };
+  return addSettlements(frame, data, services, options);
+}
+
+/**
+ * Lädt Orte aus feineren Zoomstufen nach, bis genug zur Wahl stehen. Mit Heimatländern zählen nur
+ * die dortigen Orte; wechselt die Auswahl, ist der Aufruf zu wiederholen.
+ */
+export async function addSettlements(
+  frame: Frame,
+  data: GeoData,
+  services: Services,
+  { signal, home = null }: Pick<LoadOptions, 'signal' | 'home'> = {},
+): Promise<GeoData> {
+  const projection = projectionOf(frame);
+  const zoom = tileZoom(frame);
+  const size = boardSize(frame.cols, frame.rows);
+  let { settlements } = data;
+  const enough = () =>
+    domesticSettlements(
+      data,
+      settlements.filter((s) => inside(s.at, size) && importance(s, frame.metersPerField) > 0),
+      home,
+    ).length >= MIN_CANDIDATES;
+  const area = homeRect(frame, data.countries, home);
+  const limit = limiter(PARALLEL_REQUESTS);
+  for (let z = zoom + 1; z <= Math.min(zoom + 2, MAX_TILE_ZOOM); z++) {
+    if (enough()) break;
+    const template = await tileTemplate(services, signal);
+    const finer = await Promise.all(
+      tilesIn(area, z).map((tile) =>
+        limit(async (): Promise<TileBytes> => {
+          const bytes = await request(services, tileUrl(template, tile), signal);
+          return { ...tile, bytes: bytes ?? new Uint8Array() };
+        }),
+      ),
+    );
+    settlements = mergeSettlements(settlements, decodeSettlements(finer, projection, z - zoom));
+  }
+  signal?.throwIfAborted();
+  return { ...data, settlements };
+}
+
+/** Der Teil des Rahmens, in dem die Heimatländer liegen; ohne Heimatländer der ganze. */
+function homeRect(frame: Frame, countries: readonly Country[], home: readonly string[] | null): Rect {
+  const rect = frameRect(frame);
+  if (home === null) return rect;
+  const projection = projectionOf(frame);
+  const area = { left: rect.right, right: rect.left, top: rect.bottom, bottom: rect.top };
+  for (const { id, polygons } of countries) {
+    if (!home.includes(id)) continue;
+    for (const [outline = []] of polygons) {
+      for (const p of outline.map((mm) => toWorld(projection, mm))) {
+        area.left = Math.min(area.left, p.x);
+        area.right = Math.max(area.right, p.x);
+        area.top = Math.min(area.top, p.y);
+        area.bottom = Math.max(area.bottom, p.y);
+      }
+    }
+  }
+  return {
+    left: Math.max(area.left, rect.left),
+    right: Math.min(area.right, rect.right),
+    top: Math.max(area.top, rect.top),
+    bottom: Math.min(area.bottom, rect.bottom),
   };
 }
 

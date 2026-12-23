@@ -33,7 +33,7 @@ const SETTLEMENT_KINDS = new Set<string>([
   'island',
 ] satisfies SettlementKind[]);
 
-type Decoded = Pick<GeoData, 'water' | 'waterways' | 'settlements' | 'ferries'>;
+type Decoded = Pick<GeoData, 'water' | 'waterways' | 'settlements' | 'ferries' | 'borders'>;
 
 /** Umrechnung von Kachelkoordinaten einer Schicht in Planmillimeter. */
 function mapper(projection: Projection, tile: TileId, extent: number) {
@@ -46,13 +46,13 @@ function* features(layer: VectorTileLayer | undefined) {
   for (let i = 0; layer && i < layer.length; i++) yield layer.feature(i);
 }
 
-/** Gewässer, Flussläufe, Orte und Fährlinien aus den Kacheln der Hauptzoomstufe. */
+/** Gewässer, Flussläufe, Orte, Fährlinien und Staatsgrenzen aus den Kacheln der Hauptzoomstufe. */
 export function decodeTiles(tiles: readonly TileBytes[], projection: Projection): Decoded {
-  const result: Decoded = { water: [], waterways: [], settlements: [], ferries: [] };
+  const result: Decoded = { water: [], waterways: [], settlements: [], ferries: [], borders: [] };
   for (const tile of tiles) {
     if (tile.bytes.length === 0) continue;
     const { layers } = new VectorTile(new PbfReader(tile.bytes));
-    const { water, waterway, transportation } = layers;
+    const { water, waterway, transportation, boundary } = layers;
 
     if (water) {
       const at = mapper(projection, tile, water.extent);
@@ -86,6 +86,14 @@ export function decodeTiles(tiles: readonly TileBytes[], projection: Projection)
       for (const f of features(transportation)) {
         if (f.properties['class'] !== 'ferry') continue;
         for (const part of f.loadGeometry()) result.ferries.push(...clipLine(part.map(at), clip));
+      }
+    }
+    if (boundary) {
+      const at = mapper(projection, tile, boundary.extent);
+      const clip = tileRect(at, boundary.extent);
+      for (const f of features(boundary)) {
+        if (f.properties['admin_level'] !== 2) continue;
+        for (const part of f.loadGeometry()) result.borders.push(...clipLine(part.map(at), clip));
       }
     }
   }

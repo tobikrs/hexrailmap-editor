@@ -39,12 +39,13 @@ const fonts = {
 await mkdir(output, { recursive: true });
 for (const example of examples) {
   const countries = countriesIn(atlas, example);
-  const data = await loadGeoData(example, cachedServices(`${root}referenz/kacheln/`), { countries });
-  const home = countries.find((c) => c.name === example.home);
-  if (example.home && !home) throw new Error(`Land nicht im Ausschnitt: ${example.home}`);
+  const homeland = countries.find((c) => c.name === example.home);
+  if (example.home && !homeland) throw new Error(`Land nicht im Ausschnitt: ${example.home}`);
+  const home = homeland ? [homeland.id] : null;
+  const data = await loadGeoData(example, cachedServices(`${root}referenz/kacheln/`), { countries, home });
   const { plan: made, stats, notes } = generatePlan(
     { ...data, countries: home ? countries : [] },
-    { ...DEFAULT_OPTIONS, home: home ? [home.id] : null },
+    { ...DEFAULT_OPTIONS, home },
   );
   const plan = {
     ...made,
