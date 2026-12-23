@@ -8,15 +8,16 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Etappe 1 (Editor), 2 (Druck) und 3 (Generator) sind fertig, als Nächstes kommt Etappe 4. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
+Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele. Es folgen ein Design-Durchgang der Oberfläche und eine unabhängige Abnahme. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md), Anleitung für den Nutzer: [`README.md`](README.md).
 
 ## Aufbau
 
-- `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Plandatei. Ohne Svelte und Browser.
-- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende und Kontrollstrecke, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
+- `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Spielbarkeits-Check (`check.ts`), Plandatei. Ohne Svelte und Browser.
+- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende, Kontrollstrecke und Beiblatt, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
 - `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan. Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
 - `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
 - `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
+- `beispiele/`: drei Pläne mit PDF, erzeugt mit `node scripts/beispiele.ts`; die App lädt die JSON-Dateien über „Beispiel öffnen“.
 
 ## Regeln
 
@@ -37,6 +38,15 @@ npm run test:live # Prüfung gegen die echten Kartendienste, braucht Netz
 npm run build     # Build nach dist/
 npm run verify    # alles nacheinander, vor jedem Commit
 ```
+
+## Sitzungen, Agenten, Modelle
+
+Kurzfassung aus [`docs/plan.md`](docs/plan.md). Gespart wird zuerst am Kontext und Denkaufwand, dann am Modell; die Abnahme bleibt gleich.
+
+- Neue Sitzung an Etappengrenzen, beim Themenwechsel oder über rund 150.000 Tokens, nie mitten in einer Fehlersuche. Es schreibt immer nur eine.
+- Agenten nur für viel Lesen mit knapper Antwort (Haiku) oder abgegrenzte, testbare Module ab etwa 15 Schritten (Sonnet). Keine parallelen Teams.
+- Opus: Architektur, Geometrie, Generator, Fehlersuche, Karten beurteilen. Sonnet: klar beschriebene Module mit Test. Haiku schreibt keinen Anwendungscode.
+- Scheitert Sonnet zweimal am selben Punkt, übernimmt Opus. Kein Commit von Agenten-Arbeit ohne grüne Tests und Durchsicht.
 
 ## Dokumente
 

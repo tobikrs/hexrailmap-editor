@@ -67,3 +67,14 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Vergebene Nummern:** Ändern tauscht wie bisher. Hinzufügen nimmt die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
 - **Größerer Ring bei mehreren Nummern** (10,6 statt 8,8 mm hoch), sonst wären sie auf dem verkleinerten A4 kaum lesbar. Drei stehen als „34/“ über „35/36“.
 - **Der Regler im Dialog zählt Nummern**, nicht Orte.
+
+## Etappe 4
+
+- **Schwere der Befunde:** Fehler ist, was das Spiel verhindert (fehlende oder doppelte Nummern, unbebaubarer oder unerreichbarer Ort, fehlerhafte Fähre). Fehlende Sonderziele, leere Namen, Orte ohne Nummer und dichte Orte sind Warnungen.
+- **„Zu dicht“ heißt direkt benachbart.** Der Generator hält immer mindestens zwei Felder Abstand, strenger wäre bei erzeugten Plänen falsch.
+- **Hauptnetz** ist der Verbund mit den meisten Orten. Meer, See und Ausland sind wie beim Generator nicht bebaubar, verbinden also nicht; Fähren schon.
+- **Die Prüfung steht zugeklappt oben rechts**, die Zahl der Befunde ist immer sichtbar.
+- **Beiblatt immer A4 hoch**, auch zur A3-Karte, im Druckdialog anfangs abgewählt. Es entsteht nur im PDF, nicht als PNG oder SVG.
+- **Beiblatt mit Feldkoordinate je Ort**, damit man ihn auf dem Plan findet. Städte mit mehreren Nummern stehen bei jeder.
+- **Kosten stehen auf dem Beiblatt in einer eigenen Tabelle**, die Legende darunter wiederholt sie nicht.
+- **Beispiele:** Deutschland (38 km je Feld, nur Deutschland als Heimat), Nordseeküste und Schweiz mit den Ausschnitten der Referenzpläne.
