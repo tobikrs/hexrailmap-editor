@@ -6,7 +6,7 @@
 import { withAbroadAsBorders, type Ground } from '../../core/abroad.ts';
 import { replacePlan } from '../../core/commands.ts';
 import { landAreas } from '../../core/ferries.ts';
-import type { EdgeKey, Point } from '../../core/hex.ts';
+import type { EdgeKey, FieldKey, Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
 import { canBuildOn, createPlan, inGame, isWater, type Plan, type Terrain } from '../../core/plan.ts';
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
@@ -29,7 +29,7 @@ import {
   type Special,
   type Spot,
 } from './places.ts';
-import { buildRaster, cellAt, CELL, countryOfFields, LAKE, OCEAN, type Raster } from './raster.ts';
+import { buildRaster, cellAt, CELL, LAKE, OCEAN, type Raster } from './raster.ts';
 import { fillRim } from './rim.ts';
 import { layRivers, type Mouths } from './rivers.ts';
 import type { GenerateOptions, GeoData } from './types.ts';
@@ -83,11 +83,13 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   const board = createBoard(cols, rows);
   const notes: string[] = [];
   const { raster, coast } = given.coast ? keepCoast(board, given.coast) : coastOf(board, data, given.riversInland);
-  const country = countryOfFields(raster, board.size, data.countries);
-  fillCountries(board.near, country);
   const { home } = options;
-  const isAbroad = (f: number) =>
-    home !== null && country[f] !== null && !home.includes(country[f]!);
+  const countryOf = new Map(data.countries.flatMap(({ id, fields }) => fields.map((field) => [field, id] as const)));
+  const country = board.center.map((_, f) => countryOf.get(keyOf(board, f)) ?? null);
+  const others = home === null ? [] : data.countries.filter(({ id }) => !home.includes(id));
+  /** Felder im Ausland samt Kartenrand, sofern sie Land sind. */
+  const abroad: ReadonlySet<FieldKey> = new Set(others.flatMap(({ fields }) => fields));
+  const isAbroad = (f: number) => abroad.has(keyOf(board, f));
   const domestic = domesticSettlements(data, data.settlements, home);
 
   let hills: ReadonlySet<number> = new Set();
@@ -132,7 +134,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   let plan: Plan = withAbroadAsBorders(
     { ...createPlan(cols, rows), rivers: rivers.edges },
     ground,
-    fillRim(cols, rows, ground, raster, data.countries, home),
+    fillRim(cols, rows, ground, raster, abroad),
   );
   const buildable = (f: number) => canBuildOn(terrain[f]) && !foreign(f);
   const allSpots = findSpots(board, coast, domestic, buildable, metersPerField);
@@ -298,16 +300,4 @@ function largest(groups: Int32Array): number {
   const count = new Map<number, number>();
   for (const g of groups) if (g >= 0) count.set(g, (count.get(g) ?? 0) + 1);
   return [...count].reduce((best, entry) => (entry[1] > best[1] ? entry : best), [-1, 0])[0];
-}
-
-/** Küstenfelder, die die gröberen Ländergrenzen nicht abdecken, gehören zum nächsten Land. */
-function fillCountries(near: readonly (readonly number[])[], country: (string | null)[]): void {
-  const queue = country.flatMap((c, f) => (c === null ? [] : [f]));
-  for (const field of queue) {
-    for (const n of near[field]!) {
-      if (country[n] !== null) continue;
-      country[n] = country[field]!;
-      queue.push(n);
-    }
-  }
 }

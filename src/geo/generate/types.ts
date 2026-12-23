@@ -1,4 +1,4 @@
-import type { Point } from '../../core/hex.ts';
+import type { FieldKey, Point } from '../../core/hex.ts';
 import type { Rect } from '../mercator.ts';
 
 /** Geodaten eines Ausschnitts. Alle Koordinaten in Planmillimetern, auch außerhalb des Plans. */
@@ -92,8 +92,10 @@ export interface Country {
   /** ISO-Ziffern oder der Name, wenn das Gebiet keinen Code hat. */
   id: string;
   name: string;
-  /** Je Polygon: Außenring und Löcher. */
+  /** Je Polygon: Außenring und Löcher. Leer, wenn das Land den Ausschnitt nicht berührt. */
   polygons: Point[][][];
+  /** Felder des Plans und des Kartenrands, die zu ihm gehören, sofern sie Land sind; siehe `CountryMap`. */
+  fields: FieldKey[];
 }
 
 export interface GenerateOptions {
@@ -112,6 +114,9 @@ export interface GenerateOptions {
   /** Wie Sonderziele an der Grenze heißen: nach einer wichtigen Stadt des Nachbarlands oder dem Land. */
   neighbours: 'cities' | 'countries';
 }
+
+/** Was davon schon Hügel und Flüsse der Vorschau bestimmt. */
+export type Density = Pick<GenerateOptions, 'hillDensity' | 'riverDensity'>;
 
 export const DEFAULT_OPTIONS: GenerateOptions = {
   hillDensity: 1,

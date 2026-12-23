@@ -3,13 +3,13 @@ import { distance, fieldAt, fieldCenter, fieldVertices, type Point, type VertexK
 
 /**
  * Folge der nächsten Ecken entlang einer Linie. Sie hängt nur vom Verlauf ab, nie vom Ausschnitt.
- * Schleifen entfallen: Der Weg berührt keine Ecke zweimal, außer mit `loops`.
+ * Schleifen entfallen: Der Weg berührt keine Ecke zweimal.
  */
-export function cornersAlong(points: readonly Point[], loops = false): VertexKey[] {
+export function cornersAlong(points: readonly Point[]): VertexKey[] {
   const path: VertexKey[] = [];
   const seen = new Map<VertexKey, number>();
   const push = (v: VertexKey) => {
-    const at = loops ? undefined : seen.get(v);
+    const at = seen.get(v);
     if (at !== undefined) {
       for (const old of path.splice(at + 1)) seen.delete(old);
       return;

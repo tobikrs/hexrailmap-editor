@@ -219,20 +219,3 @@ export function countryCells(
   });
   return cells;
 }
-
-/** Land je Feld nach dem größten Flächenanteil; Felder ohne Land (vor der Küste) bekommen `null`. */
-export function countryOfFields(
-  raster: Raster,
-  fields: number,
-  countries: readonly Country[],
-): (string | null)[] {
-  const cells = countryCells(raster, countries);
-  return sharesByField(raster, fields, (i) => cells[i]!).map((shares) => {
-    let best = -1;
-    let most = 0;
-    for (const [index, share] of [...shares].sort((a, b) => a[0] - b[0])) {
-      if (index >= 0 && share > most) [best, most] = [index, share];
-    }
-    return countries[best]?.id ?? null;
-  });
-}

@@ -24,26 +24,33 @@ export interface PreviewRegion {
   cols: number;
   rows: number;
   frame: Frame;
+  /** Heimatländer, mit denen die Tests rechnen; deren Kacheln sind mit gespeichert. */
+  homes: readonly string[];
 }
 
 /** Auf dem Gitter der Zoomstufe, die `km` am nächsten liegt. */
-export function previewAt(id: string, lat: number, lon: number, km: number, cols = 32, rows = 24): PreviewRegion {
+export function previewAt(id: string, lat: number, lon: number, km: number, cols = 32, rows = 24, homes: readonly string[] = []): PreviewRegion {
   const lattice = latticeAt(stepFor(km));
   const corner = cornerFor(lattice, lonLatToWorld(lon, lat), cols, rows);
-  return { id, lattice, corner, cols, rows, frame: frameAt(lattice, corner, cols, rows) };
+  return { id, lattice, corner, cols, rows, frame: frameAt(lattice, corner, cols, rows), homes };
 }
 
 /** Deckungsgleich mit einer Referenzgegend, so teilen sie sich die gespeicherten Kacheln. */
-function previewOf(id: string): PreviewRegion {
+function previewOf(id: string, homes: readonly string[] = []): PreviewRegion {
   const { cols, rows, ...region } = REGIONS.find((r) => r.id === id)!;
   const lattice = latticeOfPlan({ ...region, cols, rows });
-  return { id, lattice, corner: { col: 0, row: 0 }, cols, rows, frame: frameAt(lattice, { col: 0, row: 0 }, cols, rows) };
+  return { id, lattice, corner: { col: 0, row: 0 }, cols, rows, frame: frameAt(lattice, { col: 0, row: 0 }, cols, rows), homes };
 }
 
-/** Stadt, Küste unter 9 km je Feld, Gebirge darüber und im Hochformat die weiteste Zoomstufe. */
+/**
+ * Stadt, Küste unter 9 km je Feld, Gebirge darüber und im Hochformat die weiteste Zoomstufe. Mit
+ * Grenzen: ein ganzes Land und eine Küste voller kleiner Inseln, an der zwei Länder anstoßen.
+ */
 export const PREVIEWS: PreviewRegion[] = [
   previewOf('hamburg'),
-  previewOf('nordsee'),
-  previewOf('schweiz'),
-  previewAt('europa', 50, 20, 200, 22, 34),
+  previewOf('nordsee', ['Deutschland', 'Niederlande']),
+  previewOf('schweiz', ['Schweiz', 'Italien']),
+  previewAt('europa', 50, 20, 200, 22, 34, ['Frankreich']),
+  previewAt('deutschland', 51.2, 10.3, 38, 32, 24, ['Deutschland']),
+  previewAt('schaeren', 59, 11.15, 3, 13, 10, ['Norwegen', 'Schweden']),
 ];
