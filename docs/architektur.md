@@ -92,36 +92,61 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 - **`given`** übernimmt feststehende Teile unverändert: `coast`, `hills`, `rivers`. `riversInland` macht breite Flüsse immer zu Binnenwasser. So gleicht der fertige Plan der Vorschau.
 - **Hügel** (`hills.ts`): `HillMap` rechnet auf einem beliebig großen Raster, `hillsOnBoard` wendet sie auf den Plan an.
 - **Flüsse** (`rivers.ts`, `corners.ts`): ab 9 km je Feld aus der Liste nach Rang, darunter aus den Kacheln.
-- **Ausland:** Der Generator rechnet intern mit Auslandsfeldern (`Ground`), `withAbroadAsBorders` macht daraus Grenzen.
+- **Ausland:** Der Generator rechnet intern mit Auslandsfeldern (`Ground`), `withAbroadAsBorders` macht daraus Grenzen. Zu welchem Land ein Feld gehört, steht in `Country.fields`; `countriesIn(lands, frame)` füllt das nach derselben Regel wie die Vorschau, siehe „Land je Feld“ unter [Live-Rechnung](#live-rechnung-srcgeolive).
 - **Sonderziele mit Heimatland** (`countries.ts`, `places.ts`): `borderFields` sammelt die Grenzfelder je Nachbarland, `mainCities` die wichtigste Stadt, `neighbourSpecials` wählt aus.
 
 ## Live-Rechnung (`src/geo/live/`)
 
-Rechnet für den Kartenmodus Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern. Spalten und Zeilen sind überall Eingabe.
+Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in Blöcken von 8 × 8 Feldern. Spalten und Zeilen sind überall Eingabe.
 
 | Modul | Aufgabe |
 | --- | --- |
 | `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `middleOf`, `frameAt`) |
 | `lands.ts`, `coast.ts`, `river-net.ts` | Landmassen, Küstenregel, Flüsse nah dran |
+| `countries.ts` | `CountryMap`: Land je Feld, für Vorschau, fertigen Plan und Dialog dieselbe Regel |
 | `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
-| `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen, Grenzen und Landmassen |
+| `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen und Landmassen, mit Heimatland auch Ausland und Grenze |
 | `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt |
 | `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
 | `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
 | `plan-worker.ts` | Rechnet den fertigen Plan in einem zweiten Worker; Einstieg ist `src/ui/plan-worker.ts` |
 | `files.ts` | Der zweite Worker holt seine Dateien über den Kachelspeicher des ersten (`MessageChannel`) |
 
-**Ablauf:** `Preview.show({ lattice, from, to })` liefert Blöcke, `planPart` schneidet daraus den Plan, `loadPlanData` und `finishPlan` machen ihn fertig.
+**Ablauf:** `Preview.show({ lattice, from, to, home })` liefert Blöcke, `planPart` schneidet daraus den Plan, `loadPlanData` und `finishPlan` machen ihn fertig.
 
 **Beim Verschieben springt nichts.** Das Raster ist an der Welt verankert, ein Block hängt nur von Zoomstufe und Ort ab, nie vom Ausschnitt. Braucht eine Regel etwas von weiter weg, bleibt der Block offen, bis die Kachel da ist. Er erscheint später, aber nie falsch.
 
 **Küste ab 9 km je Feld: Land geht vor Meer.** Was über Land verbunden ist, bleibt verbunden. Jedes Land ab einem Viertel Feld bekommt ein Feld, Inseln ab 0,6 Feldern. Stoßen getrennte Landmassen aneinander, wird das schwächere Feld Meer. Alle Schwellen stehen oben in `coast.ts`.
 
+**Land je Feld** (`CountryMap`): Es zählt das Land mit dem größten Anteil am Feld, gemessen an rund 320 Punkten, die in jedem Feld gleich liegen. Wo die Länderflächen nur Meer kennen, an Küsten und auf kleinen Inseln, zählt das nächste Land der Welt. Beides hängt nur vom Ort ab, nicht vom Block oder vom Ausschnitt. Ob das Feld überhaupt Land ist, entscheiden weiter Küste und Kacheln.
+
+- `measured(field)`: gemessenes Land oder `null` im Meer.
+- `at(field)`: das Land, zu dem das Feld gehört, sobald es Land ist.
+
+**Heimatland:** `home` ist überall eine Liste von `Country.id`, `null` heißt: kein Ausland, keine Grenze. `LiveMap` merkt sich Blöcke ohne Heimatland und leitet Ausland, Grenze und Hügel daraus ab, ein Wechsel kostet deshalb nur 1 bis 3 ms je Block.
+
+| In `Block` | Inhalt |
+| --- | --- |
+| `borders` | Grenze zwischen Heimat und Ausland, dieselben Kanten wie im fertigen Plan; nie am Wasser, leer ohne Heimatland |
+| `abroad` | je Feld, ob es Land im Ausland ist; `null` ohne Heimatland |
+| `terrain` | im Ausland `land` statt `hill` |
+| `hills` | Hügel ohne Rücksicht auf Ausland, für den fertigen Plan |
+
+**Heimatland setzen und Länder abfragen:**
+
+| Stelle | Schnittstelle |
+| --- | --- |
+| Oberfläche | `session.home = ['756']` oder `null`: Vorschau und fertiger Plan rechnen neu, `current` passt erst danach wieder. `await session.countries()` nennt `{ id, name }` der Länder unter dem Rahmen, deutsch sortiert, `null` bei einem Fehler |
+| Vorschau-Worker | `home` in `show`; ein anderes Heimatland schickt alle sichtbaren Blöcke neu. Anfrage `countries` mit `id` und `area`, die Antwort trägt dieselbe `id` |
+| Plan-Worker | `home` im Auftrag `plan` |
+
 **Flüsse unter 9 km je Feld:** In Städten wechselt ein Fluss oft den Namen. `river-net.ts` verbindet die Stücke, schließt kurze Lücken und führt Hauptflüsse durch Wasserflächen weiter, damit Städte erkennbar bleiben.
 
 **Hinweise für die Nutzung:**
 
-- `Block.borders` nicht zeichnen: Die Linien enthalten alle Grenzen und weichen vom fertigen Plan ab.
+- `Block.borders` zeichnet der Kartenmodus noch nicht (`map-layers.ts`). Strich und Farbe gibt `borderPen`; liegt die Grenze an einem Fluss, sagt `Block.abroad`, auf welcher Seite.
+- Zur Wahl stehen Länder mit mindestens einem Feld. Ein Heimatland außerhalb des Rahmens ist erlaubt: Dann ist alles Ausland, und der Plan bekommt keine Orte.
+- Für die Regler fehlt eine Dichte in `View` und `LiveMap`; gemerkte Blöcke müssen beim Ändern verfallen. `HillMap` nimmt sie schon. Flüsse ab 9 km je Feld brauchen nur einen verschobenen Rang wie in `layRivers`. Darunter verteilt der Generator ein Kontingent über den ganzen Plan, das spränge beim Verschieben: Dort fehlt eine Regel, die nur vom Ort abhängt.
 - `loadPlanData` lädt keine Höhen. In `planSources` trotzdem `elevation: true` angeben, denn die Hügel stammen daraus.
 - Die Nachricht `state` nennt in `error` den Grund eines Fehlers, in `missing` die offenen Blöcke.
 - Die Nachricht `block` nennt in `ms` die Rechenzeit, `null` bei einem Block aus dem Speicher.
@@ -145,7 +170,7 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 
 **Zoomstufen.** Feste Stufen von 213 bis 0,15 km je Feld. Hat ein Plan einen eigenen Maßstab, ersetzt sein Gitter die nächste Stufe (`excerptOfFrame`). So öffnet er deckungsgleich, und Übernehmen ohne Bewegen ändert den Ausschnitt nicht.
 
-**Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zum Ausschnitt passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
+**Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zu Ausschnitt und Heimatland passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
 
 **Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch „Generieren“ und die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
 
@@ -178,8 +203,8 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 | Befehl | Zweck |
 | --- | --- |
 | `node scripts/referenz.ts` | Referenzpläne neben der echten Karte in `referenz/`, dazu Kennzahlen; auch `breite,länge,meterJeFeld[,spalten,zeilen]`, `--zahlen`, `--neu` |
-| `node scripts/vorschau.ts` | Live-Rechnung in vier Gegenden: Zeit je Block, Abweichungen, Bild neben dem fertigen Plan; auch `breite,länge,kmJeFeld[,spalten,zeilen]` und `--zahlen` |
-| `node scripts/testkacheln.ts` | gespeicherte Kartendaten neu bauen, mit `--vorschau` nur die der Live-Rechnung |
+| `node scripts/vorschau.ts` | Live-Rechnung in sechs Gegenden: Zeit je Block, Abweichungen, Bild neben dem fertigen Plan; auch `breite,länge,kmJeFeld[,spalten,zeilen]`, `--zahlen` und `--heimat=Schweiz[,Italien]` |
+| `node scripts/testkacheln.ts` | gespeicherte Kartendaten neu bauen, mit `--vorschau [gegend]` nur die der Live-Rechnung |
 | `node scripts/beispielplan.ts` | gemeinsamen Testplan neu erzeugen |
 | `node scripts/beispiele.ts` | Beispielpläne und PDFs neu erzeugen, nötig nach Änderungen am Kartenstil |
 
@@ -216,16 +241,16 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 
 ### Live-Rechnung
 
-- Unter 9 km je Feld glättet der fertige Plan die Küste nach dem Ausschnitt. Bis zu 2,6 % der Felder wechseln deshalb beim Anhalten, dazu einzelne Flusskanten am Wasser.
+- Unter 9 km je Feld glättet der fertige Plan die Küste nach dem Ausschnitt. Meist wechseln deshalb bis zu 2,6 % der Felder beim Anhalten, in Schärengebieten 3 bis 11 %, dazu einzelne Flusskanten am Wasser.
 - Ein Block braucht im Median 2 bis 11 ms, am längsten im Hochgebirge. Einzelne Küstenblöcke brauchen bis rund 100 ms.
-- Ein Heimatland kennt die Vorschau noch nicht. Im fertigen Plan weichen damit Grenzen und Hügel ab.
+- An diesen Küstenfeldern weichen mit Heimatland auch einzelne Grenzkanten ab, in den Stichproben höchstens 6 je Plan. Ab 9 km je Feld stimmen alle überein.
 - Die Regler für Hügel und Flüsse wirken noch nicht, gerechnet wird mit 100 %.
 - In dünn besiedelten Gegenden bleiben einige Nummern frei, weil weniger Kacheln nachgeladen werden als im Dialog.
 - Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.
 
 ### Kartenmodus
 
-- Er rechnet ohne Heimatland und mit den Reglern auf 100 %. Ein Plan mit abgegrenztem Ausland hat nach dem Übernehmen keine Grenzen mehr.
+- Ein Heimatland lässt sich noch nicht wählen, nur über `MapSession.home` setzen; die Regler stehen auf 100 %. Ein Plan mit abgegrenztem Ausland hat nach dem Übernehmen keine Grenzen mehr.
 - Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
 - Nach dem Anhalten dauert es ein bis zwei Sekunden bis zum fertigen Plan, beim ersten Öffnen ohne gespeicherte Daten rund fünf.
 - Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.

@@ -211,6 +211,12 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Der fertige Plan lädt keine Höhen,** denn er übernimmt die Hügel der Vorschau.
 - **Fällt der Höhendienst aus, bleibt die Vorschau stehen** und nennt den Grund. Ohne Höhen gäbe es Blöcke ohne Hügel, die sich später ändern.
 - **Einzelne Flusskanten zwischen zwei Gewässern entfallen** ab 9 km je Feld auch in der Vorschau, wie im Generator.
+- **Das Land je Feld hängt nur vom Ort ab,** in Vorschau und fertigem Plan nach derselben Regel. Vorher zählte an Küsten das nächste Landfeld im Ausschnitt und am Kartenrand nur der sichtbare Teil des Felds; beides wechselte beim Verschieben.
+- **An Küsten und auf kleinen Inseln zählt das nächste Land der Welt.** Die Länderflächen lassen Helgoland und viele Schären aus. Gemessen wird bis zum Umriss, nicht über Feldnachbarn, sonst hinge das Ergebnis wieder vom Ausschnitt ab.
+- **Auch am Kartenrand zählt das ganze Feld,** obwohl nur ein Teil zu sehen ist. Beim Verschieben um ein Feld wird es zum Spielfeld und behält so sein Land.
+- **Die Länderflächen bestimmen die Grenze, nicht die genaueren Linien der Kartenkacheln.** So gibt es je Feld genau ein Land, und die Grenze ist immer geschlossen.
+- **Die Regel gilt auch im Dialog „Generieren“.** Pläne ohne Heimatland bleiben unverändert, mit Heimatland ändern sich einzelne Kanten auf dem Kartenrand.
+- **Zur Wahl als Heimat stehen im Kartenmodus Länder mit mindestens einem Feld.** Im Dialog reicht wie bisher ein Zipfel im Ausschnitt.
 
 ## Kartenmodus
 
