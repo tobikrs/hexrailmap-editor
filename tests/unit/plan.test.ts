@@ -154,6 +154,25 @@ describe('Orte', () => {
     expect(history.plan).toBe(plan);
   });
 
+  test('Stadtpunkt: ohne Nummer, auch im Ausland, nicht im Wasser', () => {
+    const abroad = paintTerrain([{ col: 0, row: 0 }], 'abroad').apply(strait());
+    expect(addPlace('0,0', 'town').apply(abroad)).toBe(abroad);
+    let plan = addPlace('0,0', 'dot', 'Prag').apply(abroad);
+    expect(plan.places).toMatchObject([{ kind: 'dot', name: 'Prag', numbers: [] }]);
+    expect(addPlace('3,0', 'dot').apply(plan)).toBe(plan);
+    const { id } = plan.places[0]!;
+    expect(addNumber(id, 11).apply(plan)).toBe(plan);
+    expect(movePlace(id, '3,0').apply(plan)).toBe(plan);
+    plan = addPlace('1,3', 'town').apply(movePlace(id, '1,1').apply(plan));
+    expect(plan.places.map((p) => p.numbers)).toEqual([[], [11]]);
+    expect(renumberPlaces().apply(plan).places.map((p) => p.numbers)).toEqual([[], [11]]);
+    // Artwechsel in beide Richtungen.
+    plan = updatePlace(id, { kind: 'town' }).apply(plan);
+    expect(plan.places[0]!.numbers).toEqual([12]);
+    expect(updatePlace(id, { kind: 'dot' }).apply(plan).places[0]!.numbers).toEqual([]);
+    expect(parsePlan(serializePlan(plan))).toEqual(plan);
+  });
+
   test('Artwechsel vergibt eine Nummer der neuen Art', () => {
     let plan = addPlace('0,0', 'special').apply(createPlan(6, 6));
     plan = addPlace('0,1', 'town').apply(plan);
@@ -352,6 +371,7 @@ describe('Plandatei', () => {
       }),
       /S3 ist doppelt/,
     ],
+    [broken({ places: [{ kind: 'dot', name: 'A', numbers: [11], field: '0,0' }] }), /Stadtpunkt.*keine Nummer/],
     [broken({ geo: { lat: 200 } }), /Geo-Bezug/],
   ])('verständliche Meldung bei Fehlern (%#)', (text, message) => {
     expect(() => parsePlan(text)).toThrow(PlanFileError);

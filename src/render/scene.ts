@@ -20,6 +20,7 @@ import {
 import {
   allFields,
   fieldName,
+  inGame,
   isWater,
   placeLabel,
   planSize,
@@ -30,7 +31,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { rimFields, riverTails, surfaceAt, visibleOutline } from '../core/rim.ts';
-import { hexHalfWidth, overlap, placeLabels, symbolRadius, type PlacedLabel } from './labels.ts';
+import { DOT_RADIUS, overlap, placeLabels, RING, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
   circle,
@@ -73,6 +74,16 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const names = placeLabels(plan);
   const { width, height } = planSize(plan);
 
+  const towns = plan.places.filter(inGame);
+  const ringed = new Set(towns.flatMap(({ field }) => edgesOf(field)));
+  /** Grenzen und Flüsse. Neben einem Ortsrand trennt sie ein weißer Saum von ihm. */
+  const courses = [
+    { path: straight, edges: lines.border.filter((e) => !shared.has(e)), color: style.border, width: 0.95 },
+    { path: straight, edges: [...plan.rivers].filter((e) => !shared.has(e)), color: style.river, width: 1.3 },
+    { path: (e: EdgeKey[]) => beside(plan, e, true), edges: [...shared], color: style.border, width: 0.95 },
+    { path: (e: EdgeKey[]) => beside(plan, e, false), edges: [...shared], color: style.river, width: 1.3 },
+  ];
+
   const shapes: Shape[] = [
     { type: 'path', path: rect(0, 0, width, height), fill: style.land },
     ...rimAreas(plan, style),
@@ -85,6 +96,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...stroked(straight(lines.hill), style.gridHill, 0.18),
     ...stroked(straight(lines.water), style.gridWater, 0.18),
     ...stroked(hachures(plan), style.hachure, 0.28),
+    ...towns.flatMap((place) => placeRing(place, centerOf(place.field), style)),
     ...stroked(straight(rim.limit), style.limit, 0.35),
     ...stroked(straight(rim.outline), style.rimOutline, 0.4),
     ...stroked(straight(rim.border.filter((e) => !rimShared.has(e))), style.rimBorder, 0.95),
@@ -93,19 +105,27 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...stroked(beside(plan, rimShared, false), style.rimRiver, 1.3),
     ...stroked(straight(boundary(plan, (t) => t === 'hill')), style.outline, 0.5),
     ...stroked(straight(boundary(plan, isWater)), style.outline, 0.5),
-    ...stroked(straight(lines.border.filter((e) => !shared.has(e))), style.border, 0.95),
-    ...stroked(straight([...plan.rivers].filter((e) => !shared.has(e))), style.river, 1.3),
-    ...stroked(beside(plan, shared, true), style.border, 0.95),
-    ...stroked(beside(plan, shared, false), style.river, 1.3),
+    ...courses.flatMap((c) =>
+      stroked(c.path(c.edges.filter((e) => ringed.has(e))), style.halo, c.width + 0.7),
+    ),
+    ...courses.flatMap((c) => stroked(c.path(c.edges), c.color, c.width)),
     ...stroked(rect(-0.4, -0.4, width + 0.8, height + 0.8), style.frame, 0.8),
     ...coordinates(plan, names, style),
     ...ferries(plan, style, options.showBroken ?? false),
   ];
   for (const harbour of plan.harbours) shapes.push(...ship(centerOf(harbour.field), style));
-  for (const place of plan.places) shapes.push(...placeSymbol(place, centerOf(place.field), style));
+  for (const place of plan.places) {
+    const at = centerOf(place.field);
+    shapes.push(...(inGame(place) ? placeNumbers(place, at, style) : townDot(at, style)));
+  }
   shapes.push(...labels(names, style));
   return shapes;
 }
+
+const edgesOf = (field: FieldKey): EdgeKey[] => {
+  const { col, row } = parseField(field);
+  return [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d));
+};
 
 const filled = (path: Path, fill: string): Shape[] =>
   path.length ? [{ type: 'path', path, fill }] : [];
@@ -296,9 +316,27 @@ export function ferryPoints(plan: Plan, { from, to, path }: Ferry): Point[] {
   return result;
 }
 
+/** Bei einem Ort beginnt die Linie an seinem Rand, sonst liefe sie durch die Nummer. */
+function ferryEnd(plan: Plan, field: FieldKey, from: Point, towards: Point): Point {
+  if (!plan.places.some((p) => p.field === field && inGame(p))) return from;
+  const [dx, dy] = [towards.x - from.x, towards.y - from.y];
+  const length = Math.hypot(dx, dy);
+  const across = Math.max(
+    ...[0, 60, 120].map((deg) => Math.abs(dx * Math.cos((deg * Math.PI) / 180) + dy * Math.sin((deg * Math.PI) / 180))),
+  );
+  const t = Math.min(1, RING.outer / across);
+  return length ? { x: from.x + dx * t, y: from.y + dy * t } : from;
+}
+
 function ferries(plan: Plan, style: MapStyle, showBroken: boolean): Shape[] {
   return plan.ferries.flatMap((ferry): Shape[] => {
-    const path = line(...ferryPoints(plan, ferry));
+    const points = ferryPoints(plan, ferry);
+    const last = points.length - 1;
+    const path = line(
+      ferryEnd(plan, ferry.from, points[0]!, points[1]!),
+      ...points.slice(1, last),
+      ferryEnd(plan, ferry.to, points[last]!, points[last - 1]!),
+    );
     if (ferry.path.length === 0) {
       return showBroken ? [{ type: 'path', path, stroke: BROKEN, width: 0.6, dash: [1, 1.6] }] : [];
     }
@@ -341,47 +379,55 @@ function numberLines(place: Pick<Place, 'kind' | 'numbers'>): string[] {
   return [`${placeLabel(first)}/`, placeLabel(rest)];
 }
 
-export function placeSymbol(
-  place: Pick<Place, 'kind' | 'numbers'>,
-  at: Point,
-  style: MapStyle,
-): Shape[] {
-  const radius = symbolRadius(place);
-  const special = place.kind === 'special';
+/** Dicker roter Rand innen am ganzen Feld; Sonderziele sind ganz gefüllt. */
+function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle): Shape[] {
+  const hex = (inset: number) => hexagon(at, ((RING.outer - inset) * 2) / Math.sqrt(3));
+  const special = kind === 'special';
   const solid = special && style.specialFilled;
-  const shapes: Shape[] = [
-    { type: 'path', path: hexagon(at, radius), fill: '#ffffff' },
+  return [
     {
       type: 'path',
-      path: hexagon(at, radius - 0.6),
+      path: hex(RING.width / 2),
       fill: solid ? style.town : '#ffffff',
       stroke: style.town,
-      width: 0.95,
+      width: RING.width,
     },
+    ...(special && !solid ? stroked(hex(RING.width + 0.5), style.town, 0.3) : []),
   ];
-  if (special && !solid) {
-    shapes.push({ type: 'path', path: hexagon(at, radius - 1.5), stroke: style.town, width: 0.25 });
-  }
-  const fill = solid ? '#ffffff' : style.ink;
-  if (place.numbers.length === 0) {
-    return [...shapes, { type: 'path', path: circle(at.x, at.y, 0.8), fill }];
-  }
+}
+
+function placeNumbers(place: Pick<Place, 'kind' | 'numbers'>, at: Point, style: MapStyle): Shape[] {
+  const special = place.kind === 'special';
+  const fill = special && style.specialFilled ? '#ffffff' : style.ink;
+  if (place.numbers.length === 0) return [{ type: 'path', path: circle(at.x, at.y, 0.9), fill }];
   const lines = numberLines(place);
-  // Mehrere Nummern füllen die Breite innerhalb des Rings bis auf einen schmalen Rand.
-  const room = 2 * hexHalfWidth(radius - 0.6) - 0.95 - 0.5;
+  // Mehrere Nummern füllen die Breite innerhalb des Rands bis auf einen schmalen Abstand.
+  const room = 2 * (RING.outer - RING.width) - 0.8;
   const size =
     place.numbers.length > 1
       ? Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')))
       : special
-        ? 3.7
-        : 4;
+        ? 4.8
+        : 5.2;
   const pitch = size * 1.05;
-  lines.forEach((text, i) => {
+  return lines.map((text, i) => {
     const y = at.y + middle(size) + (i - (lines.length - 1) / 2) * pitch;
-    shapes.push({ type: 'text', x: at.x, y, text, size, font: 'bold', fill, anchor: 'middle' });
+    return { type: 'text', x: at.x, y, text, size, font: 'bold', fill, anchor: 'middle' };
   });
-  return shapes;
 }
+
+/** Ortszeichen in voller Feldgröße, für die Legende. */
+export const placeSymbol = (
+  place: Pick<Place, 'kind' | 'numbers'>,
+  at: Point,
+  style: MapStyle,
+): Shape[] => [...placeRing(place, at, style), ...placeNumbers(place, at, style)];
+
+/** Stadt, die nicht mitspielt: roter Punkt in der Feldmitte. */
+export const townDot = ({ x, y }: Point, style: MapStyle): Shape[] => [
+  { type: 'path', path: circle(x, y, DOT_RADIUS + 0.4), fill: style.halo },
+  { type: 'path', path: circle(x, y, DOT_RADIUS), fill: style.town },
+];
 
 const labels = (names: readonly PlacedLabel[], style: MapStyle): Shape[] =>
   names.flatMap((label) => {

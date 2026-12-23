@@ -87,6 +87,8 @@ export interface GenerateOptions {
   numbers: number;
   ferries: boolean;
   specials: boolean;
+  /** Weitere Städte als Punkte ohne Nummer, nur zur Orientierung. */
+  dots: boolean;
   /** Heimatländer (`Country.id`). `null`: kein Ausland. */
   home: readonly string[] | null;
 }
@@ -97,5 +99,6 @@ export const DEFAULT_OPTIONS: GenerateOptions = {
   numbers: 36,
   ferries: true,
   specials: true,
+  dots: true,
   home: null,
 };

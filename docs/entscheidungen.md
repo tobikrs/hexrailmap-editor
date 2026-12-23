@@ -69,7 +69,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Gegenden mit genau sechs Nummern:** Kein Ort wird auf zwei Zehnergruppen verteilt, auch wenn eine Gegend dadurch weniger geschlossen liegt.
 - **„Neu nummerieren“ behält die Anzahl je Ort**, legt aber von Hand verstreute Nummern wieder nebeneinander. Orte ohne Nummer bekommen eine, solange welche frei sind.
 - **Vergebene Nummern:** Ändern tauscht wie bisher. Hinzufügen nimmt die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
-- **Größerer Ring bei mehreren Nummern** (10,6 statt 8,8 mm hoch), sonst wären sie auf dem verkleinerten A4 kaum lesbar. Drei stehen als „34/“ über „35/36“.
+- **Drei Nummern stehen als „34/“ über „35/36“**, sonst wären sie auf dem verkleinerten A4 kaum lesbar.
 - **Der Regler im Dialog zählt Nummern**, nicht Orte.
 
 ## Etappe 4
@@ -124,3 +124,18 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Deutlich kein Spielfeld:** kein Raster, keine Wellen, keine Koordinaten, Flachland hellgrau statt weiß, dazu eine graue Linie um die Spielfelder.
 - **Flüsse verlängern sich selbst** um eine Kante bis zum Rahmen, wenn sie an der Plankante enden. Am Randwasser enden sie, dort münden sie.
 - **Der Generator nimmt Meer, Seen und Ausland am Rand aus den Kartendaten.** Hügel folgen den Nachbarfeldern, weil ihre Auswahl vom ganzen Plan abhängt.
+
+## Ortszeichen und Stadtpunkte
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Orte wie im Original:** ein dicker roter Rand, der innen am ganzen Feld umläuft, darin die Nummer. Das kleine Sechseck in der Feldmitte entfällt.
+- **Städte, die nicht mitspielen, als rote Punkte** in der Feldmitte mit dem Namen daneben; von Hand setzbar, beim Generieren an- und abwählbar.
+
+### Selbst entschieden
+
+- **Im Rand ist das Feld weiß**, auch auf Hügeln: Das Bauen in einen Ort kostet immer dasselbe. Das Gelände schaut nur als schmaler Streifen an der Feldkante hervor, die Statuszeile nennt es.
+- **Sonderziele füllen das ganze Feld rot**, tintensparend als doppelter Rand.
+- **Flüsse und Grenzen liegen über dem Rand** und haben dort einen weißen Saum, sonst verschmölze die rote Grenze mit ihm. Fähren enden am Rand.
+- **Ein Stadtpunkt ist eine dritte Ortsart** (`dot`) ohne Nummer. Prüfung, Nummerierung und Beiblatt übergehen ihn. Er darf auch im Ausland liegen, nur nicht im Wasser. In der Ortsliste steht er in einer eigenen Gruppe.
+- **Generator, Vorgabe an:** höchstens ein Punkt je 48 Felder (16 auf dem Standardplan), mindestens zwei Felder neben Orten und drei neben anderen Punkten. Mit Heimatland abwechselnd heimische und fremde Städte, sonst lägen auf der Deutschlandkarte alle im Ausland. Orte und Nummern bleiben mit und ohne Punkte gleich.

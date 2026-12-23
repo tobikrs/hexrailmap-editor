@@ -8,6 +8,7 @@ export type ToolId =
   | 'river'
   | 'town'
   | 'special'
+  | 'dot'
   | 'ferry'
   | 'eraser';
 
@@ -75,6 +76,13 @@ export const TOOLS: readonly Tool[] = [
     title: 'Sonderziel setzen',
     key: 'S',
     hint: 'Landfeld anklicken und Namen eintippen. Sonderziele tragen S1–S6.',
+  },
+  {
+    id: 'dot',
+    name: 'Stadtpunkt',
+    title: 'Stadt als Punkt setzen',
+    key: 'P',
+    hint: 'Feld anklicken und Namen eintippen. Stadtpunkte spielen nicht mit.',
   },
   {
     id: 'ferry',

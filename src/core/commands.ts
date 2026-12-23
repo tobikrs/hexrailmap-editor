@@ -9,11 +9,12 @@ import {
 } from './hex.ts';
 import { nextNumber, numberPlaces } from './numbering.ts';
 import {
-  canBuildOn,
   canCarryRiver,
+  canHold,
   maxNumbers,
   numberOwners,
   numbersFor,
+  PLACE_NAMES,
   placeAt,
   terrainAt,
   terrainOf,
@@ -132,9 +133,9 @@ export const setRivers = (edges: Iterable<EdgeKey>, present: boolean): Command =
 
 /** Setzt einen Ort mit der nächsten freien Nummer, sofern das Feld frei und bebaubar ist. */
 export const addPlace = (field: FieldKey, kind: PlaceKind, name = ''): Command => ({
-  label: kind === 'town' ? 'Ort setzen' : 'Sonderziel setzen',
+  label: `${PLACE_NAMES[kind]} setzen`,
   apply(plan) {
-    if (!canBuildOn(terrainOf(plan, field)) || placeAt(plan, field)) return plan;
+    if (!canHold(kind, terrainOf(plan, field)) || placeAt(plan, field)) return plan;
     const place: Place = {
       id: newId('o', plan.places),
       kind,
@@ -226,7 +227,7 @@ export const movePlace = (id: string, to: FieldKey): Command => ({
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place || place.field === to) return plan;
-    if (!canBuildOn(terrainOf(plan, to)) || placeAt(plan, to)) return plan;
+    if (!canHold(place.kind, terrainOf(plan, to)) || placeAt(plan, to)) return plan;
     const follow = (field: FieldKey) => (field === place.field ? to : field);
     return settle({
       ...plan,

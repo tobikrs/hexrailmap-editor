@@ -20,7 +20,14 @@ export const TERRAIN_NAMES: Record<Terrain, string> = {
   abroad: 'Ausland',
 };
 
-export type PlaceKind = 'town' | 'special';
+/** `dot`: Stadtpunkt, eine Stadt nur zur Orientierung. Er spielt nicht mit und hat nie eine Nummer. */
+export type PlaceKind = 'town' | 'special' | 'dot';
+
+export const PLACE_NAMES: Record<PlaceKind, string> = {
+  town: 'Ort',
+  special: 'Sonderziel',
+  dot: 'Stadtpunkt',
+};
 
 export interface Place {
   id: string;
@@ -28,7 +35,7 @@ export interface Place {
   name: string;
   /**
    * Aufsteigend, jede Nummer im Plan nur einmal je Art. Ort: bis zu drei aus 11–66, Sonderziel:
-   * höchstens eine aus 1–6 (S1–S6). Leer, wenn keine Nummer mehr frei war.
+   * höchstens eine aus 1–6 (S1–S6), Stadtpunkt: keine. Leer, wenn keine Nummer mehr frei war.
    */
   numbers: readonly number[];
   field: FieldKey;
@@ -119,6 +126,13 @@ export function allFields(plan: Plan): Field[] {
 export const canBuildOn = (terrain: Terrain | undefined): boolean =>
   terrain === 'land' || terrain === 'hill';
 
+/** Ob diese Art hier liegen darf. Stadtpunkte spielen nicht mit und dürfen auch ins Ausland. */
+export const canHold = (kind: PlaceKind, terrain: Terrain | undefined): boolean =>
+  canBuildOn(terrain) || (kind === 'dot' && terrain === 'abroad');
+
+/** Orte und Sonderziele, ohne Stadtpunkte. */
+export const inGame = (place: Pick<Place, 'kind'>): boolean => place.kind !== 'dot';
+
 /** Flüsse liegen zwischen zwei Feldern des Plans, die beide kein Wasser sind. */
 export function canCarryRiver(plan: Plan, edge: EdgeKey): boolean {
   return edgeFields(edge).every((f) => {
@@ -140,10 +154,11 @@ export const placeLabel = (place: Pick<Place, 'kind' | 'numbers'>): string =>
 
 /** Alle Nummern, die es für diese Art gibt. */
 export const numbersFor = (kind: PlaceKind): readonly number[] =>
-  kind === 'special' ? SPECIAL_NUMBERS : TOWN_NUMBERS;
+  kind === 'special' ? SPECIAL_NUMBERS : kind === 'town' ? TOWN_NUMBERS : [];
 
 /** So viele Nummern darf ein Ort dieser Art höchstens haben. */
-export const maxNumbers = (kind: PlaceKind): number => (kind === 'special' ? 1 : MAX_TOWN_NUMBERS);
+export const maxNumbers = (kind: PlaceKind): number =>
+  kind === 'special' ? 1 : kind === 'town' ? MAX_TOWN_NUMBERS : 0;
 
 /** Vergebene Nummern einer Art mit ihrem Ort, aufsteigend. */
 export const numberOwners = (plan: Plan, kind: PlaceKind): Map<number, Place> =>

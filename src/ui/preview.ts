@@ -9,8 +9,8 @@ import {
   type Point,
 } from '../core/hex.ts';
 import {
-  canBuildOn,
   canCarryRiver,
+  canHold,
   isWater,
   placeAt,
   TERRAIN_NAMES,
@@ -19,7 +19,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { ferryPoints } from '../render/scene.ts';
-import { eraseTarget, ferryNear, LINE_REACH, placeNear, RIM_HINT } from './pointer.ts';
+import { eraseTarget, ferryNear, LINE_REACH, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
 import { TOOLS, type ToolId } from './tools.ts';
 
 /** Was ein Klick an dieser Stelle treffen würde. */
@@ -93,11 +93,12 @@ export function previewField(state: State, field: FieldKey): Preview | null {
       };
     case 'town':
     case 'special':
+    case 'dot':
       if (!terrainOf(plan, field)) return { kind: 'blocked', fields: [field], reason: RIM_HINT };
       if (placeAt(plan, field)) return { kind: 'pick', fields: [field] };
-      return canBuildOn(terrainOf(plan, field))
+      return canHold(tool, terrainOf(plan, field))
         ? { kind: 'add', fields: [field] }
-        : { kind: 'blocked', fields: [field], reason: 'Orte brauchen Flachland oder Hügel.' };
+        : { kind: 'blocked', fields: [field], reason: whereAllowed(tool) };
     case 'ferry':
       if (!terrainOf(plan, field)) return { kind: 'blocked', fields: [field], reason: RIM_HINT };
       return ferryPreview(state, field);
@@ -124,7 +125,7 @@ export function nextStep(state: State, selected: 'place' | 'ferry' | null): stri
     if (ferryStart) return 'Zweiten Hafen anklicken. Escape bricht ab.';
     if (!plan.terrain.some(isWater)) return 'Fähren brauchen Wasser. Male zuerst Meer oder einen See.';
   }
-  if ((tool === 'town' || tool === 'special') && selected === 'place') {
+  if ((tool === 'town' || tool === 'special' || tool === 'dot') && selected === 'place') {
     return 'Namen eintippen und mit der Eingabetaste bestätigen. Oder gleich das nächste Feld anklicken.';
   }
   if (tool === 'select' && selected === 'place') return 'Ziehen verschiebt den Ort, Entf löscht ihn.';

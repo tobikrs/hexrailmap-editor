@@ -183,7 +183,19 @@
     {"id":"o37","numbers":[4],"kind":"special","name":"Oldenburg","field":"17,23"},
     {"id":"o38","numbers":[3],"kind":"special","name":"Kiel","field":"31,3"},
     {"id":"o39","numbers":[1],"kind":"special","name":"Assen","field":"3,23"},
-    {"id":"o40","numbers":[2],"kind":"special","name":"Enschede","field":"11,23"}
+    {"id":"o40","numbers":[2],"kind":"special","name":"Enschede","field":"11,23"},
+    {"id":"o41","numbers":[],"kind":"dot","name":"Nordenham","field":"21,16"},
+    {"id":"o42","numbers":[],"kind":"dot","name":"Weener","field":"8,23"},
+    {"id":"o43","numbers":[],"kind":"dot","name":"Nordholz","field":"22,10"},
+    {"id":"o44","numbers":[],"kind":"dot","name":"Zetel","field":"15,18"},
+    {"id":"o45","numbers":[],"kind":"dot","name":"Wilster","field":"30,7"},
+    {"id":"o46","numbers":[],"kind":"dot","name":"Brake","field":"21,20"},
+    {"id":"o47","numbers":[],"kind":"dot","name":"Marne","field":"27,6"},
+    {"id":"o48","numbers":[],"kind":"dot","name":"Beverstedt","field":"25,18"},
+    {"id":"o49","numbers":[],"kind":"dot","name":"Drochtersen","field":"31,12"},
+    {"id":"o50","numbers":[],"kind":"dot","name":"Worpswede","field":"26,22"},
+    {"id":"o51","numbers":[],"kind":"dot","name":"Heide","field":"27,1"},
+    {"id":"o52","numbers":[],"kind":"dot","name":"Bad Zwischenahn","field":"15,23"}
   ],
   "harbours": [
     {"field":"3,18"},

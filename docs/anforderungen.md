@@ -9,6 +9,8 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 - Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
 - Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
 - Orte tragen die Würfelnummern 11–66, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
+- Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
+- Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
 - Ein Spielbarkeits-Check nennt Hindernisse fürs Spielen und springt zur Stelle.
 
 ## Generator aus echter Geografie

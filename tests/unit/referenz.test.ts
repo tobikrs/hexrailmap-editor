@@ -8,8 +8,8 @@ import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
 import { brokenFerries } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
-import { edgeVertices, fieldKey, neighbors, parseField } from '../../src/core/hex.ts';
-import { createPlan, terrainOf, type Plan } from '../../src/core/plan.ts';
+import { edgeVertices, fieldDistance, fieldKey, neighbors, parseField } from '../../src/core/hex.ts';
+import { createPlan, inGame, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { createBoard } from '../../src/geo/generate/board.ts';
@@ -47,7 +47,7 @@ function dataOf(id: string): Promise<GeoData> {
 const generate = async (id: string, options: Partial<GenerateOptions> = {}): Promise<Generated> =>
   generatePlan(await dataOf(id), { ...DEFAULT_OPTIONS, ...options });
 
-const names = (plan: Plan) => plan.places.map((p) => p.name);
+const names = (plan: Plan) => plan.places.filter(inGame).map((p) => p.name);
 
 /** Zahl der Kanten je zusammenhängendem Flussnetz. */
 function riverSizes(plan: Plan): number[] {
@@ -106,7 +106,7 @@ describe.each(REGIONS)('$title', ({ id }) => {
 
   test('schreibt nur Namen, die die Schrift enthält', async () => {
     const { plan } = await generate(id);
-    const chars = [...new Set(names(plan).join('').toUpperCase())];
+    const chars = [...new Set(plan.places.map((p) => p.name).join('').toUpperCase())];
     expect(chars.filter((char) => !font.hasGlyphForCodePoint(char.codePointAt(0)!))).toEqual([]);
   });
 });
@@ -166,6 +166,35 @@ test('Regler wirken', async () => {
   expect(few!.plan.places.flatMap((p) => p.numbers)).toHaveLength(12);
 });
 
+test('Weitere Städte sind Punkte ohne Nummer, abwählbar und ohne Einfluss auf das Spiel', async () => {
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const home = [countriesIn(atlas, region).find((c) => c.name === 'Schweiz')!.id];
+  for (const [id, options] of [['nordsee', {}], ['hamburg', {}], ['schweiz', { home }]] as const) {
+    const [on, off] = [await generate(id, options), await generate(id, { ...options, dots: false })];
+    const dots = on.plan.places.filter((p) => p.kind === 'dot');
+    expect(dots.length).toBeGreaterThanOrEqual(8);
+    expect(dots.length).toBeLessThanOrEqual(16);
+    expect(on.stats.dots).toBe(dots.length);
+    expect(off.stats.dots).toBe(0);
+    expect(on.plan.places.filter(inGame)).toEqual(off.plan.places);
+    expect(on.plan.harbours).toEqual(off.plan.harbours);
+
+    expect(dots.every((d) => d.numbers.length === 0 && !names(on.plan).includes(d.name))).toBe(true);
+    for (const dot of dots) {
+      for (const other of on.plan.places) {
+        if (other === dot) continue;
+        const apart = fieldDistance(parseField(dot.field), parseField(other.field));
+        expect(apart).toBeGreaterThanOrEqual(other.kind === 'dot' ? 3 : 2);
+      }
+    }
+    if ('home' in options) {
+      const abroad = dots.filter((d) => terrainOf(on.plan, d.field) === 'abroad');
+      expect(abroad.length).toBeGreaterThan(0);
+      expect(abroad.length).toBeLessThan(dots.length);
+    }
+  }
+});
+
 test('Mehrere Nummern nur für die bedeutendsten Städte', async () => {
   const several = async (id: string) =>
     Object.fromEntries(
@@ -188,7 +217,7 @@ test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
   expect(abroad).toBeGreaterThan(300);
   expect(stats.unreachable).toBe(0);
   expect(names(plan)).toContain('Bern');
-  for (const p of plan.places) expect(terrainOf(plan, p.field)).not.toBe('abroad');
+  for (const p of plan.places.filter(inGame)) expect(terrainOf(plan, p.field)).not.toBe('abroad');
   expect((await generate('schweiz')).plan.terrain).not.toContain('abroad');
 });
 

@@ -12,7 +12,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
-import { buildScene, hexagon, placeSymbol, ship } from './scene.ts';
+import { buildScene, hexagon, placeSymbol, ship, townDot } from './scene.ts';
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE, type MapStyle } from './style.ts';
 
@@ -25,7 +25,7 @@ const MIN_WIDTH = 110;
 /** Ab dieser Breite stehen Titel, Legende und Kontrollstrecke nebeneinander. */
 const ONE_ROW_WIDTH = 330;
 const LEGEND_ROW = 6.6;
-const LEGEND_COLUMN = 43;
+const LEGEND_COLUMN = 37.5;
 
 export interface CanvasOptions {
   inkSaving?: boolean;
@@ -186,7 +186,7 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
     width,
   });
   const scaled = (children: Shape[]): Shape[] => [
-    { type: 'group', x: CELL.x, y: CELL.y, scale: 0.72, children },
+    { type: 'group', x: CELL.x, y: CELL.y, scale: 0.5, children },
   ];
 
   const used = new Set(plan.terrain);
@@ -219,6 +219,9 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
       costOnly: true,
       symbol: scaled(placeSymbol({ kind: 'special', numbers: [1] }, { x: 0, y: 0 }, style)),
     });
+  }
+  if (plan.places.some((p) => p.kind === 'dot')) {
+    items.push({ name: 'Stadt', detail: 'nicht im Spiel', symbol: townDot(CELL, style) });
   }
   for (const terrain of ['sea', 'lake'] as const) {
     if (used.has(terrain)) {

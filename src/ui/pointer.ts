@@ -32,8 +32,8 @@ import {
   type VertexKey,
 } from '../core/hex.ts';
 import {
-  canBuildOn,
   canCarryRiver,
+  canHold,
   isWater,
   placeAt,
   terrainAt,
@@ -55,10 +55,15 @@ interface Drag {
 
 export const RIM_HINT = 'Der blasse Kartenrand gehört nicht zum Spiel. Hier lässt sich nur Gelände malen.';
 
-const PLACE_REACH = 4.2;
+/** Bis zum roten Rand des Orts; dahinter liegen Flüsse und Grenzen auf der Feldkante. */
+const PLACE_REACH = 5;
 export const LINE_REACH = 2.4;
 /** So nah muss der Zeiger einer Ecke kommen, damit der Fluss dorthin läuft. */
 const VERTEX_REACH = HEX_RADIUS * 0.45;
+
+/** Warum diese Art hier nicht liegen darf. */
+export const whereAllowed = (kind: PlaceKind): string =>
+  kind === 'dot' ? 'Stadtpunkte brauchen Land.' : 'Orte brauchen Flachland oder Hügel.';
 
 const centerOf = (field: string): Point => {
   const { col, row } = parseField(field);
@@ -97,6 +102,7 @@ export function startDrag(editor: Editor, point: Point, remove: boolean): Drag |
       return river(editor, point, remove);
     case 'town':
     case 'special':
+    case 'dot':
       if (inside) return setPlace(editor, point, editor.tool);
       if (surface) editor.notify(RIM_HINT);
       return still;
@@ -133,8 +139,8 @@ function dragPlace(editor: Editor, place: Place): Drag {
     },
     end() {
       editor.endStroke();
-      if (target !== place.field && !canBuildOn(terrainOf(editor.plan, target))) {
-        editor.notify('Orte können nur auf Flachland oder Hügeln liegen.');
+      if (target !== place.field && !canHold(place.kind, terrainOf(editor.plan, target))) {
+        editor.notify(whereAllowed(place.kind));
       }
     },
   };
@@ -211,14 +217,14 @@ function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
   if (existing) return dragPlace(editor, existing);
   const { col, row } = fieldAt(point);
   const field = fieldKey(col, row);
-  if (!canBuildOn(terrainOf(editor.plan, field))) {
-    editor.notify('Orte können nur auf Flachland oder Hügeln liegen.');
+  if (!canHold(kind, terrainOf(editor.plan, field))) {
+    editor.notify(whereAllowed(kind));
     return still;
   }
   if (!editor.run(addPlace(field, kind))) return still;
   const place = placeAt(editor.plan, field)!;
   editor.selection = { type: 'place', id: place.id };
-  if (place.numbers.length === 0) {
+  if (place.numbers.length === 0 && kind !== 'dot') {
     editor.notify(
       kind === 'town'
         ? 'Alle Nummern von 11 bis 66 sind vergeben. Der Ort bleibt ohne Nummer.'
