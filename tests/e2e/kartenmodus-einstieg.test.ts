@@ -46,6 +46,9 @@ test('Leerer Plan: „Echte Landschaft“ legt ohne Hinweis einen neuen Plan an'
   await heading('Aus echter Landschaft');
   expect(await note().count()).toBe(0);
   await page.getByRole('button', { name: 'Neuen Plan anlegen' }).waitFor();
+  // Die Messwerte nennen, wie lange der Plan gebraucht hat.
+  await page.keyboard.press('m');
+  await page.getByTestId('planzeit').getByText(/[\d,]+ s bei 32 × 24 Feldern/).waitFor();
   await cancel();
 });
 

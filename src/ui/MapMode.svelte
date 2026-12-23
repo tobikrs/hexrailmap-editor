@@ -80,6 +80,21 @@
   let found: { name: string; lat: number; lon: number } | null = null;
 
   const status = $derived(session?.status ?? 'loading');
+
+  /** Für die Messwerte: vom Loslassen oder der letzten Änderung bis zum fertigen Plan. */
+  let since = performance.now();
+  let waiting = true;
+  let planSeconds = $state<number | null>(null);
+  $effect(() => {
+    const now = performance.now();
+    if (status === 'ready') {
+      if (waiting) planSeconds = (now - since) / 1000;
+      waiting = false;
+    } else if (status === 'moving' || !waiting) {
+      since = now;
+      waiting = true;
+    }
+  });
   const settled = $derived(session?.settled ?? null);
   const notes = $derived(settled?.notes ?? []);
 
@@ -562,6 +577,9 @@
       <h2>Messwerte</h2>
       <p><small>Beim Bewegen</small>{live.frames}</p>
       <p><small>Rechenzeit je Block</small>{live.blocks}</p>
+      <p data-testid="planzeit">
+        <small>Bis zum fertigen Plan</small>{planSeconds === null ? 'noch kein Plan' : `${planSeconds.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s bei ${cols} × ${rows} Feldern`}
+      </p>
       <p class="note">Ziel sind mindestens 50 Bilder je Sekunde.</p>
       {#if progress}<p role="status">{progress}</p>{/if}
       {#if report}
