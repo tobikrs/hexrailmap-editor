@@ -75,14 +75,13 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const { width, height } = planSize(plan);
 
   const towns = plan.places.filter(inGame);
-  const ringed = new Set(towns.flatMap(({ field }) => edgesOf(field)));
-  /** Grenzen und Flüsse. Neben einem Ortsrand trennt sie ein weißer Saum von ihm. */
-  const courses = [
-    { path: straight, edges: lines.border.filter((e) => !shared.has(e)), color: style.border, width: 0.95 },
-    { path: straight, edges: [...plan.rivers].filter((e) => !shared.has(e)), color: style.river, width: 1.3 },
-    { path: (e: EdgeKey[]) => beside(plan, e, true), edges: [...shared], color: style.border, width: 0.95 },
-    { path: (e: EdgeKey[]) => beside(plan, e, false), edges: [...shared], color: style.river, width: 1.3 },
-  ];
+  const borders = new Set(lines.border);
+  /** Wie weit Flüsse und Grenzen von der Feldkante ins Feld ragen. */
+  const reach = (edge: EdgeKey): number => {
+    const [river, border] = [plan.rivers.has(edge), borders.has(edge)];
+    const width = river ? RIVER_WIDTH : border ? BORDER_WIDTH : 0;
+    return width / 2 + (river && border ? BESIDE : 0);
+  };
 
   const shapes: Shape[] = [
     { type: 'path', path: rect(0, 0, width, height), fill: style.land },
@@ -96,19 +95,19 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...stroked(straight(lines.hill), style.gridHill, 0.18),
     ...stroked(straight(lines.water), style.gridWater, 0.18),
     ...stroked(hachures(plan), style.hachure, 0.28),
-    ...towns.flatMap((place) => placeRing(place, centerOf(place.field), style)),
+    ...towns.flatMap((place) => placeRing(place, centerOf(place.field), style, ringSides(place.field, reach))),
     ...stroked(straight(rim.limit), style.limit, 0.35),
     ...stroked(straight(rim.outline), style.rimOutline, 0.4),
-    ...stroked(straight(rim.border.filter((e) => !rimShared.has(e))), style.rimBorder, 0.95),
-    ...stroked(straight([...tails].filter((e) => !rimShared.has(e))), style.rimRiver, 1.3),
-    ...stroked(beside(plan, rimShared, true), style.rimBorder, 0.95),
-    ...stroked(beside(plan, rimShared, false), style.rimRiver, 1.3),
+    ...stroked(straight(rim.border.filter((e) => !rimShared.has(e))), style.rimBorder, BORDER_WIDTH),
+    ...stroked(straight([...tails].filter((e) => !rimShared.has(e))), style.rimRiver, RIVER_WIDTH),
+    ...stroked(beside(plan, rimShared, true), style.rimBorder, BORDER_WIDTH),
+    ...stroked(beside(plan, rimShared, false), style.rimRiver, RIVER_WIDTH),
     ...stroked(straight(boundary(plan, (t) => t === 'hill')), style.outline, 0.5),
     ...stroked(straight(boundary(plan, isWater)), style.outline, 0.5),
-    ...courses.flatMap((c) =>
-      stroked(c.path(c.edges.filter((e) => ringed.has(e))), style.halo, c.width + 0.7),
-    ),
-    ...courses.flatMap((c) => stroked(c.path(c.edges), c.color, c.width)),
+    ...stroked(straight(lines.border.filter((e) => !shared.has(e))), style.border, BORDER_WIDTH),
+    ...stroked(straight([...plan.rivers].filter((e) => !shared.has(e))), style.river, RIVER_WIDTH),
+    ...stroked(beside(plan, shared, true), style.border, BORDER_WIDTH),
+    ...stroked(beside(plan, shared, false), style.river, RIVER_WIDTH),
     ...stroked(rect(-0.4, -0.4, width + 0.8, height + 0.8), style.frame, 0.8),
     ...coordinates(plan, names, style),
     ...ferries(plan, style, options.showBroken ?? false),
@@ -116,16 +115,53 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   for (const harbour of plan.harbours) shapes.push(...ship(centerOf(harbour.field), style));
   for (const place of plan.places) {
     const at = centerOf(place.field);
-    shapes.push(...(inGame(place) ? placeNumbers(place, at, style) : townDot(at, style)));
+    shapes.push(
+      ...(inGame(place) ? placeNumbers(place, at, style, ringSides(place.field, reach)) : townDot(at, style)),
+    );
   }
   shapes.push(...labels(names, style));
   return shapes;
 }
 
-const edgesOf = (field: FieldKey): EdgeKey[] => {
+const RIVER_WIDTH = 1.3;
+const BORDER_WIDTH = 0.95;
+/** So weit rücken Fluss und Grenze auf derselben Kante aus deren Mitte. */
+const BESIDE = 0.62;
+/** Weißer Abstand zwischen einem Ortsrand und dem Fluss oder der Grenze daneben. */
+const RING_GAP = 0.3;
+
+/**
+ * Abstand des Ortsrands vom Feldmittelpunkt je Seite, im Uhrzeigersinn ab rechts oben. Neben Fluss
+ * und Grenze rückt der Rand nach innen, statt dort dünner zu werden.
+ */
+type RingSides = readonly number[];
+const EVEN_RING: RingSides = Array.from({ length: 6 }, () => RING.outer);
+
+function ringSides(field: FieldKey, reach: (edge: EdgeKey) => number): RingSides {
   const { col, row } = parseField(field);
-  return [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d));
-};
+  return EVEN_RING.map((outer, d) => {
+    const inside = reach(fieldEdge(col, row, d));
+    return inside > 0 ? Math.min(outer, HEX_MM / 2 - inside - RING_GAP) : outer;
+  });
+}
+
+/** Sechseck um `at`, dessen Seiten je um `inset` innerhalb von `sides` liegen. */
+function ringPath(at: Point, sides: RingSides, inset: number): Path {
+  const normal = (d: number) => {
+    const angle = ((d - 1) * Math.PI) / 3;
+    return { x: Math.cos(angle), y: Math.sin(angle) };
+  };
+  return polygon(
+    sides.map((side, d) => {
+      // Schnittpunkt dieser Seite mit der nächsten.
+      const next = (d + 1) % 6;
+      const [a, b] = [side - inset, sides[next]! - inset];
+      const [n, m] = [normal(d), normal(next)];
+      const [s, t] = [(a - b / 2) / 0.75, (b - a / 2) / 0.75];
+      return { x: at.x + n.x * s + m.x * t, y: at.y + n.y * s + m.y * t };
+    }),
+  );
+}
 
 const filled = (path: Path, fill: string): Shape[] =>
   path.length ? [{ type: 'path', path, fill }] : [];
@@ -138,15 +174,14 @@ const straight = (edges: Iterable<EdgeKey>): Path =>
 
 /** Grenze und Fluss auf derselben Kante: beide rücken auseinander, die Grenze zum Ausland hin. */
 function beside(plan: Plan, edges: Iterable<EdgeKey>, towardsAbroad: boolean): Path {
-  const shift = 0.62;
   return [...edges].flatMap((edge) => {
     const [first, second] = edgeFields(edge);
     const foreignFirst = surfaceAt(plan, first.col, first.row) === 'abroad';
     const target = foreignFirst === towardsAbroad ? first : second;
     const c = fieldCenter(target.col, target.row);
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
-    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * shift;
-    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * shift;
+    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * BESIDE;
+    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * BESIDE;
     return line({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy });
   });
 }
@@ -380,35 +415,41 @@ function numberLines(place: Pick<Place, 'kind' | 'numbers'>): string[] {
 }
 
 /** Dicker roter Rand innen am ganzen Feld; Sonderziele sind ganz gefüllt. */
-function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle): Shape[] {
-  const hex = (inset: number) => hexagon(at, ((RING.outer - inset) * 2) / Math.sqrt(3));
+function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle, sides = EVEN_RING): Shape[] {
   const special = kind === 'special';
   const solid = special && style.specialFilled;
   return [
     {
       type: 'path',
-      path: hex(RING.width / 2),
+      path: ringPath(at, sides, RING.width / 2),
       fill: solid ? style.town : '#ffffff',
       stroke: style.town,
       width: RING.width,
     },
-    ...(special && !solid ? stroked(hex(RING.width + 0.5), style.town, 0.3) : []),
+    ...(special && !solid ? stroked(ringPath(at, sides, RING.width + 0.5), style.town, 0.3) : []),
   ];
 }
 
-function placeNumbers(place: Pick<Place, 'kind' | 'numbers'>, at: Point, style: MapStyle): Shape[] {
+/** Nummern in der Mitte des Rands, auch wenn er an einer Seite weiter innen liegt. */
+function placeNumbers(
+  place: Pick<Place, 'kind' | 'numbers'>,
+  field: Point,
+  style: MapStyle,
+  sides = EVEN_RING,
+): Shape[] {
+  const [upRight, right, downRight, downLeft, left, upLeft] = sides as [number, number, number, number, number, number];
+  const at = {
+    x: field.x + (right - left) / 2,
+    y: field.y + (downRight + downLeft - upRight - upLeft) / (2 * Math.sqrt(3)),
+  };
   const special = place.kind === 'special';
   const fill = special && style.specialFilled ? '#ffffff' : style.ink;
   if (place.numbers.length === 0) return [{ type: 'path', path: circle(at.x, at.y, 0.9), fill }];
   const lines = numberLines(place);
   // Mehrere Nummern füllen die Breite innerhalb des Rands bis auf einen schmalen Abstand.
-  const room = 2 * (RING.outer - RING.width) - 0.8;
-  const size =
-    place.numbers.length > 1
-      ? Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')))
-      : special
-        ? 4.8
-        : 5.2;
+  const room = left + right - 2 * RING.width - 0.8;
+  const fitting = Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')));
+  const size = place.numbers.length > 1 ? fitting : Math.min(special ? 4.8 : 5.2, fitting);
   const pitch = size * 1.05;
   return lines.map((text, i) => {
     const y = at.y + middle(size) + (i - (lines.length - 1) / 2) * pitch;

@@ -19,7 +19,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { ferryPoints } from '../render/scene.ts';
-import { eraseTarget, ferryNear, LINE_REACH, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
+import { eraseTarget, type Erasing, ferryNear, LINE_REACH, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
 import { TOOLS, type ToolId } from './tools.ts';
 
 /** Was ein Klick an dieser Stelle treffen würde. */
@@ -46,13 +46,14 @@ interface State {
   terrain: Terrain;
   brushSize: 1 | 3;
   ferryStart: FieldKey | null;
+  erasing: Erasing | null;
 }
 
 /** Werkzeuge, die einen Punkt treffen und nicht nur ein Feld. */
 export const aimsAtPoint = (tool: ToolId): boolean =>
   tool === 'select' || tool === 'river' || tool === 'eraser';
 
-export function previewPoint({ plan, tool }: State, point: Point, remove: boolean): Preview | null {
+export function previewPoint({ plan, tool, erasing }: State, point: Point, remove: boolean): Preview | null {
   if (tool === 'river') {
     const { key, distance } = edgeAt(point);
     if (distance > LINE_REACH) return null;
@@ -63,11 +64,11 @@ export function previewPoint({ plan, tool }: State, point: Point, remove: boolea
       : { kind: 'blocked', fields: [], edge: key, reason: 'Flüsse liegen nur zwischen zwei Landfeldern.' };
   }
   if (tool === 'eraser') {
-    const target = eraseTarget(plan, point);
+    const target = eraseTarget(plan, point, erasing);
     if (!target) return null;
     if (target.type === 'place') return { kind: 'remove', fields: [target.place.field] };
     if (target.type === 'river') return { kind: 'remove', fields: [], edge: target.edge };
-    if (target.type === 'rim') return { kind: 'remove', fields: [fieldKey(target.field.col, target.field.row)] };
+    if (target.type === 'field') return { kind: 'remove', fields: [fieldKey(target.field.col, target.field.row)] };
     return { kind: 'remove', fields: [], route: ferryPoints(plan, target.ferry) };
   }
   const place = placeNear(plan, point);

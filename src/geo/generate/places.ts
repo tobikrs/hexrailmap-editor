@@ -156,7 +156,7 @@ const TRIPLE_LEAD = 4;
  * Stellung einer Stadt nur nach Rang, Hauptstadt und Art. Anders als `importance` ohne die
  * Detailstufe: Die trennt auch Orte, zwischen denen die Kartendaten keinen Unterschied machen.
  */
-function stature({ kind, rank, capital }: Settlement): number {
+export function stature({ kind, rank, capital }: Settlement): number {
   const base = kind === 'city' ? 0 : kind === 'town' ? -10 : -20;
   return base + (capital ? 3 : 0) - Math.min(rank, 20);
 }
@@ -205,8 +205,15 @@ export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedS
 /** Mindestabstand der Sonderziele, damit sie sich rund um den Plan verteilen. */
 const specialSpacing = (board: Board) => Math.max(3, Math.round((board.cols + board.rows) / 9));
 
+/** Wohin ein Sonderziel an der Grenze führt. `at` ist die Lage der Stadt, ohne sie ist das Land gemeint. */
+export interface Goal {
+  name: string;
+  at: Point | null;
+}
+
 /**
- * Nachbarländer als Sonderziele, je eines an der gemeinsamen Grenze. Das erste ist das mit der
+ * Nachbarländer als Sonderziele, je eines an der gemeinsamen Grenze: in ihrer Mitte oder, wenn
+ * `goalOf` eine Stadt nennt, möglichst nahe an dieser. Das erste ist das mit der
  * längsten Grenze. Gibt es mehr als `count`, zählt vor allem der Abstand zu den schon gewählten,
  * damit sie sich rund um den Plan verteilen, dazu die Länge der Grenze.
  * `keepClear` sind Felder wichtiger Orte, die möglichst nicht verdrängt werden sollen.
@@ -214,7 +221,7 @@ const specialSpacing = (board: Board) => Math.max(3, Math.round((board.cols + bo
 export function neighbourSpecials(
   board: Board,
   borders: ReadonlyMap<string, readonly number[]>,
-  nameOf: (country: string) => string,
+  goalOf: (country: string) => Goal,
   keepClear: readonly number[],
   count: number,
 ): Special[] {
@@ -225,7 +232,9 @@ export function neighbourSpecials(
     for (const [id, border] of open) {
       const free = border.filter((f) => chosen.every((c) => fieldsApart(board, c.field, f) >= 2));
       const clear = free.filter((f) => keepClear.every((k) => fieldsApart(board, k, f) >= 2));
-      const field = middleOf(board, clear.length ? clear : free, border);
+      const { at } = goalOf(id);
+      const fields = clear.length ? clear : free;
+      const field = at ? nearestTo(board, fields, at) : middleOf(board, fields, border);
       if (field === null) continue;
       const apart = Math.min(...chosen.map((c) => fieldsApart(board, c.field, field)));
       const score = apart + border.length / 2;
@@ -233,10 +242,15 @@ export function neighbourSpecials(
     }
     if (!best) break;
     open.delete(best.id);
-    chosen.push({ name: nameOf(best.id), field: best.field });
+    chosen.push({ name: goalOf(best.id).name, field: best.field });
   }
   return chosen;
 }
+
+const nearestTo = (board: Board, fields: readonly number[], at: Point): number | null =>
+  [...fields].sort(
+    (a, b) => distance(board.center[a]!, at) - distance(board.center[b]!, at) || a - b,
+  )[0] ?? null;
 
 /** Das Feld aus `fields`, das der Mitte der ganzen Grenze am nächsten liegt. */
 function middleOf(board: Board, fields: readonly number[], border: readonly number[]): number | null {

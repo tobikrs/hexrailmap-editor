@@ -53,6 +53,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const page = await browser.newPage({ viewport });
     // Fehlende Elemente schnell melden, nicht erst am Testende.
     page.setDefaultTimeout(6_000);
+    // Das erste Laden übersetzt die ganze App; auf einem ausgelasteten Rechner dauert das länger.
+    page.setDefaultNavigationTimeout(30_000);
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());

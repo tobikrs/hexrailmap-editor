@@ -1,6 +1,7 @@
 /** In welchem Land ein Ort wirklich liegt, auch dicht an der Grenze, und wo Nachbarländer anschließen. */
 import { fieldCenter, inBoard, neighbors, type Point } from '../../core/hex.ts';
 import type { Board } from './board.ts';
+import { stature } from './places.ts';
 import { cellAt, countryCells, MARGIN, rasterSize } from './raster.ts';
 import type { Country, GeoData, Settlement } from './types.ts';
 
@@ -25,13 +26,30 @@ export function domesticSettlements(
   if (home === null) return settlements;
   const countryAt = countryLookup(area);
   const raster = rasterSize(area.cols, area.rows);
-  const homeland = area.countries.filter((c) => home.includes(c.id));
   return settlements.filter(({ at }) => {
-    // Außerhalb des Rasters gibt es keine genauen Grenzen, dort genügen die groben Flächen.
-    if (cellAt(raster, at) < 0) return homeland.some((c) => c.polygons.some((p) => contains(p, at)));
     const country = countryAt(at);
-    return country === null || home.includes(country);
+    return country === null ? cellAt(raster, at) >= 0 : home.includes(country);
   });
+}
+
+/** Die wichtigste bekannte Stadt je Land (`Country.id`), auch weit außerhalb des Plans. */
+export function mainCities(
+  area: Area,
+  settlements: readonly Settlement[],
+  countries: Iterable<string>,
+): Map<string, Settlement> {
+  const countryAt = countryLookup(area);
+  const missing = new Set(countries);
+  const cities = new Map<string, Settlement>();
+  const ranked = settlements
+    .filter((s) => s.kind === 'city' || s.kind === 'town')
+    .sort((a, b) => stature(b) - stature(a) || a.detail - b.detail || a.name.localeCompare(b.name));
+  for (const city of ranked) {
+    if (missing.size === 0) break;
+    const country = countryAt(city.at);
+    if (country !== null && missing.delete(country)) cities.set(country, city);
+  }
+  return cities;
 }
 
 /**
@@ -89,6 +107,7 @@ const contains = (rings: readonly (readonly Point[])[], p: Point): boolean =>
  * Bestimmt das Land eines Punkts (`Country.id`), `null` fernab aller Länder. Die groben
  * Länderflächen allein ordnen Städte wie Passau oder Konstanz dem Nachbarland zu. Deshalb zählt
  * die Umgebung diesseits der genauen Grenzlinien: Das Land, das dort überwiegt, ist es.
+ * Außerhalb des Rasters gibt es keine genauen Grenzen, dort genügen die groben Flächen.
  */
 export function countryLookup(area: Area): (p: Point) => string | null {
   const { cols, rows, metersPerField, countries, borders } = area;
@@ -99,6 +118,9 @@ export function countryLookup(area: Area): (p: Point) => string | null {
     line.slice(1).map((b, i): [Point, Point] => [line[i]!, b]),
   );
   return (p) => {
+    if (cellAt(raster, p) < 0) {
+      return countries.find((c) => c.polygons.some((rings) => contains(rings, p)))?.id ?? null;
+    }
     const near = segments.filter(
       ([a, b]) =>
         Math.min(a.x, b.x) <= p.x + radius &&

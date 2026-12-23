@@ -9,6 +9,7 @@
   } from '../core/commands.ts';
   import {
     describeField,
+    inGame,
     maxNumbers,
     numberLabel,
     numberOwners,
@@ -28,16 +29,23 @@
   const place = $derived(editor.selectedPlace);
   const ferry = $derived(editor.selectedFerry);
 
+  /** Orte ohne Nummer stehen oben, dort fällt auf, dass etwas fehlt. */
   const byNumber = (a: Place, b: Place) =>
-    (a.numbers[0] ?? 99) - (b.numbers[0] ?? 99) || a.name.localeCompare(b.name, 'de');
+    (a.numbers[0] ?? 0) - (b.numbers[0] ?? 0) || a.name.localeCompare(b.name, 'de');
   const towns = $derived(editor.plan.places.filter((p) => p.kind === 'town').sort(byNumber));
   const specials = $derived(editor.plan.places.filter((p) => p.kind === 'special').sort(byNumber));
   const dots = $derived(editor.plan.places.filter((p) => p.kind === 'dot').sort(byNumber));
-  const usedNumbers = $derived(numberOwners(editor.plan, 'town').size);
+  const freeOf = (kind: Place['kind']) => {
+    const owners = numberOwners(editor.plan, kind);
+    return numbersFor(kind).filter((n) => !owners.has(n));
+  };
+  const freeTowns = $derived(freeOf('town'));
+  /** So viele freie Nummern lassen sich noch überblicken; am Anfang sind fast alle frei. */
+  const MOST_SHOWN = 12;
 
   // Auswahl für die Nummern des gewählten Ortes.
   const owners = $derived(numberOwners(editor.plan, place?.kind ?? 'town'));
-  const free = $derived(numbersFor(place?.kind ?? 'town').filter((n) => !owners.has(n)));
+  const free = $derived(freeOf(place?.kind ?? 'town'));
   const taken = $derived([...owners].filter(([, owner]) => owner !== place));
 
   let seen = 0;
@@ -52,19 +60,27 @@
 
   function replaceNumber(target: Place, from: number, to: number): void {
     const other = numberOwners(editor.plan, target.kind).get(to);
-    if (!editor.run(changeNumber(target.id, from, to)) || !other) return;
-    const [mine, theirs] = [to, from].map((n) => numberLabel(target.kind, n));
-    editor.notify(`Nummern getauscht: ${nameOf(target)} hat jetzt ${mine}, ${nameOf(other)} ${theirs}.`);
+    if (!editor.run(changeNumber(target.id, from, to))) return;
+    const freed = `${numberLabel(target.kind, from)} ist wieder frei.`;
+    editor.notify(other ? `${lossOf(other, to)} ${freed}` : freed);
   }
 
   function giveNumber(target: Place, number: number): void {
     const other = numberOwners(editor.plan, target.kind).get(number);
-    if (!editor.run(addNumber(target.id, number)) || !other) return;
-    const left = editor.plan.places.find((p) => p.id === other.id)!;
-    editor.notify(
-      `Nummer ${numberLabel(target.kind, number)} übernommen. ` +
-        `${nameOf(other)} hat jetzt ${left.numbers.length ? `nur noch ${placeLabel(left)}` : 'keine Nummer mehr'}.`,
-    );
+    if (editor.run(addNumber(target.id, number)) && other) editor.notify(lossOf(other, number));
+  }
+
+  function takeNumber(target: Place, number: number): void {
+    if (editor.run(removeNumber(target.id, number))) {
+      editor.notify(`${numberLabel(target.kind, number)} ist wieder frei.`);
+    }
+  }
+
+  /** Was dem bisherigen Besitzer einer übernommenen Nummer bleibt. */
+  function lossOf(owner: Place, number: number): string {
+    const left = editor.plan.places.find((p) => p.id === owner.id)!;
+    const rest = left.numbers.length ? `nur noch ${placeLabel(left)}` : 'keine Nummer mehr';
+    return `${numberLabel(owner.kind, number)} übernommen, ${nameOf(owner)} hat jetzt ${rest}.`;
   }
 
   function onNameKey(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
@@ -82,9 +98,10 @@
     editor.jumpTo({ type: 'place', id: target.id, field: target.field });
 </script>
 
-{#snippet list(title: string, places: Place[])}
+{#snippet list(title: string, places: Place[], free: number[] = [])}
   {#if places.length}
     <h3>{title}</h3>
+    {@render freeNumbers('town', free, null)}
     <ul style:--numbers="{Math.max(2, ...places.map((p) => placeLabel(p).length))}ch">
       {#each places as p (p.id)}
         <li>
@@ -97,10 +114,32 @@
           >
             <b class="tabular">{placeLabel(p) || (p.kind === 'dot' ? '•' : '–')}</b>
             <span class={{ note: !p.name }}>{p.name || 'ohne Namen'}</span>
+            {#if inGame(p) && !p.numbers.length}<small>ohne Nummer</small>{/if}
           </button>
         </li>
       {/each}
     </ul>
+  {/if}
+{/snippet}
+
+<!-- Freie Nummern als Knöpfe, solange der Ort noch eine aufnehmen kann. -->
+{#snippet freeNumbers(kind: Place['kind'], numbers: number[], target: Place | null)}
+  {#if numbers.length && numbers.length <= MOST_SHOWN}
+    <p class="free">
+      Noch frei:
+      {#each numbers as n (n)}
+        {#if target && target.numbers.length < maxNumbers(kind)}
+          <button
+            type="button"
+            class="tabular"
+            title="{numberLabel(kind, n)} an {nameOf(target)} vergeben"
+            onclick={() => giveNumber(target, n)}>{numberLabel(kind, n)}</button
+          >
+        {:else}
+          <b class="tabular">{numberLabel(kind, n)}</b>
+        {/if}
+      {/each}
+    </p>
   {/if}
 {/snippet}
 
@@ -183,7 +222,7 @@
                   class="quiet icon"
                   aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
                   title="Nummer {numberLabel(place.kind, number)} entfernen"
-                  onclick={() => editor.run(removeNumber(place.id, number))}
+                  onclick={() => takeNumber(place, number)}
                 >
                   <Icon name="minus" />
                 </button>
@@ -203,6 +242,7 @@
                 {@render numberOptions(place)}
               </select>
             {/if}
+            {@render freeNumbers(place.kind, free, place)}
           </fieldset>
         {/if}
         <button type="button" title="Entf" onclick={() => editor.deleteSelection()}>
@@ -244,8 +284,9 @@
           <p class="empty note">Noch keine Orte. Wähle links „Ort“ und klicke auf ein Landfeld.</p>
         {/if}
         {@render list(
-          `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${usedNumbers} von ${numbersFor('town').length} Nummern vergeben`,
+          `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${numbersFor('town').length - freeTowns.length} von ${numbersFor('town').length} Nummern vergeben`,
           towns,
+          freeTowns,
         )}
         {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
         {@render list(`Stadtpunkte, nicht im Spiel (${dots.length})`, dots)}
@@ -378,6 +419,32 @@
   li span {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  li small {
+    flex: none;
+    margin-left: auto;
+    color: var(--warning);
+  }
+  .free {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) var(--s2);
+    font-size: var(--text-s);
+    color: var(--muted);
+  }
+  .free b {
+    color: var(--ink);
+  }
+  .free button {
+    min-height: 1.75rem;
+    padding: 0 var(--s2);
+  }
+  fieldset .free {
+    margin-top: var(--s2);
+  }
+  .scroll > .free {
+    padding: 0 var(--s4) var(--s2);
   }
   .empty {
     padding: 0 var(--s4) var(--s4);

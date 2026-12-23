@@ -28,7 +28,7 @@ Beim ersten Start stehen drei Wege zur Wahl: „Leerer Plan“, „Aus echter La
 
 1. „Generieren“ (Taste G) öffnet die echte Karte.
 2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
-3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen.
+3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen. Die Sonderziele an der Grenze heißen dann nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
 4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
 5. „In den Editor übernehmen“.
 
@@ -36,11 +36,11 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 
 ### Bearbeiten
 
-- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
-- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel und Füllen lässt er sich ändern, der Radierer setzt ihn zurück.
+- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen. Der Radierer entfernt Eingezeichnetes und macht Gelände wieder zu Flachland. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
+- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel, Füllen und Radierer lässt er sich ändern.
 - Unten links steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
 - Wer einen Ort oder eine Fähre auswählt, bekommt rechts die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
-- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.
+- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
 - „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
 

@@ -4,7 +4,7 @@
   import { MAX_COLS, MAX_ROWS, MIN_SIZE } from '../core/plan.ts';
   import { countriesIn, type WorldAtlas } from '../geo/borders.ts';
   import { generatePlan, type Generated } from '../geo/generate/index.ts';
-  import { DEFAULT_OPTIONS, type GeoData } from '../geo/generate/types.ts';
+  import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../geo/generate/types.ts';
   import { addSettlements, GeoLoadError, loadGeoData } from '../geo/load.ts';
   import { lonLatToWorld, parallelLength, worldToLonLat, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
@@ -38,6 +38,7 @@
   let numbers = $state(DEFAULT_OPTIONS.numbers);
   let dots = $state(DEFAULT_OPTIONS.dots);
   let abroad = $state(false);
+  let neighbours = $state<GenerateOptions['neighbours']>('cities');
   let home = $state<string[]>([]);
   let atlas = $state.raw<WorldAtlas | null>(null);
 
@@ -212,6 +213,7 @@
       numbers,
       dots,
       home: abroad ? chosen : null,
+      neighbours,
     };
     const borders = abroad ? countries : [];
     const timer = setTimeout(
@@ -361,7 +363,15 @@
             <p class="note">{atlas ? 'In diesem Ausschnitt liegt kein Land.' : 'Lädt Ländergrenzen …'}</p>
           {/each}
         </fieldset>
-        <p class="note">Nachbarländer werden zu Sonderzielen an der Grenze.</p>
+        <fieldset>
+          <legend>Sonderziele an der Grenze</legend>
+          <label class="check">
+            <input type="radio" value="cities" bind:group={neighbours} /> Wichtige Städte der Nachbarländer
+          </label>
+          <label class="check">
+            <input type="radio" value="countries" bind:group={neighbours} /> Nachbarländer selbst
+          </label>
+        </fieldset>
         <p class="note">Grenzen nach Natural Earth, faktischer Stand. Jedes Feld lässt sich später ändern.</p>
       {/if}
 

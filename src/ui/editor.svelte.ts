@@ -13,6 +13,7 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
+import type { Erasing } from './pointer.ts';
 import type { ToolId } from './tools.ts';
 
 export type Selection = { type: 'place' | 'ferry'; id: string } | null;
@@ -37,6 +38,8 @@ export class Editor {
   panel = $state<'places' | 'check' | null>(null);
   /** Erstes Ende einer Fähre, die gerade angelegt wird. */
   ferryStart = $state<FieldKey | null>(null);
+  /** Was der laufende Zug mit dem Radierer entfernt, `null` vor dem ersten Treffer. */
+  erasing = $state<Erasing | null>(null);
   message = $state.raw<Message | null>(null);
   /** Zählt hoch, wenn das Namensfeld den Fokus bekommen soll. */
   nameRequest = $state(0);

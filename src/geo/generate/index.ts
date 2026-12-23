@@ -10,7 +10,7 @@ import { canBuildOn, createPlan, inGame, isWater, type Plan, type Terrain } from
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
 import { createBoard, groupFields, indexAt, keyOf } from './board.ts';
 import { buildCourses } from './courses.ts';
-import { borderFields, domesticSettlements } from './countries.ts';
+import { borderFields, domesticSettlements, mainCities } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
 import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
 import {
@@ -169,11 +169,14 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
   if (options.specials) {
     const atReach = (f: number) => reachable.has(f);
     if (home !== null) {
-      // Mit Heimatland führen die Sonderziele in die Nachbarländer, nicht in ferne Städte.
+      // Mit Heimatland führen die Sonderziele in die Nachbarländer, je eines an der Grenze.
+      const borders = borderFields(board, data.countries, home, atReach, (f) => terrain[f] === 'abroad', country);
+      const cities =
+        options.neighbours === 'cities' ? mainCities(data, data.settlements, borders.keys()) : null;
       specials = neighbourSpecials(
         board,
-        borderFields(board, data.countries, home, atReach, (f) => terrain[f] === 'abroad', country),
-        (id) => data.countries.find((c) => c.id === id)!.name,
+        borders,
+        (id) => cities?.get(id) ?? { name: data.countries.find((c) => c.id === id)!.name, at: null },
         pickTowns([]).map((t) => t.field),
         SPECIAL_NUMBERS.length,
       );

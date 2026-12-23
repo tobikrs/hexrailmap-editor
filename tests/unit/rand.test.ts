@@ -1,7 +1,7 @@
 /** Kartenrand: angeschnittene Felder, die nur zeigen, wie die Landschaft weitergeht. */
 import { describe, expect, test } from 'vitest';
 import { checkPlan } from '../../src/core/check.ts';
-import { addPlace, brushFields, fillTerrain, paintTerrain, resetRim, setRivers } from '../../src/core/commands.ts';
+import { addPlace, brushFields, fillTerrain, paintTerrain, setRivers } from '../../src/core/commands.ts';
 import { parsePlan, PlanFileError, serializePlan } from '../../src/core/file.ts';
 import { boardSize, edgeVertices, fieldEdge, neighbor, vertexPoint } from '../../src/core/hex.ts';
 import { History } from '../../src/core/history.ts';
@@ -55,7 +55,7 @@ describe('Gelände am Rand', () => {
     const history = new History(createPlan(COLS, ROWS));
     history.run(paintTerrain([left], 'sea'));
     expect(surfaceAt(history.plan, -1, 1)).toBe('sea');
-    history.run(resetRim(left));
+    history.run(paintTerrain([left], 'land'));
     expect(history.plan.rim.size).toBe(0);
     history.undo();
     expect(surfaceAt(history.plan, -1, 1)).toBe('sea');

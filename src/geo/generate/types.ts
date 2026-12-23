@@ -91,6 +91,8 @@ export interface GenerateOptions {
   dots: boolean;
   /** Heimatländer (`Country.id`). `null`: kein Ausland. */
   home: readonly string[] | null;
+  /** Wie Sonderziele an der Grenze heißen: nach einer wichtigen Stadt des Nachbarlands oder dem Land. */
+  neighbours: 'cities' | 'countries';
 }
 
 export const DEFAULT_OPTIONS: GenerateOptions = {
@@ -101,4 +103,5 @@ export const DEFAULT_OPTIONS: GenerateOptions = {
   specials: true,
   dots: true,
   home: null,
+  neighbours: 'cities',
 };

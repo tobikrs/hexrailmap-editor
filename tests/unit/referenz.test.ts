@@ -274,7 +274,7 @@ test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen
   const countries = countriesIn(atlas, region);
   const home = countries.find((c) => c.name === 'Schweiz')!.id;
   const data = await dataOf('schweiz');
-  const { plan, stats } = await generate('schweiz', { home: [home] });
+  const { plan, stats } = await generate('schweiz', { home: [home], neighbours: 'countries' });
   const specials = plan.places.filter((p) => p.kind === 'special');
   const neighbours = ['Deutschland', 'Frankreich', 'Italien', 'Österreich'];
   expect(specials.map((p) => p.name)).toEqual(expect.arrayContaining(neighbours));
@@ -292,6 +292,18 @@ test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen
     expect(beside, name).toContain('abroad');
   }
   expect(checkPlan(plan)).toEqual([]);
+
+  // Vorgabe sind wichtige Städte dieser Länder, jede an der Grenze in ihrer Richtung.
+  const cities = await generate('schweiz', { home: [home] });
+  const goals = cities.plan.places.filter((p) => p.kind === 'special');
+  expect(goals.map((p) => p.name)).toEqual(expect.arrayContaining(['Berlin', 'Paris', 'Rom', 'Wien']));
+  expect(goals).toHaveLength(6);
+  expect(cities.stats.numbers).toBe(36);
+  const at = (name: string) => parseField(goals.find((p) => p.name === name)!.field);
+  expect(at('Paris').col).toBeLessThan(at('Berlin').col);
+  expect(at('Berlin').col).toBeLessThan(at('Wien').col);
+  expect(at('Berlin').row).toBeLessThan(at('Rom').row);
+  expect(checkPlan(cities.plan)).toEqual([]);
 
   // Ohne Heimatland bleiben es Städte.
   expect(names((await generate('schweiz')).plan)).not.toContain('Italien');
@@ -317,13 +329,14 @@ test('Nachbarländer zählen auch knapp hinter dem Planrand und verteilen sich r
     'Belgien', 'Dänemark', 'Frankreich', 'Luxemburg', 'Niederlande', 'Österreich', 'Polen', 'Schweiz', 'Tschechien',
   ]);
 
-  const chosen = neighbourSpecials(board, borders, nameOf, [], 6);
+  const goalOf = (id: string) => ({ name: nameOf(id), at: null });
+  const chosen = neighbourSpecials(board, borders, goalOf, [], 6);
   expect(chosen.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'de'))).toEqual([
     'Dänemark', 'Frankreich', 'Niederlande', 'Österreich', 'Polen', 'Tschechien',
   ]);
   // Wichtige Orte behalten ihr Feld, solange die Grenze anderswo Platz lässt.
   const poland = chosen.find((s) => s.name === 'Polen')!.field;
-  const moved = neighbourSpecials(board, borders, nameOf, [poland], 6).find((s) => s.name === 'Polen')!;
+  const moved = neighbourSpecials(board, borders, goalOf, [poland], 6).find((s) => s.name === 'Polen')!;
   expect(moved.field).not.toBe(poland);
 });
 
@@ -335,7 +348,7 @@ test('Beispiel Deutschland: alle Nummern, grenznahe Städte nach ihrem Land', ()
   expect(towns.map((p) => p.name)).toEqual(expect.arrayContaining(['Saarbrücken', 'Passau']));
   const specials = plan.places.filter((p) => p.kind === 'special').map((p) => p.name);
   expect(specials.sort((a, b) => a.localeCompare(b, 'de'))).toEqual([
-    'Dänemark', 'Frankreich', 'Niederlande', 'Österreich', 'Polen', 'Tschechien',
+    'Amsterdam', 'Kopenhagen', 'Paris', 'Prag', 'Warschau', 'Wien',
   ]);
   for (const foreign of ['Stettin', 'Straßburg', 'Basel', 'Salzburg', 'Mülhausen']) {
     expect(towns.map((p) => p.name)).not.toContain(foreign);

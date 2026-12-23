@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { addFerry, addPlace, paintTerrain, setRivers } from '../../src/core/commands.ts';
 import { parsePlan } from '../../src/core/file.ts';
 import {
+  distanceToSegment,
   edgeVertices,
   fieldCenter,
   fieldEdge,
@@ -10,6 +11,7 @@ import {
   parseField,
   vertexNeighbors,
   vertexPoint,
+  type Point,
 } from '../../src/core/hex.ts';
 import { createPlan } from '../../src/core/plan.ts';
 import { mapName, placeLabels, RING, symbolSize } from '../../src/render/labels.ts';
@@ -111,6 +113,31 @@ test('Der rote Rand läuft innen am ganzen Feld um, Fähren enden an ihm', () =>
   const ferry = paths.find((s) => s.stroke === COLOR_STYLE.ferry)!;
   const [, x, y] = ferry.path[0] as [string, number, number];
   expect(Math.hypot(x - c.x, y - c.y)).toBeGreaterThanOrEqual(RING.outer - 1e-6);
+});
+
+test('Neben Fluss und Grenze rückt der Ortsrand nach innen und bleibt gleich stark', () => {
+  const c = fieldCenter(3, 3);
+  const edges = [2, 3].map((d) => fieldEdge(3, 3, d));
+  const town = addPlace('3,3', 'town', 'Hamburg').apply(createPlan(9, 7));
+  const plan = setRivers(edges, true).apply(town);
+  const paths = buildScene(plan).filter((s) => s.type === 'path');
+  const rings = paths.filter((s) => s.stroke === COLOR_STYLE.town && s.width === RING.width);
+  expect(rings).toHaveLength(1);
+  const corners = rings[0]!.path.flatMap((p) => (p[0] === 'M' || p[0] === 'L' ? [{ x: p[1], y: p[2] }] : []));
+  const river = paths.find((s) => s.stroke === COLOR_STYLE.river)!;
+  for (const edge of edges) {
+    const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
+    const nearest = Math.min(...corners.map((p) => distanceToSegment(p, a, b)));
+    // Zwischen Rand und Fluss bleibt Weiß, ohne dass etwas den Rand überdeckt.
+    expect(nearest - RING.width / 2 - river.width! / 2).toBeGreaterThan(0.25);
+  }
+  expect(paths.some((s) => s.stroke === COLOR_STYLE.halo)).toBe(false);
+  // Die Nummer bleibt in der Mitte des Rands, also etwas höher als sonst.
+  const numberY = (p: typeof plan) =>
+    buildScene(p).flatMap((s) => (s.type === 'text' && s.text === '11' ? [s.y] : []))[0]!;
+  expect(numberY(plan)).toBeLessThan(numberY(town));
+  expect(numberY(town) - numberY(plan)).toBeLessThan(0.5);
+  expect(corners.every((p) => Math.abs(p.x - c.x) < RING.outer)).toBe(true);
 });
 
 test('Stadtpunkt: roter Punkt in der Feldmitte, der Name kleiner daneben, kein Rand', () => {

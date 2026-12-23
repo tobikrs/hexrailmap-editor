@@ -125,8 +125,10 @@ describe('Orte', () => {
     plan = addPlace('0,2', 'special', 'S').apply(plan);
     const [a, b, s] = plan.places.map((p) => p.id) as [string, string, string];
 
-    const swapped = changeNumber(a, 11, 12).apply(plan);
-    expect(numbersOf(swapped)).toEqual([[12], [11], [1]]);
+    // Kein Tausch: Die alte Nummer wird frei, der bisherige Besitzer verliert seine.
+    const changed = changeNumber(a, 11, 12).apply(plan);
+    expect(numbersOf(changed)).toEqual([[12], [], [1]]);
+    expect(numbersOf(addNumber(b, 11).apply(changed))).toEqual([[12], [11], [1]]);
     expect(numbersOf(changeNumber(a, 11, 66).apply(plan))).toEqual([[66], [12], [1]]);
 
     plan = addNumber(b, 25).apply(plan);

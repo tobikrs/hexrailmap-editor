@@ -22,9 +22,9 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **ß wird auf der Karte zu ẞ**, nicht zu SS.
 - **Sonderziele heißen S1–S6** und sind gefüllte rote Sechsecke. So sind sie nicht mit Würfelnummern zu verwechseln.
 - **Feldkoordinaten:** Buchstabe für die Reihe, Zahl für die Spalte (C5).
-- **Vergebene Nummer wählen tauscht** die Nummern beider Orte, doppelte Nummern entstehen nicht.
+- **Vergebene Nummer wählen entzieht sie dem anderen Ort** (vom Nutzer geändert, 23.12.2026). Ein Tausch risse Nummern einer Gegend auseinander. Die frühere Nummer wird frei: Eine Meldung nennt sie, Eigenschaften und Ortsliste zeigen bis zu zwölf freie Nummern, Orte ohne Nummer sind in der Liste markiert. „Neu nummerieren“ ordnet auf Wunsch alles.
 - **Neuer Plan und Datei öffnen sind rückgängig zu machen**, deshalb gibt es keine Warnabfrage.
-- **Der Radierer löscht Orte, Flüsse und Fähren, kein Gelände.** Gelände ändert der Pinsel.
+- **Der Radierer macht auch Gelände zu Flachland** (vom Nutzer geändert, 23.12.2026). Setzt der Zug auf einem Ort, einem Fluss oder einer Fähre an, verschont er das Gelände; sonst verschwänden mit dem Fluss auch die Hügel daneben. Im Gelände angesetzt, radiert er alles auf seinem Weg.
 - **Mausrad zoomt, Trackpad verschiebt**, Spreizen zoomt.
 - **Schrift Fira Sans** (OFL) aus `@expo-google-fonts/fira-sans`, weil das Paket TTF-Dateien enthält.
 
@@ -36,7 +36,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Schriften ganz eingebettet** (rund 0,5 MB je PDF). Mit Teileinbettung verlor `pdf-lib` bei Fira Sans einzelne Buchstaben.
 - **Klebekante nur im Blattrand markiert**, nicht auf der Karte.
 - **PNG mit 300 dpi**; bei sehr großen Plänen weniger, weil Browser die Bildgröße begrenzen.
-- **Unterbrochene Fähren werden nicht gedruckt**, der Druckdialog weist darauf hin.
+- **Unterbrochene Fähren werden nicht gedruckt**, der Druckdialog weist darauf hin. Eine Fähre ist unterbrochen, wenn nach dem Umbau des Geländes kein Weg über Wasser mehr zwischen ihren Häfen liegt. Es gibt dann keinen Verlauf zum Zeichnen, und im Spiel wäre sie nicht nutzbar. Im Editor bleibt sie rot gestrichelt stehen, damit man sie reparieren oder löschen kann.
 
 ## Etappe 3
 
@@ -45,7 +45,8 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Schmale Seen und Inseln werden übertrieben**, damit man die Gegend erkennt, auch wenn ein Feld nur teilweise Wasser oder Land ist.
 - **Seen bis 2 Felder direkt am Meer werden Meer.**
 - **Sonderziele ohne Heimatland** sind wichtige Städte am Rand oder knapp außerhalb des Ausschnitts; sie stehen dann auf dem nächsten Randfeld.
-- **Sonderziele mit Heimatland** sind die Nachbarländer, je eines an der gemeinsamen Grenze (vom Nutzer entschieden, 23.12.2026). Vorher standen dort ferne Städte wie London oder Stockholm.
+- **Sonderziele mit Heimatland** führen in die Nachbarländer, je eines an der gemeinsamen Grenze. Im Generator wählbar (vom Nutzer entschieden, 23.12.2026): eine wichtige Stadt des Nachbarlands (Vorgabe) oder das Land selbst.
+  - Als Stadt gilt die wichtigste, die die Kartendaten für das Land nennen, meist die Hauptstadt. Das Ziel steht auf dem Grenzfeld, das ihr am nächsten liegt. Kennen die Daten keine Stadt, steht dort das Land.
   - Bei mehr als sechs Nachbarn zählen Abstand und Länge der Grenze: Deutschland bekommt Dänemark, Polen, Tschechien, Österreich, Frankreich und die Niederlande, nicht Belgien, Luxemburg und die Schweiz.
   - Ein Land zählt auch, wenn die Grenze knapp außerhalb des Plans verläuft. Es muss aber mit einem Teil im Ausschnitt liegen.
   - Bei weniger als sechs füllen Städte der Heimat auf, solange dadurch keine Würfelnummer wegfällt. Kleine Länder haben deshalb manchmal weniger als sechs Sonderziele.
@@ -68,7 +69,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Zusätzliche Nummern verdrängen die zuletzt gewählten**, also unwichtigsten Orte. Auswahl und Abstände sind sonst unverändert.
 - **Gegenden mit genau sechs Nummern:** Kein Ort wird auf zwei Zehnergruppen verteilt, auch wenn eine Gegend dadurch weniger geschlossen liegt.
 - **„Neu nummerieren“ behält die Anzahl je Ort**, legt aber von Hand verstreute Nummern wieder nebeneinander. Orte ohne Nummer bekommen eine, solange welche frei sind.
-- **Vergebene Nummern:** Ändern tauscht wie bisher. Hinzufügen nimmt die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
+- **Vergebene Nummern:** Ändern und Hinzufügen nehmen die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
 - **Drei Nummern stehen als „34/“ über „35/36“**, sonst wären sie auf dem verkleinerten A4 kaum lesbar.
 - **Der Regler im Dialog zählt Nummern**, nicht Orte.
 
@@ -120,7 +121,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 ### Selbst entschieden
 
 - **Der Rand füllt sich von allein:** Ein Randfeld zeigt, was die meisten Nachbarfelder im Plan haben. So stimmen auch ältere Pläne ohne neues Dateiformat. Gespeichert wird nur, was davon abweicht (`rim` in der Plandatei).
-- **Malen und Füllen gehen auch am Rand**, der Radierer stellt den automatischen Zustand wieder her. Orte, Flüsse und Fähren lassen sich dort nicht setzen.
+- **Malen, Füllen und Radieren gehen auch am Rand.** Was dem automatischen Zustand entspricht, folgt wieder den Nachbarfeldern. Orte, Flüsse und Fähren lassen sich dort nicht setzen.
 - **Deutlich kein Spielfeld:** kein Raster, keine Wellen, keine Koordinaten, Flachland hellgrau statt weiß, dazu eine graue Linie um die Spielfelder.
 - **Flüsse verlängern sich selbst** um eine Kante bis zum Rahmen, wenn sie an der Plankante enden. Am Randwasser enden sie, dort münden sie.
 - **Der Generator nimmt Meer, Seen und Ausland am Rand aus den Kartendaten.** Hügel folgen den Nachbarfeldern, weil ihre Auswahl vom ganzen Plan abhängt.
@@ -136,6 +137,6 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 
 - **Im Rand ist das Feld weiß**, auch auf Hügeln: Das Bauen in einen Ort kostet immer dasselbe. Das Gelände schaut nur als schmaler Streifen an der Feldkante hervor, die Statuszeile nennt es.
 - **Sonderziele füllen das ganze Feld rot**, tintensparend als doppelter Rand.
-- **Flüsse und Grenzen liegen über dem Rand** und haben dort einen weißen Saum, sonst verschmölze die rote Grenze mit ihm. Fähren enden am Rand.
+- **Neben Flüssen und Grenzen rückt der Rand nach innen** und bleibt rundum gleich stark, mit einem schmalen Abstand; sonst verschmölze die rote Grenze mit ihm. Die Nummer steht in der Mitte des Rands. Fähren enden am Rand.
 - **Ein Stadtpunkt ist eine dritte Ortsart** (`dot`) ohne Nummer. Prüfung, Nummerierung und Beiblatt übergehen ihn. Er darf auch im Ausland liegen, nur nicht im Wasser. In der Ortsliste steht er in einer eigenen Gruppe.
 - **Generator, Vorgabe an:** höchstens ein Punkt je 48 Felder (16 auf dem Standardplan), mindestens zwei Felder neben Orten und drei neben anderen Punkten. Mit Heimatland abwechselnd heimische und fremde Städte, sonst lägen auf der Deutschlandkarte alle im Ausland. Orte und Nummern bleiben mit und ohne Punkte gleich.

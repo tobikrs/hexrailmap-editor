@@ -7,7 +7,6 @@ import {
   paintTerrain,
   removeFerries,
   removePlaces,
-  resetRim,
   setRivers,
 } from '../core/commands.ts';
 import { isShore } from '../core/ferries.ts';
@@ -261,29 +260,43 @@ type EraseTarget =
   | { type: 'place'; place: Place }
   | { type: 'river'; edge: EdgeKey }
   | { type: 'ferry'; ferry: Ferry }
-  | { type: 'rim'; field: Field };
+  | { type: 'field'; field: Field };
 
-/** Was der Radierer an diesem Punkt löscht: Orte vor Flüssen vor Fähren vor gemaltem Kartenrand. */
-export function eraseTarget(plan: Plan, point: Point): EraseTarget | null {
+/** Was ein Zug mit dem Radierer entfernt: nur Eingezeichnetes (Orte, Flüsse, Fähren) oder auch Gelände. */
+export type Erasing = 'drawn' | 'all';
+
+/**
+ * Was der Radierer an diesem Punkt entfernt: Orte vor Flüssen vor Fähren vor Gelände, das wieder
+ * Flachland wird. `erasing` gilt für den laufenden Zug.
+ */
+export function eraseTarget(plan: Plan, point: Point, erasing: Erasing | null = null): EraseTarget | null {
   const place = placeNear(plan, point);
   if (place) return { type: 'place', place };
   const edge = edgeAt(point);
   if (edge.distance <= LINE_REACH && plan.rivers.has(edge.key)) return { type: 'river', edge: edge.key };
   const line = ferryNear(plan, point);
   if (line) return { type: 'ferry', ferry: line };
+  if (erasing === 'drawn') return null;
   const field = fieldAt(point);
-  return plan.rim.has(fieldKey(field.col, field.row)) ? { type: 'rim', field } : null;
+  const terrain = surfaceAt(plan, field.col, field.row);
+  return terrain && terrain !== 'land' ? { type: 'field', field } : null;
 }
 
+/**
+ * Trifft ein Zug zuerst etwas Eingezeichnetes, verschont er das Gelände. Sonst verschwänden beim
+ * Radieren eines Flusses auch die Hügel daneben.
+ */
 function erase(editor: Editor, start: Point): Drag {
   editor.beginStroke('Radieren');
   let last = start;
   const at = (point: Point) => {
-    const target = eraseTarget(editor.plan, point);
-    if (target?.type === 'place') editor.run(removePlaces([target.place.id]));
-    else if (target?.type === 'river') editor.run(setRivers([target.edge], false));
-    else if (target?.type === 'ferry') editor.run(removeFerries([target.ferry.id]));
-    else if (target) editor.run(resetRim(target.field));
+    const target = eraseTarget(editor.plan, point, editor.erasing);
+    if (!target) return;
+    editor.erasing ??= target.type === 'field' ? 'all' : 'drawn';
+    if (target.type === 'place') editor.run(removePlaces([target.place.id]));
+    else if (target.type === 'river') editor.run(setRivers([target.edge], false));
+    else if (target.type === 'ferry') editor.run(removeFerries([target.ferry.id]));
+    else editor.run(paintTerrain([target.field], 'land'));
   };
   at(start);
   return {
@@ -295,6 +308,9 @@ function erase(editor: Editor, start: Point): Drag {
       }
       last = point;
     },
-    end: () => editor.endStroke(),
+    end() {
+      editor.erasing = null;
+      editor.endStroke();
+    },
   };
 }

@@ -94,9 +94,9 @@ export const TOOLS: readonly Tool[] = [
   {
     id: 'eraser',
     name: 'Radierer',
-    title: 'Orte, Flüsse und Fähren radieren',
+    title: 'Orte, Flüsse, Fähren und Gelände radieren',
     key: 'E',
-    hint: 'Ort, Fluss oder Fähre anklicken. Gelände ändert der Pinsel.',
+    hint: 'Klicken oder ziehen. Orte, Flüsse und Fähren verschwinden, Gelände wird Flachland.',
     divided: true,
   },
 ];

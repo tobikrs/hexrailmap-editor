@@ -61,10 +61,10 @@ test('Ort setzen, benennen, verschieben, umnummerieren', async () => {
   await press('Enter');
   await dragMap(page, [fieldCenter(6, 3), fieldCenter(8, 5)]);
   await page.getByLabel('Nummer 12 ändern').selectOption('11');
-  await page.getByText('Nummern getauscht: Gießen hat jetzt 11, Köln 12.').waitFor();
+  await page.getByText('11 übernommen, Köln hat jetzt keine Nummer mehr. 12 ist wieder frei.').waitFor();
   const plan = await savedPlan(page);
   expect(plan.places).toMatchObject([
-    { name: 'Köln', numbers: [12], field: '3,3' },
+    { name: 'Köln', numbers: [], field: '3,3' },
     { name: 'Gießen', numbers: [11], field: '8,5' },
   ]);
   await press('Delete');
@@ -102,7 +102,7 @@ test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () 
   await page.getByText('2 Orte, 3 von 36 Nummern vergeben').waitFor();
   await page.getByRole('button', { name: '12/13 Berlin' }).waitFor();
   await add.selectOption('11');
-  await page.getByText('Nummer 11 übernommen. Köln hat jetzt keine Nummer mehr.').waitFor();
+  await page.getByText('11 übernommen, Köln hat jetzt keine Nummer mehr.').waitFor();
   expect(await numbers()).toEqual([[], [11, 12, 13]]);
   expect(await add.count()).toBe(0);
   await app.screenshot('mehrfachnummern');

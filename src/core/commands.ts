@@ -23,7 +23,7 @@ import {
   type Plan,
   type Terrain,
 } from './plan.ts';
-import { automaticRim, surfaceAt, withRim } from './rim.ts';
+import { surfaceAt, withRim } from './rim.ts';
 
 /**
  * Ein Befehl: Beschriftung für „Rückgängig“ und eine Funktion von altem zu neuem Plan.
@@ -83,12 +83,6 @@ export const paintTerrain = (fields: Iterable<Field>, terrain: Terrain): Command
     const painted = cells ? settle({ ...plan, terrain: cells }) : plan;
     return withRim(painted, wanted.map((field) => [field, terrain]));
   },
-});
-
-/** Kartenrand wieder automatisch aus den Nachbarfeldern ableiten. */
-export const resetRim = (field: Field): Command => ({
-  label: 'Kartenrand zurücksetzen',
-  apply: (plan) => withRim(plan, [[field, automaticRim(plan, field.col, field.row)]]),
 });
 
 /** Zusammenhängende Felder gleichen Geländes, mit dem Kartenrand daneben. */
@@ -204,7 +198,10 @@ export const removeNumber = (id: string, number: number): Command => ({
   },
 });
 
-/** Ersetzt eine Nummer. Gehört die neue schon einem anderen Ort, tauschen beide. */
+/**
+ * Ersetzt eine Nummer, die alte wird frei. Gehört die neue schon einem anderen Ort, verliert er sie.
+ * Getauscht wird nicht: Sonst lägen Nummern einer Gegend plötzlich weit auseinander.
+ */
 export const changeNumber = (id: string, from: number, to: number): Command => ({
   label: 'Nummer ändern',
   apply(plan) {
@@ -215,7 +212,7 @@ export const changeNumber = (id: string, from: number, to: number): Command => (
     return {
       ...plan,
       places: plan.places.map((p) =>
-        p === place ? swapNumber(p, from, to) : p === owner ? swapNumber(p, to, from) : p,
+        p === place ? swapNumber(p, from, to) : p === owner ? swapNumber(p, to, null) : p,
       ),
     };
   },
