@@ -21,7 +21,7 @@ afterAll(async () => {
 
 test('Von der Startansicht: öffnen und abbrechen', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Karte verschieben/ }).click();
+  await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
   // Ohne Plan mit Kartenbezug beginnt es über Deutschland.
   const germany = await shown();
@@ -34,7 +34,7 @@ test('Von der Startansicht: öffnen und abbrechen', async () => {
 
 test('Ort suchen und übernehmen', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Karte verschieben/ }).click();
+  await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
   const germany = await shown();
   await page.getByLabel('Ort suchen').fill('Nirgendwo');

@@ -39,8 +39,6 @@ const landscape = () =>
     fieldVertices(1, 1)[2]!,
   );
 
-const coast = () => sketch('~~..... ~~..^^. ~~...^^ ~~~.... ~~~~...');
-
 /** Der blaue Rahmen des Kartenmodus, über die Skizze gelegt. */
 const FRAME = (() => {
   const { width, height } = boardSize(COLS, ROWS);
@@ -60,7 +58,7 @@ const example = () =>
 export const SKETCH = boardSize(COLS, ROWS);
 
 export interface Choice {
-  id: 'blank' | 'map' | 'generate' | 'example';
+  id: 'map' | 'blank' | 'example';
   title: string;
   text: string;
   /** Skizze als SVG-Inhalt in Millimetern. */
@@ -70,22 +68,16 @@ export interface Choice {
 /** Die Anfänge, die jede Startansicht anbietet. */
 export const startChoices = (): Choice[] => [
   {
+    id: 'map',
+    title: 'Plan aus echter Landschaft',
+    text: 'Ort suchen, den Rahmen darüberlegen, fertig ist der Plan.',
+    drawing: shapesToSvg(buildScene(landscape())) + FRAME,
+  },
+  {
     id: 'blank',
     title: 'Leerer Plan',
     text: `${DEFAULT_COLS} × ${DEFAULT_ROWS} Felder, füllt ein A3-Blatt.`,
     drawing: shapesToSvg(buildScene(sketch(''.padEnd(COLS * ROWS, '.')))),
-  },
-  {
-    id: 'map',
-    title: 'Karte verschieben',
-    text: 'Den Rahmen über die Landkarte legen und übernehmen.',
-    drawing: shapesToSvg(buildScene(coast())) + FRAME,
-  },
-  {
-    id: 'generate',
-    title: 'Aus echter Landschaft',
-    text: 'Ort suchen, Ausschnitt wählen, fertig ist der Plan.',
-    drawing: shapesToSvg(buildScene(landscape())),
   },
   {
     id: 'example',

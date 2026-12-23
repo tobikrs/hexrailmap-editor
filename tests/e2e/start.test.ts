@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
+import { mockServices } from './kartenmodus-helfer.ts';
 import { clickField, FIXTURE, savedPlan, toScreen } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
   app = await startApp({ width: 1280, height: 720 });
+  await mockServices(app);
 });
 afterAll(async () => {
   expect(app.errors).toEqual([]);
@@ -64,8 +66,8 @@ test('Leerer Plan führt zur Karte, danach ist die Startansicht vorbei', async (
 
 test('Landschaft, Beispiel und Datei sind von der Startansicht aus erreichbar', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Aus echter Landschaft/ }).click();
-  await page.getByRole('heading', { name: 'Aus echter Landschaft generieren' }).waitFor();
+  await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
+  await page.getByRole('heading', { name: 'Aus echter Landschaft' }).waitFor();
   await page.keyboard.press('Escape');
   await start().waitFor();
   await page.getByRole('button', { name: /^Beispiel öffnen/ }).click();

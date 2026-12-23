@@ -113,10 +113,10 @@ test('Übernehmen mit der Eingabetaste, auch bevor der Plan fertig ist', async (
 
 test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', async () => {
   const { page } = app;
-  await fileMenu(page, 'Neuer Plan');
+  await fileMenu(page, 'Neuer leerer Plan');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
   app.down(/amazonaws/);
-  await page.getByRole('button', { name: 'Karte verschieben' }).click();
+  await page.getByRole('button', { name: 'Echte Landschaft' }).click();
   const status = page.getByTestId('kartenstatus');
   await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: 20_000 });
   expect(await mode().getAttribute('data-state')).toBe('error');

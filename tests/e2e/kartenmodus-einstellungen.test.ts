@@ -30,7 +30,7 @@ async function recomputed(before: string): Promise<void> {
 
 test('Regler wirken auf den Plan, der Rahmen bleibt stehen', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Karte verschieben/ }).click();
+  await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
   await page.getByLabel('Ort suchen').fill('Ostfriesland');
   await page.keyboard.press('Enter');
@@ -121,7 +121,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
 
 test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async () => {
   const { page } = app;
-  await fileMenu(page, 'Neuer Plan');
+  await fileMenu(page, 'Neuer leerer Plan');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
   await page.keyboard.press('3');
   await clickField(page, 10, 10);

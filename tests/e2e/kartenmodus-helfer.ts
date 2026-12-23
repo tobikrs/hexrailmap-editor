@@ -18,6 +18,14 @@ export interface MapApp extends App {
 /** Öffnet die App wie beim ersten Besuch. */
 export async function startMapApp(): Promise<MapApp> {
   const app = await startApp({ width: 1280, height: 800 });
+  const down = await mockServices(app);
+  await firstVisit(app);
+  await app.page.goto(app.url);
+  return { ...app, down };
+}
+
+/** Beantwortet Kartendienste und Suche aus gespeicherten Daten; gibt `MapApp.down` zurück. */
+export async function mockServices(app: App): Promise<MapApp['down']> {
   const files = await readBundle(new URL('../fixtures/nordsee.kacheln.gz', import.meta.url).pathname);
   const anyHeight = [...files].find(([name]) => name.endsWith('.png'))![1];
   let down: RegExp | null = null;
@@ -44,9 +52,7 @@ export async function startMapApp(): Promise<MapApp> {
     const contentType = url.endsWith('/planet') ? 'application/json' : 'application/x-protobuf';
     return route.fulfill({ body: Buffer.from(bytes ?? []), contentType, headers });
   });
-  await firstVisit(app);
-  await app.page.goto(app.url);
-  return { ...app, down: (pattern) => (down = pattern) };
+  return (pattern) => void (down = pattern);
 }
 
 /** Ausgefallene Dienste stehen in der Konsole, sonst darf dort nichts stehen. */
@@ -84,7 +90,7 @@ export function mapMode(app: () => MapApp) {
       return shown();
     },
     async open(): Promise<void> {
-      await app().page.getByRole('button', { name: 'Karte verschieben' }).click();
+      await app().page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click();
       await mode().waitFor();
       await ready();
     },

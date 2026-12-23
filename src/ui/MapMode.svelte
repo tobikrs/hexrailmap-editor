@@ -16,9 +16,10 @@
   import { excerptKey, excerptOfFrame, fitFrame, MapCamera, type Excerpt } from './map-camera.ts';
   import { blockSummary, frameSummary, measureRun } from './map-measure.ts';
   import MapSettings from './MapSettings.svelte';
+  import type { MapStart } from './shell.ts';
   import { MapSession, pointIn } from './map-session.svelte.ts';
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, start = {}, onclose }: { editor: Editor; start?: MapStart; onclose: () => void } = $props();
 
   /** Ausschnitt für Pläne ohne Bezug zur Erde: Deutschland. */
   const GERMANY = { lat: 51.2, lon: 10.3, metersPerField: 38_000 };
@@ -162,7 +163,12 @@
       }
     };
     request = requestAnimationFrame(tick);
-    surface.focus();
+    if (start.place) {
+      query = start.place;
+      void find(start.place);
+    }
+    if (start.place || start.search) searchField.focus();
+    else surface.focus();
     return () => {
       cancelAnimationFrame(request);
       clearTimeout(timer);
@@ -319,9 +325,12 @@
 
   // ---------- Suchen ----------
 
-  async function search(event: SubmitEvent): Promise<void> {
+  function search(event: SubmitEvent): void {
     event.preventDefault();
-    const wanted = query.trim();
+    void find(query.trim());
+  }
+
+  async function find(wanted: string): Promise<void> {
     if (!wanted || searching) return;
     searching = true;
     searchError = '';
