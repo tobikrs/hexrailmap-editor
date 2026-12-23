@@ -45,6 +45,10 @@ export interface LoadOptions {
   countries?: readonly Country[];
   /** Heimatländer (`Country.id`), falls das Ausland abgegrenzt wird. */
   home?: readonly string[] | null;
+  /** `false`: ohne Höhen, wenn die Hügel schon feststehen. */
+  heights?: boolean;
+  /** So viele feinere Stufen lädt die Suche nach Orten höchstens; jede hat rund viermal so viele Kacheln. */
+  finerLevels?: number;
 }
 
 /** Fehler mit einer Meldung für den Nutzer. */
@@ -81,7 +85,7 @@ export async function loadGeoData(
   services: Services,
   options: LoadOptions = {},
 ): Promise<GeoData> {
-  const { signal, onProgress } = options;
+  const { signal, onProgress, heights: wantsHeights = true } = options;
   const projection = projectionOf(frame);
   const near = frameRect(frame, MARGIN);
   const zoom = tileZoom(frame);
@@ -93,7 +97,7 @@ export async function loadGeoData(
   const wideZoom = Math.max(3, zoom - 3);
   const size = boardSize(frame.cols, frame.rows);
   const wideTiles = tilesIn(frameRect(frame, 0.6 * Math.max(size.width, size.height)), wideZoom);
-  const heightTiles = tilesIn(near, elevationZoom(frame));
+  const heightTiles = wantsHeights ? tilesIn(near, elevationZoom(frame)) : [];
 
   const total = mainTiles.length + middleTiles.length + wideTiles.length + heightTiles.length;
   let done = 0;
@@ -156,7 +160,7 @@ export async function addSettlements(
   frame: Frame,
   data: GeoData,
   services: Services,
-  { signal, home = null }: Pick<LoadOptions, 'signal' | 'home'> = {},
+  { signal, home = null, finerLevels = 2 }: Pick<LoadOptions, 'signal' | 'home' | 'finerLevels'> = {},
 ): Promise<GeoData> {
   const projection = projectionOf(frame);
   const zoom = tileZoom(frame);
@@ -170,7 +174,7 @@ export async function addSettlements(
     ).length >= MIN_CANDIDATES;
   const area = homeRect(frame, data.countries, home);
   const limit = limiter(PARALLEL_REQUESTS);
-  for (let z = zoom + 1; z <= Math.min(zoom + 2, MAX_TILE_ZOOM); z++) {
+  for (let z = zoom + 1; z <= Math.min(zoom + finerLevels, MAX_TILE_ZOOM); z++) {
     if (enough()) break;
     const template = await tileTemplate(services, signal);
     const finer = await Promise.all(
@@ -216,7 +220,7 @@ const inside = (p: Point, size: { width: number; height: number }): boolean =>
   p.x >= 0 && p.y >= 0 && p.x <= size.width && p.y <= size.height;
 
 /** Die Kacheladresse enthält ein Datum und wechselt; deshalb steht sie nur im TileJSON. */
-async function tileTemplate(services: Services, signal?: AbortSignal): Promise<string> {
+export async function tileTemplate(services: Services, signal?: AbortSignal): Promise<string> {
   const bytes = await request(services, TILEJSON_URL, signal);
   try {
     const template: unknown = JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array())).tiles[0];

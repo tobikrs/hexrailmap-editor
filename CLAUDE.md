@@ -16,7 +16,7 @@ Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarke
 
 - `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Spielbarkeits-Check (`check.ts`), Plandatei. Ohne Svelte und Browser.
 - `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende, Kontrollstrecke und Beiblatt, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
-- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan. Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
+- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan, `live/` rechnet die Vorschau des Kartenmodus in Blöcken (noch ohne Oberfläche). Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
 - `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
 - `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
 - `beispiele/`: drei Pläne mit PDF, erzeugt mit `node scripts/beispiele.ts`; die App lädt die JSON-Dateien über „Beispiel öffnen“.

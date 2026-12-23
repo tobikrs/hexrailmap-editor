@@ -194,3 +194,20 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Ein Fluss der Liste, der bis zu drei Felder vor dem Meer endet, geht dorthin weiter.** Die Liste hört in breiten Mündungstrichtern auf, etwa bei Elbe und Weser.
 - **Zeitweilige Flüsse fehlen in der Liste**, sonst stünden trockene Wüstentäler auf der Karte.
 - **Die Hügelschwelle gilt für den ganzen Plan**, berechnet aus der Feldbreite in der Mitte. Bei Deutschland weicht sie am oberen und unteren Rand um rund 4 % ab.
+
+## Live-Rechnung für den Kartenmodus
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Beim Verschieben darf nichts springen.** Neue Orte erscheinen erst im Stillstand.
+- **Küste „Land geht vor Meer“ und Städteflüsse** gelten so, wie sie im Spike abgenommen sind, samt bekannter Lücken.
+- **Grenzen erscheinen nur mit gewähltem Heimatland,** in der Vorschau wie im fertigen Plan. Anlass: Ohne Heimatland verschwänden die Linien beim Anhalten.
+
+### Selbst entschieden
+
+- **Ein Block erscheint lieber später als falsch.** Reicht der mitgeladene Rand einmal nicht, wartet der Block auf die fehlende Kachel, statt sich nachträglich zu ändern.
+- **Breite Flüsse sind im Kartenmodus immer Binnenwasser.** Bisher entscheidet der Ausschnitt: Die Unterelbe ist Meer, sobald die Nordsee mit auf dem Plan ist. Beim Verschieben würde sie die Farbe wechseln. Der Dialog „Generieren“ behält die alte Regel.
+- **Im Kartenmodus sucht der Plan Orte in höchstens einer feineren Kachelstufe,** der Dialog in zwei. Die zweite kostet bei jedem Anhalten 100 bis 230 weitere Abrufe und brachte in drei dünn besiedelten Gegenden höchstens 4 Orte mehr.
+- **Der fertige Plan lädt keine Höhen,** denn er übernimmt die Hügel der Vorschau.
+- **Fällt der Höhendienst aus, bleibt die Vorschau stehen** und nennt den Grund. Ohne Höhen gäbe es Blöcke ohne Hügel, die sich später ändern.
+- **Einzelne Flusskanten zwischen zwei Gewässern entfallen** ab 9 km je Feld auch in der Vorschau, wie im Generator.

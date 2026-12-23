@@ -185,6 +185,29 @@ function receiverOf(course: Course, others: readonly Course[]): Course | null {
   return best;
 }
 
+/** Weg von der Mündung ans nächste Wasser, höchstens `MOUTH_STEPS` Kanten, sonst leer. */
+export function wayToWater(
+  mouth: VertexKey,
+  isShore: (vertex: VertexKey) => boolean,
+  next: (vertex: VertexKey) => readonly VertexKey[],
+  waterShare: (field: Field) => number,
+): EdgeKey[] {
+  const near = new Set([mouth]);
+  let front = [mouth];
+  for (let step = 0; step < MOUTH_STEPS; step++) {
+    front = front.filter((v) => !isShore(v)).flatMap(next).filter((v) => !near.has(v) && near.add(v));
+  }
+  const wet = (edge: EdgeKey) => edgeFields(edge).reduce((sum, f) => sum + waterShare(f), 0) / 2;
+  const way = shortestPath(
+    mouth,
+    isShore,
+    (v) => next(v).filter((n) => near.has(n)),
+    (a, b) => 1 - 0.6 * wet(edgeBetween(a, b)),
+  );
+  if (!way || way.length - 1 > MOUTH_STEPS) return [];
+  return way.slice(1).map((v, i) => edgeBetween(way[i]!, v));
+}
+
 class Router {
   readonly edges = new Set<EdgeKey>();
   readonly mouths: Mouths = { expected: 0, reached: 0, missed: [] };
@@ -251,19 +274,16 @@ class Router {
     const { board, waterShare } = this.#input;
     // Wo ein anderer Fluss beginnt oder durchläuft, ist keine Mündung.
     const passed = new Set(this.#paths.flatMap((path) => path.slice(0, -1)));
-    const wet = (edge: EdgeKey) =>
-      edgeFields(edge).reduce((sum, f) => sum + waterShare[f.row * board.cols + f.col]!, 0) / 2;
     for (const mouth of new Set(this.#paths.map((path) => path.at(-1)!))) {
       if (passed.has(mouth) || this.#shore.has(mouth) || !this.#net.has(mouth)) continue;
-      const way = shortestPath(
+      const way = wayToWater(
         mouth,
         (v) => this.#shore.has(v),
         // Nicht den eigenen Lauf zurück.
         (v) => (this.#net.get(v) ?? []).filter((n) => !this.edges.has(edgeBetween(v, n))),
-        (a, b) => 1 - 0.6 * wet(edgeBetween(a, b)),
+        (f) => waterShare[f.row * board.cols + f.col]!,
       );
-      if (!way || way.length - 1 > MOUTH_STEPS) continue;
-      way.slice(1).forEach((v, i) => this.edges.add(edgeBetween(way[i]!, v)));
+      for (const edge of way) this.edges.add(edge);
     }
   }
 

@@ -10,7 +10,7 @@ import type { EdgeKey, Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
 import { canBuildOn, createPlan, inGame, isWater, type Plan, type Terrain } from '../../core/plan.ts';
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
-import { createBoard, groupFields, keyOf } from './board.ts';
+import { createBoard, groupFields, keyOf, type Board } from './board.ts';
 import { buildCourses } from './courses.ts';
 import { borderFields, domesticSettlements, mainCities } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
@@ -29,16 +29,16 @@ import {
   type Special,
   type Spot,
 } from './places.ts';
-import { buildRaster, cellAt, CELL, countryOfFields, LAKE, OCEAN } from './raster.ts';
+import { buildRaster, cellAt, CELL, countryOfFields, LAKE, OCEAN, type Raster } from './raster.ts';
 import { fillRim } from './rim.ts';
 import { layRivers, type Mouths } from './rivers.ts';
 import type { GenerateOptions, GeoData } from './types.ts';
-import { shapeCoast } from './water.ts';
+import { keepCoast, shapeCoast, type Coast, type CoastField } from './water.ts';
 
 export interface Stats {
   landFields: number;
   waterFields: number;
-  /** Anteil der Felder, deren Wasser oder Land der Mehrheit der echten Fläche entspricht. */
+  /** Anteil der Felder, deren Wasser oder Land der Mehrheit der echten Fläche entspricht; mit feststehender Küste 1. */
   coastMatch: number;
   /** Anteil der Wasserfelder, die laut Daten mindestens zur Hälfte Wasser sind. */
   waterMatch: number;
@@ -68,6 +68,10 @@ export interface Generated {
 
 /** Schon feststehende Teile, etwa aus einer Vorschau. Sie gelten unabhängig von den Reglern. */
 export interface Given {
+  /** Wasser und Land je Feld samt zwei Feldern Umkreis; die Gewässer der Kartendaten zählen dann nicht. */
+  coast?: readonly CoastField[];
+  /** Breite Flüsse sind immer Binnenwasser. Sonst entscheidet der Ausschnitt, ob sie zum Meer gehören. */
+  riversInland?: boolean;
   /** Hügel je Feld; auf Wasser und im Ausland zählen sie nicht. */
   hills?: readonly boolean[];
   /** Flusskanten; am Wasser und außerhalb des Plans entfallen sie. */
@@ -77,14 +81,8 @@ export interface Given {
 export function generatePlan(data: GeoData, options: GenerateOptions, given: Given = {}): Generated {
   const { cols, rows, metersPerField } = data;
   const board = createBoard(cols, rows);
-  const raster = buildRaster(cols, rows, data.water);
   const notes: string[] = [];
-
-  const inhabited = data.settlements
-    .filter((s) => s.kind !== 'island' && s.kind !== 'neighbourhood')
-    .map((s) => cellAt(raster, s.at))
-    .filter((cell) => cell >= 0);
-  const coast = shapeCoast(board, raster, inhabited);
+  const { raster, coast } = given.coast ? keepCoast(board, given.coast) : coastOf(board, data, given.riversInland);
   const country = countryOfFields(raster, board.size, data.countries);
   fillCountries(board.near, country);
   const { home } = options;
@@ -283,6 +281,16 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
     const main = masses.reduce((best, m, i) => (size(m) > size(masses[best]!) ? i : best), 0);
     return new Set(masses.flatMap((m, i) => (joined[i] === joined[main] ? m.filter((f) => !foreign(f)) : [])));
   }
+}
+
+/** Küste aus den Gewässern der Kartendaten. */
+function coastOf(board: Board, data: GeoData, riversInland = false): { raster: Raster; coast: Coast } {
+  const raster = buildRaster(board.cols, board.rows, data.water);
+  const inhabited = data.settlements
+    .filter((s) => s.kind !== 'island' && s.kind !== 'neighbourhood')
+    .map((s) => cellAt(raster, s.at))
+    .filter((cell) => cell >= 0);
+  return { raster, coast: shapeCoast(board, raster, inhabited, riversInland) };
 }
 
 /** Häufigste Gruppennummer. */
