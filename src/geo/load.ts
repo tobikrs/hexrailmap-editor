@@ -4,6 +4,7 @@ import { elevationGrid, ELEVATION_TILE } from './elevation.ts';
 import { domesticSettlements } from './generate/countries.ts';
 import { importance } from './generate/places.ts';
 import type { Country, GeoData } from './generate/types.ts';
+import { largeRiversIn } from './large-rivers.ts';
 import {
   frameRect,
   parallelLength,
@@ -121,7 +122,8 @@ export async function loadGeoData(
       }
     });
 
-  const [main, middle, wide, heights] = await Promise.all([
+  const [largeRivers, main, middle, wide, heights] = await Promise.all([
+    largeRiversIn(frame),
     Promise.all(mainTiles.map(vector)),
     Promise.all(middleTiles.map(vector)),
     Promise.all(wideTiles.map(vector)),
@@ -134,6 +136,7 @@ export async function loadGeoData(
     rows: frame.rows,
     metersPerField: frame.metersPerField,
     ...decoded,
+    largeRivers,
     settlements: mergeSettlements(
       decoded.settlements,
       decodeSettlements(middle, projection, -1),

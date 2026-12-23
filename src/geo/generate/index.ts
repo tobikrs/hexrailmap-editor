@@ -6,15 +6,15 @@
 import { withAbroadAsBorders, type Ground } from '../../core/abroad.ts';
 import { replacePlan } from '../../core/commands.ts';
 import { landAreas } from '../../core/ferries.ts';
-import type { Point } from '../../core/hex.ts';
+import type { EdgeKey, Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
 import { canBuildOn, createPlan, inGame, isWater, type Plan, type Terrain } from '../../core/plan.ts';
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
-import { createBoard, groupFields, indexAt, keyOf } from './board.ts';
+import { createBoard, groupFields, keyOf } from './board.ts';
 import { buildCourses } from './courses.ts';
 import { borderFields, domesticSettlements, mainCities } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
-import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
+import { hillsOnBoard, measureRelief } from './hills.ts';
 import {
   addSpecials,
   chooseDots,
@@ -66,7 +66,15 @@ export interface Generated {
   notes: string[];
 }
 
-export function generatePlan(data: GeoData, options: GenerateOptions): Generated {
+/** Schon feststehende Teile, etwa aus einer Vorschau. Sie gelten unabhängig von den Reglern. */
+export interface Given {
+  /** Hügel je Feld; auf Wasser und im Ausland zählen sie nicht. */
+  hills?: readonly boolean[];
+  /** Flusskanten; am Wasser und außerhalb des Plans entfallen sie. */
+  rivers?: Iterable<EdgeKey>;
+}
+
+export function generatePlan(data: GeoData, options: GenerateOptions, given: Given = {}): Generated {
   const { cols, rows, metersPerField } = data;
   const board = createBoard(cols, rows);
   const raster = buildRaster(cols, rows, data.water);
@@ -84,21 +92,15 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     home !== null && country[f] !== null && !home.includes(country[f]!);
   const domestic = domesticSettlements(data, data.settlements, home);
 
-  // Größere Orte liegen meist im Tal; dort soll möglichst kein Hügel stehen.
-  const settled = new Set(
-    data.settlements
-      .filter((s) => s.kind === 'city' || s.kind === 'town')
-      .map((s) => indexAt(board, s.at)),
-  );
-  let hills = new Set<number>();
-  if (data.elevation && options.hillShare > 0) {
+  let hills: ReadonlySet<number> = new Set();
+  if (given.hills) {
+    hills = new Set(given.hills.flatMap((hill, f) => (hill ? [f] : [])));
+  } else if (data.elevation && options.hillDensity > 0) {
     const relief = measureRelief(board, raster, data.elevation);
-    const scores = hillScores(board, relief).map((s, f) => s - (settled.has(f) ? 0.7 : 0));
-    const share = adjustedShare(options.hillShare, relief, metersPerField);
-    hills = chooseHills(board, scores, (f) => !isWater(coast.terrain[f]) && !isAbroad(f), share);
+    hills = hillsOnBoard(board, relief, metersPerField, options.hillDensity);
   }
   const terrain = coast.terrain.map((t, f): Terrain =>
-    isWater(t) ? t : hills.has(f) ? 'hill' : 'land',
+    isWater(t) ? t : hills.has(f) && !isAbroad(f) ? 'hill' : 'land',
   );
   /** Landfeld im Ausland: dort wird nicht gespielt. */
   const foreign = (f: number) => !isWater(terrain[f]) && isAbroad(f);
@@ -121,7 +123,10 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     board,
     terrain,
     courses: buildCourses(data.waterways),
+    large: data.largeRivers,
+    given: given.rivers,
     density: options.riverDensity,
+    waterShare: coast.waterShare,
     country,
     nearWater,
   });
@@ -219,7 +224,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
         : 'Die Kartendaten nennen hier nicht mehr Orte.';
     notes.push(`Nur ${numbers} statt ${options.numbers} Nummern vergeben: ${reason}`);
   }
-  if (!data.elevation && options.hillShare > 0) {
+  if (!data.elevation && !given.hills && options.hillDensity > 0) {
     notes.push('Ohne Hügel, weil keine Höhendaten vorliegen.');
   }
 

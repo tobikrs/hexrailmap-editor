@@ -12,7 +12,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
-import { buildScene, hexagon, placeSymbol, ship, townDot } from './scene.ts';
+import { borderPen, buildScene, hexagon, placeSymbol, ship, townDot } from './scene.ts';
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE, type MapStyle } from './style.ts';
 
@@ -225,7 +225,8 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
     }
   }
   if (plan.borders.size > 0) {
-    items.push({ name: 'Grenze', detail: 'nicht überbaubar', symbol: [stripe(0.95, style.border)] });
+    const { width, color } = borderPen(plan, style);
+    items.push({ name: 'Grenze', detail: 'nicht überbaubar', symbol: [stripe(width, color)] });
   }
   if (plan.ferries.some((f) => f.path.length > 0)) {
     items.push({

@@ -39,7 +39,7 @@
   let rows = $state<number | null>(DEFAULT_ROWS);
 
   let title = $state('');
-  let hills = $state(DEFAULT_OPTIONS.hillShare * 100);
+  let hills = $state(DEFAULT_OPTIONS.hillDensity);
   let rivers = $state(DEFAULT_OPTIONS.riverDensity);
   let numbers = $state(DEFAULT_OPTIONS.numbers);
   let dots = $state(DEFAULT_OPTIONS.dots);
@@ -219,7 +219,7 @@
     const { geo, frame: used } = data;
     const options = {
       ...DEFAULT_OPTIONS,
-      hillShare: hills / 100,
+      hillDensity: hills,
       riverDensity: rivers,
       numbers,
       dots,
@@ -346,9 +346,9 @@
         </p>
       {/if}
 
-      <label class="slider">
-        <span>Hügel <b>{hills} %</b></span>
-        <input type="range" min="0" max="35" bind:value={hills} />
+      <label class="slider" title="100 % ist die übliche Menge. Flache Gegenden haben kaum Hügel, Gebirge viele.">
+        <span>Hügel <b>{hills === 0 ? 'keine' : `${Math.round(hills * 100)} %`}</b></span>
+        <input type="range" min="0" max="2" step="0.25" bind:value={hills} />
       </label>
       <label class="slider">
         <span>Flüsse <b>{rivers === 0 ? 'keine' : `${Math.round(rivers * 100)} %`}</b></span>

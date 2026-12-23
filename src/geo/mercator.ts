@@ -40,6 +40,16 @@ export function worldToLonLat(p: Point): { lon: number; lat: number } {
 export const parallelLength = (lat: number): number =>
   EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180);
 
+/** Breitengrad, auf den sich Regeln je Maßstab beziehen. */
+const REFERENCE_LATITUDE = 50;
+
+/**
+ * Feldbreite in km, umgerechnet auf 50° Breite. Regeln je Maßstab richten sich danach und nicht nach
+ * der wirklichen Breite: Die ändert sich mit dem Breitengrad, die Regel soll es beim Verschieben nicht.
+ */
+export const nominalKm = (worldPerMm: number): number =>
+  (worldPerMm * HEX_MM * parallelLength(REFERENCE_LATITUDE)) / 1000;
+
 export interface Projection {
   /** Weltkoordinaten der linken oberen Planecke. */
   origin: Point;
@@ -47,8 +57,12 @@ export interface Projection {
   worldPerMm: number;
 }
 
+/** Maßstab eines Plans in Weltkoordinaten je Millimeter. */
+export const worldPerMmOf = ({ lat, metersPerField }: GeoReference): number =>
+  metersPerField / HEX_MM / parallelLength(lat);
+
 export function projectionOf(frame: Frame): Projection {
-  const worldPerMm = frame.metersPerField / HEX_MM / parallelLength(frame.lat);
+  const worldPerMm = worldPerMmOf(frame);
   const center = lonLatToWorld(frame.lon, frame.lat);
   const { width, height } = boardSize(frame.cols, frame.rows);
   return {

@@ -14,6 +14,7 @@ import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { createBoard } from '../../src/geo/generate/board.ts';
 import { borderFields, domesticSettlements } from '../../src/geo/generate/countries.ts';
+import { MAX_HILL_GROUP } from '../../src/geo/generate/hills.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
 import { neighbourSpecials } from '../../src/geo/generate/places.ts';
 import { buildRaster, countryOfFields } from '../../src/geo/generate/raster.ts';
@@ -89,10 +90,11 @@ describe.each(REGIONS)('$title', ({ id }) => {
     expect(sizes.filter((n) => n === 2).length).toBeLessThanOrEqual(4);
     expect(stats.specials).toBe(6);
     expect(stats.unreachable).toBe(0);
-    expect(stats.hillShare).toBeGreaterThanOrEqual(0.1);
-    expect(stats.hillShare).toBeLessThanOrEqual(0.35);
-    // Die Höchstgröße gilt bis auf ein aufgefülltes Loch.
-    expect(stats.largestHillGroup).toBeLessThanOrEqual(17);
+    // Hügel nach echter Höhe: im Flachland fast keine, im Gebirge höchstens rund ein Drittel.
+    const flat = id === 'hamburg' || id === 'nordsee';
+    expect(stats.hillShare).toBeGreaterThanOrEqual(flat ? 0 : 0.1);
+    expect(stats.hillShare).toBeLessThanOrEqual(flat ? 0.05 : 0.35);
+    expect(stats.largestHillGroup).toBeLessThanOrEqual(MAX_HILL_GROUP);
     expect(stats.coastMatch).toBeGreaterThanOrEqual(0.95);
     expect(stats.mouths.missed).toEqual([]);
     expect(Math.min(...riverSizes(plan))).toBeGreaterThanOrEqual(2);
@@ -160,8 +162,8 @@ test('Bekannte Flüsse und Orte sind dabei', async () => {
 
 test('Regler wirken', async () => {
   const [flat, hilly, dry, wet, few] = await Promise.all([
-    generate('schweiz', { hillShare: 0 }),
-    generate('schweiz', { hillShare: 0.35 }),
+    generate('schweiz', { hillDensity: 0 }),
+    generate('schweiz', { hillDensity: 2 }),
     generate('schweiz', { riverDensity: 0 }),
     generate('schweiz', { riverDensity: 2 }),
     generate('schweiz', { numbers: 12, specials: false }),
@@ -398,4 +400,18 @@ test('Ladefehler werden verständlich gemeldet, Abbruch beendet das Laden', asyn
   await expect(loadGeoData(region, offlineServices(new Map()), { signal })).rejects.toThrow(
     expect.objectContaining({ name: 'AbortError' }),
   );
+});
+
+test('feststehende Hügel und Flüsse übernimmt der Generator unverändert', async () => {
+  const data = await dataOf('israel');
+  const first = generatePlan(data, DEFAULT_OPTIONS).plan;
+  const hills = first.terrain.map((_, f) => f % 7 === 0);
+  const rivers = [...first.rivers].slice(0, 12);
+  const wet = first.terrain.findIndex((t) => t === 'sea');
+  const atSea = fieldEdge(wet % first.cols, Math.floor(wet / first.cols), 1);
+  const { plan } = generatePlan(data, { ...DEFAULT_OPTIONS, hillDensity: 0 }, { hills, rivers: [...rivers, atSea] });
+  expect(plan.terrain.map((t) => t === 'hill')).toEqual(
+    first.terrain.map((t, f) => (t === 'land' || t === 'hill') && hills[f]),
+  );
+  expect(plan.rivers).toEqual(new Set(rivers));
 });

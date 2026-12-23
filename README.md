@@ -28,8 +28,8 @@ Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echt
 
 1. „Generieren“ (Taste G) öffnet die echte Karte.
 2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
-3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen; im Plan steht um sie eine rote Grenze. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
-4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
+3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen; im Plan steht um sie eine rote Grenze, bei großen Ausschnitten blasser. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
+4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. 100 % ist die übliche Menge; wie viele Hügel es werden, bestimmt das Gelände. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
 5. „In den Editor übernehmen“.
 
 Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter dem Plan ein. Suchen und Generieren brauchen Internet, alles andere nicht.

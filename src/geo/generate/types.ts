@@ -9,6 +9,8 @@ export interface GeoData {
   metersPerField: number;
   water: WaterShape[];
   waterways: Waterway[];
+  /** Große Flüsse aus der mitgelieferten Liste; `null`, wo die Kartenkacheln genauer sind. */
+  largeRivers: LargeRivers | null;
   settlements: Settlement[];
   /** Verlauf echter Fährlinien, an Kachelgrenzen geteilt. */
   ferries: Point[][];
@@ -17,6 +19,22 @@ export interface GeoData {
   countries: Country[];
   /** Genauer Verlauf der Staatsgrenzen, an Kachelgrenzen geteilt. */
   borders: Point[][];
+}
+
+/** Kleinste Flüsse der mitgelieferten Liste. */
+export const LAST_RANK = 10;
+
+export interface LargeRivers {
+  /** Bis zu diesem Rang erscheinen Flüsse bei normaler Flussdichte. */
+  rank: number;
+  rivers: LargeRiver[];
+}
+
+export interface LargeRiver {
+  /** 0 = größter Strom, `LAST_RANK` = kleiner Fluss. */
+  rank: number;
+  name: string;
+  points: Point[];
 }
 
 export type WaterKind = 'ocean' | 'lake' | 'river';
@@ -79,8 +97,8 @@ export interface Country {
 }
 
 export interface GenerateOptions {
-  /** Anteil der Hügel an den Landfeldern, 0..0.4. */
-  hillShare: number;
+  /** 0 = keine Hügel, 1 = üblich, 2 = viele. Wie viele es werden, hängt vom Gelände ab. */
+  hillDensity: number;
   /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
   riverDensity: number;
   /** Gewünschte Zahl vergebener Nummern, höchstens 36. Große Städte bekommen mehrere davon. */
@@ -96,7 +114,7 @@ export interface GenerateOptions {
 }
 
 export const DEFAULT_OPTIONS: GenerateOptions = {
-  hillShare: 0.22,
+  hillDensity: 1,
   riverDensity: 1,
   numbers: 36,
   ferries: true,

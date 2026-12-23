@@ -16,7 +16,7 @@ import {
 import { createPlan } from '../../src/core/plan.ts';
 import { mapName, placeLabels, RING, symbolSize } from '../../src/render/labels.ts';
 import { chains, outline } from '../../src/render/outline.ts';
-import { buildScene, placeSymbol } from '../../src/render/scene.ts';
+import { borderPen, buildScene, placeSymbol } from '../../src/render/scene.ts';
 import { textWidth } from '../../src/render/shapes.ts';
 import { COLOR_STYLE } from '../../src/render/style.ts';
 import { shapesToSvg } from '../../src/render/svg.ts';
@@ -180,16 +180,31 @@ test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => 
   expect(texts.slice(lastHalo + 1).map((t) => t.text)).toEqual(['STRAẞENBAHN-MUSEUM']);
 });
 
-test('Fluss und Grenze auf derselben Kante laufen nebeneinander', () => {
-  // Die Grenze schließt das Feld ein; dorthin weicht sie dem Fluss aus.
+test('Fluss und Grenze auf derselben Kante: der Fluss behält seinen Platz, die Grenze säumt ihn', () => {
+  // Die Grenze schließt das Feld ein; auf dieser Seite liegt der Saum.
   const enclosed = setBorders([0, 1, 2, 3, 4, 5].map((d) => fieldEdge(3, 3, d)), true).apply(createPlan(7, 7));
   const edge = fieldEdge(3, 3, 1);
   const scene = buildScene(setRivers([edge], true).apply(enclosed));
   const positions = (color: string) =>
     scene.flatMap((s) => (s.type === 'path' && s.stroke === color ? s.path.map((p) => Number(p[1])) : []));
   const x = fieldCenter(3, 3).x + 6;
-  expect(positions(COLOR_STYLE.river).every((v) => v > x)).toBe(true);
-  expect(positions(COLOR_STYLE.border)).toContainEqual(expect.closeTo(x - 0.62));
+  expect(positions(COLOR_STYLE.river)).toEqual([expect.closeTo(x), expect.closeTo(x)]);
+  expect(positions(COLOR_STYLE.border)).toContainEqual(expect.closeTo(x - (1.3 + 0.95) / 2));
+});
+
+test('Grenzen werden mit wachsendem Maßstab dünner und blasser, verschwinden aber nie', () => {
+  const bordered = setBorders([fieldEdge(3, 3, 1)], true).apply(createPlan(7, 7));
+  const pen = (metersPerField?: number) =>
+    borderPen(metersPerField ? { ...bordered, geo: { lat: 50, lon: 10, metersPerField } } : bordered, COLOR_STYLE);
+  const full = { width: 0.95, color: COLOR_STYLE.border, rim: COLOR_STYLE.rimBorder };
+  expect(pen()).toEqual(full);
+  expect(pen(12_000)).toEqual(full);
+  const [land, europe, widest] = [pen(38_000), pen(100_000), pen(200_000)];
+  expect(land.width).toBeLessThan(full.width);
+  expect(europe.width).toBeLessThan(land.width);
+  expect(widest).toEqual({ width: expect.closeTo(0.38), color: '#f9dedf', rim: expect.any(String) });
+  const drawn = buildScene({ ...bordered, geo: { lat: 50, lon: 10, metersPerField: 38_000 } });
+  expect(drawn).toContainEqual(expect.objectContaining({ stroke: land.color, width: land.width }));
 });
 
 test('SVG enthält Orte, maskiert Sonderzeichen und keine ungültigen Zahlen', () => {

@@ -40,7 +40,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 
 ## Etappe 3
 
-- **Hügel in Gruppen bis 15 Felder** mit Durchlässen, auch einzeln, wie im Original. Ausgewählt nach Höhenunterschied in der Umgebung, Standard 22 % der Landfelder als Ziel. Ein einzelnes eingeschlossenes Loch wird gefüllt, eine Gruppe kann dadurch etwas größer werden.
+- **Hügel in Gruppen bis 15 Felder** mit Durchlässen, auch einzeln, wie im Original. Ausgewählt nach echter Höhe, siehe [„Hügel, große Flüsse und Grenzen nach Maßstab“](#hügel-große-flüsse-und-grenzen-nach-maßstab).
 - **Kein Zufall im Generator**, deshalb gibt es keinen Startwert.
 - **Schmale Seen und Inseln werden übertrieben**, damit man die Gegend erkennt, auch wenn ein Feld nur teilweise Wasser oder Land ist.
 - **Seen bis 2 Felder direkt am Meer werden Meer.**
@@ -168,8 +168,25 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Bedeutung:** Eine Grenze lässt sich nicht überbauen, das Netz führt nicht über sie. Eine eigene Flächenlogik gibt es nicht: Abgeschnitten ist nur, was Grenze, Wasser und Kartenrand zusammen einschließen. Die Prüfung sagt dann „liegt hinter einer Grenze“, wenn der Ort ohne Grenzen erreichbar wäre. Eine Fähre führt an ihr vorbei.
 - **Stadtpunkte** dürfen überall an Land liegen.
 - **Am Kartenrand** lässt sich die Grenze zeichnen und radieren, anders als ein Fluss: Die Linien aus dem Generator und aus alten Plänen laufen dort weiter und müssen sich ändern lassen. Von Hand bis an die Plankante gezogen, verlängert sie sich wie ein Fluss selbst bis zum Rahmen, sofern dort noch keine Fortsetzung gezeichnet ist.
-- **Fluss und Grenze auf derselben Kante** laufen nebeneinander. Die Grenze weicht zu der Seite aus, die sie abschneidet: zur Fläche mit weniger Orten, sonst zur kleineren.
+- **Fluss und Grenze auf derselben Kante:** Der Fluss bleibt auf der Kante, die Grenze säumt ihn auf der Seite, die sie abschneidet: zur Fläche mit weniger Orten hin, sonst zur kleineren.
 - **Der Radierer** nimmt auf einer solchen Kante je Zug nur eine Linie, zuerst den Fluss.
 - **Füllen** hält an einer Grenze nicht an, wie auch nicht an einem Fluss. Wer das Ausland anders färben will, malt es.
 - **Dateiformat 4** mit `borders`. Ältere Pläne werden beim Öffnen umgewandelt, auch die Sicherung im Browser und „Frühere Pläne“: Auslandsfelder werden Flachland, die sichtbaren roten Kanten werden Grenzen. Zeigte ein Randfeld sonst etwas anderes als vorher, wird sein Gelände gespeichert.
 - **Legende:** Linie „Grenze“, „nicht überbaubar“.
+
+## Hügel, große Flüsse und Grenzen nach Maßstab
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Hügel nach echter Höhe** statt nach festem Anteil: Mindesthöhe in Metern, Schwelle wächst mit dem Maßstab, flache Gegenden dürfen ganz ohne Hügel sein. Rund ein Drittel gilt als Richtwert nach oben, nicht als harte Grenze.
+- **Große Flüsse nach Rang:** weit draußen nur Ströme wie Rhein, Donau und Elbe, näher dran mehr.
+- **Grenzen weniger wichtig:** mit wachsendem Maßstab dünner und blasser. Der Fluss hat Vorrang. Die Spielregeln zu Ausland und Sonderzielen bleiben.
+
+### Selbst entschieden
+
+- **Auf Flusskanten bleibt die Grenze als schmaler Saum sichtbar** und verschwindet auch weit draußen nie ganz. Über sie darf nicht gebaut werden; unsichtbar wäre die Regel nicht zu befolgen, und das Werkzeug „Grenze“ schiene am Fluss nichts zu tun.
+- **Der Regler „Hügel“ läuft jetzt von „keine“ bis 200 %** wie der für Flüsse. Ein Anteil in Prozent der Felder passt nicht mehr, weil das Gelände ihn bestimmt. 100 % ist die vereinbarte Regel.
+- **Ab 9 km je Feld kommen Flüsse aus der Liste, darunter wie bisher aus den Kacheln.** Der Regler verschiebt den Rang um zwei Stufen je Verdopplung; reicht die Liste nicht, kommen Flüsse aus den Kacheln dazu.
+- **Ein Fluss der Liste, der bis zu drei Felder vor dem Meer endet, geht dorthin weiter.** Die Liste hört in breiten Mündungstrichtern auf, etwa bei Elbe und Weser.
+- **Zeitweilige Flüsse fehlen in der Liste**, sonst stünden trockene Wüstentäler auf der Karte.
+- **Die Hügelschwelle gilt für den ganzen Plan**, berechnet aus der Feldbreite in der Mitte. Bei Deutschland weicht sie am oberen und unteren Rand um rund 4 % ab.
