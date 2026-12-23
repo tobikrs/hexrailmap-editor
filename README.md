@@ -16,34 +16,40 @@ Dann im Windows-Browser `http://localhost:5173` öffnen. Beenden mit `Strg + C` 
 
 ## Rundgang
 
+### Beginnen
+
+Beim ersten Start stehen drei Wege zur Wahl: „Leerer Plan“, „Aus echter Landschaft“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
+
 ### Ansehen
 
-„Beispiel öffnen“ lädt Deutschland, die Nordseeküste oder die Schweiz. Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
+„Datei“ > „Beispiel öffnen“ lädt Deutschland, die Nordseeküste oder die Schweiz. Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
 
-### Erzeugen
+### Generieren
 
-1. „Erzeugen“ (Taste G) öffnet die echte Karte.
+1. „Generieren“ (Taste G) öffnet die echte Karte.
 2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
 3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen.
-4. „Plan erzeugen“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen.
+4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen.
 5. „In den Editor übernehmen“.
 
-Suche und Erzeugen brauchen Internet, alles andere nicht.
+Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter dem Plan ein. Suchen und Generieren brauchen Internet, alles andere nicht.
 
 ### Bearbeiten
 
-- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte und Sonderziele setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren.
-- Rechts die Ortsliste und die Angaben zum gewählten Ort. Große Städte können bis zu drei Würfelnummern tragen. „Neu nummerieren“ vergibt 11–66 nach Gegenden.
-- „Prüfung“ rechts oben nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
-- Rückgängig mit `Strg + Z`. Alle Kürzel unter „Tastenkürzel“.
+- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte und Sonderziele setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
+- Unten links steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
+- Wer einen Ort oder eine Fähre auswählt, bekommt rechts die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
+- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.
+- „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
+- Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
 
 ### Speichern
 
-Die App sichert laufend im Browser. „Speichern“ (`Strg + S`) legt eine Datei `*.dampfross.json` im Download-Ordner ab. Zum Weitergeben und als Sicherung die Datei nehmen: Die Browser-Sicherung verschwindet, wenn die Browserdaten gelöscht werden. „Öffnen“ lädt die Datei wieder.
+Die App sichert laufend im Browser. „Speichern“ (`Strg + S`) legt eine Datei `*.dampfross.json` im Download-Ordner ab. Zum Weitergeben und als Sicherung die Datei nehmen: Die Browser-Sicherung verschwindet, wenn die Browserdaten gelöscht werden. „Datei“ > „Datei öffnen“ (`Strg + O`) lädt die Datei wieder, ebenso das Ziehen ins Fenster.
 
 ### Drucken
 
-1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2.
+1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2. Die Vorschau zeigt die fertigen Seiten.
 2. „Mit Beiblatt“ hängt eine A4-Seite mit Ortsliste, Baukosten und Legende an.
 3. „PDF speichern“ und die Datei öffnen.
 4. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.

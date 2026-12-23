@@ -2,7 +2,6 @@ import { brushFields, connectedArea } from '../core/commands.ts';
 import { findFerryPath, isShore } from '../core/ferries.ts';
 import {
   edgeAt,
-  fieldCenter,
   fieldKey,
   parseField,
   type EdgeKey,
@@ -111,10 +110,7 @@ function ferryPreview({ plan, ferryStart }: State, field: FieldKey): Preview {
   if (!ferryStart || ferryStart === field) return { kind: 'add', fields: [field] };
   const path = findFerryPath(plan, ferryStart, field);
   if (!path) return { kind: 'blocked', fields: [field], reason: 'Dorthin führt kein Weg über Wasser.' };
-  const route = [ferryStart, ...path, field].map((key) => {
-    const { col, row } = parseField(key);
-    return fieldCenter(col, row);
-  });
+  const route = ferryPoints(plan, { id: '', from: ferryStart, to: field, path });
   return { kind: 'add', fields: [field], route };
 }
 

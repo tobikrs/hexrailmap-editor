@@ -73,8 +73,27 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Schwere der Befunde:** Fehler ist, was das Spiel verhindert (fehlende oder doppelte Nummern, unbebaubarer oder unerreichbarer Ort, fehlerhafte Fähre). Fehlende Sonderziele, leere Namen, Orte ohne Nummer und dichte Orte sind Warnungen.
 - **„Zu dicht“ heißt direkt benachbart.** Der Generator hält immer mindestens zwei Felder Abstand, strenger wäre bei erzeugten Plänen falsch.
 - **Hauptnetz** ist der Verbund mit den meisten Orten. Meer, See und Ausland sind wie beim Generator nicht bebaubar, verbinden also nicht; Fähren schon.
-- **Die Prüfung steht zugeklappt oben rechts**, die Zahl der Befunde ist immer sichtbar.
+- **Die Prüfung ist zugeklappt**, die Zahl der Befunde immer sichtbar. Seit dem Design-Durchgang steht sie als Schaltfläche in der Kopfleiste.
 - **Beiblatt immer A4 hoch**, auch zur A3-Karte, im Druckdialog anfangs abgewählt. Es entsteht nur im PDF, nicht als PNG oder SVG.
 - **Beiblatt mit Feldkoordinate je Ort**, damit man ihn auf dem Plan findet. Städte mit mehreren Nummern stehen bei jeder.
 - **Kosten stehen auf dem Beiblatt in einer eigenen Tabelle**, die Legende darunter wiederholt sie nicht.
 - **Beispiele:** Deutschland (38 km je Feld, nur Deutschland als Heimat), Nordseeküste und Schweiz mit den Ausschnitten der Referenzpläne.
+
+## Design-Durchgang
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Schlicht und modern, der Plan als Hauptsache:** hellgraue Arbeitsfläche, weißer Plan, Signalrot nur für Auswahl und Hauptaktion, feine Linien statt Schatten, drei Schriftgrößen, Startansicht nur ohne Sicherung.
+
+### Selbst entschieden
+
+- **Akzentrot `#d4370f`**, etwas gelber als das Rot der Karte (`#d8232a`). Auf der Karte trägt die Auswahl zusätzlich weiße Anfasser an den Ecken, damit sie keinem Ortsring und keiner Grenze gleicht.
+- **Fehler sind dunkelrot und haben immer ein Zeichen**, Warnungen ein ockerfarbenes. Löschen-Knöpfe sind neutral, weil Rückgängig genügt.
+- **Vorschau unter dem Zeiger in Schwarz**, nicht in Rot: durchgezogen für Anlegen und Auswählen, gestrichelt für Löschen und Gesperrtes. Pinsel und Füllen zeigen die künftige Farbe.
+- **Werkzeuge mit kurzem Namen unter dem Zeichen** statt nur Zeichen, damit man sie ohne Tooltip findet.
+- **Neu, Öffnen und Beispiel im Menü „Datei“**, Speichern und Prüfung bleiben direkt in der Kopfleiste.
+- **„Erzeugen“ heißt jetzt „Generieren“**, wie vom Nutzer für die Kopfleiste genannt.
+- **Eigenschaften liegen über der Karte.** Beim Einpassen bleibt rechts dafür Platz frei, so springt nichts und nichts wird verdeckt.
+- **„Leerer Plan“ in der Startansicht legt sofort den Standardplan an.** Andere Größen gibt es über „Datei“ > „Neuer Plan“.
+- **Regler, Kästchen und Auswahlpunkte sind schwarz**, damit das Rot selten bleibt.
+- **Nach einer Fensteränderung wird neu eingepasst**, solange niemand gezoomt oder verschoben hat.
