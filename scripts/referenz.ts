@@ -7,7 +7,7 @@
  *   node scripts/referenz.ts 55.6,11.3,9000   beliebiger Ausschnitt: Breite, Länge, Meter je Feld[, Spalten, Zeilen]
  *   node scripts/referenz.ts --neu           Zwischenspeicher umgehen und Ladezeit messen
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -23,6 +23,7 @@ import { buildScene } from '../src/render/scene.ts';
 import { shapesToSvg } from '../src/render/svg.ts';
 import { cachedServices } from './node-services.ts';
 import { REGIONS, type Region } from './referenzgegenden.ts';
+import { allLands } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = `${root}referenz/`;
@@ -35,7 +36,6 @@ const custom = wanted.flatMap((text): Region[] => {
 });
 const regions = [...REGIONS.filter((r) => wanted.length === 0 || wanted.includes(r.id)), ...custom];
 
-const atlas = JSON.parse(await readFile(`${root}node_modules/world-atlas/countries-10m.json`, 'utf8'));
 await mkdir(output, { recursive: true });
 const cache = flags.includes('--neu') ? `${output}frisch/` : `${output}kacheln/`;
 if (flags.includes('--neu')) await rm(cache, { recursive: true, force: true });
@@ -44,7 +44,7 @@ const percent = (value: number) => `${Math.round(value * 100)} %`;
 const pages: { id: string; svg: string; rect: ReturnType<typeof frameRect> }[] = [];
 for (const region of regions) {
   const begin = performance.now();
-  const data = await loadGeoData(region, cachedServices(cache), { countries: countriesIn(atlas, region) });
+  const data = await loadGeoData(region, cachedServices(cache), { countries: countriesIn(allLands(), region) });
   const loaded = performance.now();
   const { plan: raw, stats, notes } = generatePlan(data, DEFAULT_OPTIONS);
   const finished = performance.now();

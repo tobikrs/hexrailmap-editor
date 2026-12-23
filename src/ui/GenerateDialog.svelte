@@ -2,9 +2,10 @@
   import { onMount, untrack } from 'svelte';
   import { boardSize, DEFAULT_COLS, DEFAULT_ROWS, HEX_MM, type Point } from '../core/hex.ts';
   import { MAX_COLS, MAX_ROWS, MIN_SIZE } from '../core/plan.ts';
-  import { countriesIn, type WorldAtlas } from '../geo/borders.ts';
+  import { countriesIn } from '../geo/borders.ts';
   import { generatePlan, type Generated } from '../geo/generate/index.ts';
   import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../geo/generate/types.ts';
+  import { readLands, type Lands } from '../geo/live/lands.ts';
   import { addSettlements, GeoLoadError, loadGeoData } from '../geo/load.ts';
   import { lonLatToWorld, parallelLength, worldToLonLat, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
@@ -46,7 +47,7 @@
   let abroad = $state(false);
   let neighbours = $state<GenerateOptions['neighbours']>('cities');
   let home = $state<string[]>([]);
-  let atlas = $state.raw<WorldAtlas | null>(null);
+  let lands = $state.raw<Lands | null>(null);
 
   let query = $state(untrack(() => place));
   let hits = $state.raw<SearchHit[] | null>(null);
@@ -85,8 +86,10 @@
     return { lat, lon, metersPerField, cols: cols ?? DEFAULT_COLS, rows: rows ?? DEFAULT_ROWS };
   });
   const scaleOk = $derived(metersPerField >= MIN_FIELD && metersPerField <= MAX_FIELD);
-  const countries = $derived(abroad && atlas ? countriesIn(atlas, frame) : []);
-  const chosen = $derived(home.filter((id) => countries.some((c) => c.id === id)));
+  const countries = $derived(abroad && lands ? countriesIn(lands, frame) : []);
+  /** Zur Wahl steht nur, was den Ausschnitt berührt. */
+  const choices = $derived(countries.filter((c) => c.polygons.length > 0));
+  const chosen = $derived(home.filter((id) => choices.some((c) => c.id === id)));
   const ready = $derived(sizeOk && scaleOk && (!abroad || chosen.length > 0));
   const preview = $derived(result && shapesToSvg(buildScene(result.plan)));
 
@@ -288,9 +291,9 @@
   }
 
   async function toggleAbroad(): Promise<void> {
-    if (!abroad || atlas) return;
+    if (!abroad || lands) return;
     try {
-      atlas = await loadAtlas();
+      lands = readLands(await loadAtlas());
     } catch (reason) {
       error = message(reason);
       abroad = false;
@@ -369,10 +372,10 @@
       {#if abroad}
         <fieldset>
           <legend>Welche Länder gehören zum Spielfeld?</legend>
-          {#each countries as country (country.id)}
+          {#each choices as country (country.id)}
             <label class="check"><input type="checkbox" value={country.id} bind:group={home} /> {country.name}</label>
           {:else}
-            <p class="note">{atlas ? 'In diesem Ausschnitt liegt kein Land.' : 'Lädt Ländergrenzen …'}</p>
+            <p class="note">{lands ? 'In diesem Ausschnitt liegt kein Land.' : 'Lädt Ländergrenzen …'}</p>
           {/each}
         </fieldset>
         <fieldset>
@@ -404,7 +407,7 @@
           <progress value={data ? 1 : progress} aria-label="Kartendaten laden"></progress>
           <button type="button" onclick={() => (data ? back() : controller?.abort())}>Abbrechen</button>
         {:else}
-          {#if abroad && atlas && chosen.length === 0}
+          {#if abroad && lands && chosen.length === 0}
             <p class="note">Wähle mindestens ein Land.</p>
           {/if}
           <button type="button" class="primary" onclick={load} disabled={!ready}>Plan generieren</button>

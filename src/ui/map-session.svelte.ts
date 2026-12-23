@@ -8,9 +8,9 @@ import { blocksIn, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Stats } from '../geo/generate/index.ts';
 import { planPart } from '../geo/live/plan.ts';
 import type { PlanMessage, PlanRequest } from '../geo/live/plan-worker.ts';
-import type { LiveMessage } from '../geo/live/preview.ts';
+import type { CountryChoice, LiveMessage } from '../geo/live/preview.ts';
 import type { TileStats } from '../geo/live/tile-store.ts';
-import type { LiveRequest } from '../geo/live/worker.ts';
+import type { CountriesMessage, LiveRequest } from '../geo/live/worker.ts';
 import { COLOR_STYLE } from '../render/style.ts';
 import { excerptKey, type Excerpt, type FrameBox, type MapCamera } from './map-camera.ts';
 import { BlockLayers, FADE_IN } from './map-layers.ts';
@@ -67,6 +67,9 @@ export class MapSession {
   #planner: Worker | null = null;
   #screen: Screen = { width: 0, height: 0, dpr: 1 };
   #box: FrameBox = { x: 0, y: 0, width: 0, height: 0 };
+  #home: readonly string[] | null = null;
+  readonly #questions = new Map<number, (countries: CountryChoice[] | null) => void>();
+  #questionCount = 0;
   #asked = '';
   #job: { id: number; key: string; excerpt: Excerpt } | null = null;
   #jobs = 0;
@@ -99,8 +102,30 @@ export class MapSession {
    * bis zu ein Bild hinterher: Direkt nach einer Eingabe steht dort noch der alte Stand.
    */
   get current(): Settled | null {
-    const fits = !this.camera.moving && this.settled?.key === excerptKey(this.camera.excerpt);
+    const fits = !this.camera.moving && this.settled?.key === this.#key();
     return fits ? this.settled : null;
+  }
+
+  /** Heimatländer (`CountryChoice.id`), alles andere Land ist Ausland; `null` oder leer: kein Ausland. */
+  get home(): readonly string[] | null {
+    return this.#home;
+  }
+  set home(home: readonly string[] | null) {
+    if (String(home ?? '') === String(this.#home ?? '')) return;
+    this.#home = home?.length ? [...home] : null;
+    // Auch verdeckte Blöcke gelten nicht mehr, sonst erschienen sie später mit der alten Grenze.
+    this.#layers.clear();
+    this.#under = null;
+    this.retry();
+    this.#dirty = true;
+  }
+
+  /** Länder unter dem Rahmen, die als Heimat zur Wahl stehen; `null`, wenn sie sich nicht laden ließen. */
+  countries(): Promise<CountryChoice[] | null> {
+    if (!this.#live) return Promise.resolve(null);
+    const id = ++this.#questionCount;
+    this.#send({ type: 'countries', id, area: { ...this.camera.excerpt, cols: this.cols, rows: this.rows } });
+    return new Promise((resolve) => this.#questions.set(id, resolve));
   }
 
   /** Bisher gezeichnete Blockbilder. */
@@ -119,7 +144,7 @@ export class MapSession {
     const { port1, port2 } = new MessageChannel();
     live.postMessage({ type: 'files' } satisfies LiveRequest, [port1]);
     planner.postMessage({ type: 'files' } satisfies PlanRequest, [port2]);
-    live.onmessage = ({ data }: MessageEvent<LiveMessage>) => this.#preview(data);
+    live.onmessage = ({ data }: MessageEvent<LiveMessage | CountriesMessage>) => this.#preview(data);
     planner.onmessage = ({ data }: MessageEvent<PlanMessage<PlanImages>>) => this.#plan(data);
     live.onerror = planner.onerror = (event) => {
       console.warn('Worker ausgefallen', event.message);
@@ -131,6 +156,8 @@ export class MapSession {
     this.#live?.terminate();
     this.#planner?.terminate();
     this.#live = this.#planner = null;
+    for (const answer of this.#questions.values()) answer(null);
+    this.#questions.clear();
   }
 
   /** Alles verwerfen und neu rechnen, für vergleichbare Messungen. */
@@ -176,6 +203,11 @@ export class MapSession {
     this.#draw(now, context, lattice, range);
   }
 
+  /** Kennung des Plans unter dem Rahmen: Ausschnitt und Heimatland. */
+  #key(): string {
+    return `${excerptKey(this.camera.excerpt)}|${this.#home ?? ''}`;
+  }
+
   #pxPerMm(): number {
     return (this.#box.width / boardSize(this.cols, this.rows).width) * this.#screen.dpr;
   }
@@ -194,10 +226,15 @@ export class MapSession {
     this.#asked = asked;
     this.#missing = 1;
     this.#previewError = '';
-    this.#send({ type: 'show', view: { lattice, ...range } });
+    this.#send({ type: 'show', view: { lattice, ...range, home: this.#home } });
   }
 
-  #preview(message: LiveMessage): void {
+  #preview(message: LiveMessage | CountriesMessage): void {
+    if (message.type === 'countries') {
+      this.#questions.get(message.id)?.(message.countries);
+      this.#questions.delete(message.id);
+      return;
+    }
     if (message.type === 'block') {
       this.#layers.add(message.lattice, message.block);
       if (message.ms !== null) this.blockTimes.push(message.ms);
@@ -212,7 +249,7 @@ export class MapSession {
   /** Den fertigen Plan verlangen, sobald die Karte steht und die Vorschau dafür da ist. */
   #compute(): void {
     const excerpt = this.camera.excerpt;
-    const key = excerptKey(excerpt);
+    const key = this.#key();
     if (this.#job && this.#job.key !== key) {
       this.#order({ type: 'stop' });
       this.#job = null;
@@ -224,7 +261,7 @@ export class MapSession {
     );
     if (!part) return;
     this.#job = { id: ++this.#jobs, key, excerpt };
-    this.#order({ type: 'plan', id: this.#job.id, part, pxPerMm: this.#pxPerMm() });
+    this.#order({ type: 'plan', id: this.#job.id, part, home: this.#home, pxPerMm: this.#pxPerMm() });
   }
 
   #plan(message: PlanMessage<PlanImages>): void {
@@ -253,7 +290,7 @@ export class MapSession {
   }
 
   #report(): void {
-    const key = excerptKey(this.camera.excerpt);
+    const key = this.#key();
     const problem = this.#planError?.message ?? this.#previewError;
     const ready = this.settled?.key === key;
     this.problem = ready ? '' : problem;
@@ -262,7 +299,7 @@ export class MapSession {
 
   #draw(now: number, context: CanvasRenderingContext2D, lattice: Lattice, range: BlockRange): void {
     // Der Rahmen pulsiert vom Loslassen bis zum fertigen Plan.
-    const busy = !this.held && !this.problem && this.settled?.key !== excerptKey(this.camera.excerpt);
+    const busy = !this.held && !this.problem && this.settled?.key !== this.#key();
     const dt = Math.min(50, now - this.#glowAt);
     this.#glowAt = now;
     const glow = busy ? Math.min(1, this.#glow + dt / 160) : Math.max(0, this.#glow - dt / 350);
@@ -312,7 +349,7 @@ export class MapSession {
    */
   #drawPlan(now: number, context: CanvasRenderingContext2D, lattice: Lattice, snap: number | null): void {
     const size = boardSize(this.cols, this.rows);
-    const here = this.camera.moving ? '' : excerptKey(this.camera.excerpt);
+    const here = this.camera.moving ? '' : this.#key();
     const paint = (plan: Settled, alpha: number) => {
       const at = this.camera.planPlacement(plan.excerpt);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);

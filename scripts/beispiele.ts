@@ -17,6 +17,7 @@ import { renderPdf } from '../src/render/pdf.ts';
 import { buildPages } from '../src/render/tiling.ts';
 import { cachedServices } from './node-services.ts';
 import { REGIONS, type Region } from './referenzgegenden.ts';
+import { allLands } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const output = `${root}beispiele/`;
@@ -28,7 +29,6 @@ const examples: (Region & { home?: string })[] = [
   region('schweiz'),
 ];
 
-const atlas = JSON.parse(await readFile(`${root}node_modules/world-atlas/countries-10m.json`, 'utf8'));
 const font = (path: string) => readFile(`${root}node_modules/@expo-google-fonts/fira-sans/${path}.ttf`);
 const fonts = {
   medium: await font('500Medium/FiraSans_500Medium'),
@@ -38,7 +38,7 @@ const fonts = {
 
 await mkdir(output, { recursive: true });
 for (const example of examples) {
-  const countries = countriesIn(atlas, example);
+  const countries = countriesIn(allLands(), example);
   const homeland = countries.find((c) => c.name === example.home);
   if (example.home && !homeland) throw new Error(`Land nicht im Ausschnitt: ${example.home}`);
   const home = homeland ? [homeland.id] : null;

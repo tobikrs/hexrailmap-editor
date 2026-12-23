@@ -24,7 +24,6 @@ export interface MapTile {
   rivers: { name: string; points: Point[] }[];
   /** Gewichtete Länge je Flussname in Weltkoordinaten. */
   lengths: Map<string, number>;
-  borders: Point[][];
 }
 
 /** Eine gelesene Kachel an ihrem Platz. `x` darf über die Datumsgrenze hinausgehen. */
@@ -35,7 +34,7 @@ export interface PlacedTile {
 
 export function readMapTile(id: TileId, bytes: Uint8Array): MapTile {
   const size = 2 ** -id.z;
-  const { water, waterways, borders } = decodeTiles([{ ...id, bytes }], {
+  const { water, waterways } = decodeTiles([{ ...id, bytes }], {
     origin: { x: id.x * size, y: id.y * size },
     worldPerMm: size / TILE_UNITS,
   });
@@ -50,7 +49,6 @@ export function readMapTile(id: TileId, bytes: Uint8Array): MapTile {
     water: water.map((w) => ({ ...w, box: boxOf(w.rings) })),
     rivers: named.map(({ name, points }) => ({ name, points })),
     lengths,
-    borders,
   };
 }
 
@@ -67,13 +65,8 @@ function boxOf(rings: readonly (readonly Point[])[]): Rect {
   return box;
 }
 
-/** Linien einer Kachel auf den Feldkanten eines Gitters. */
-export interface SnappedLines {
-  rivers: Map<string, EdgeKey[]>;
-  borders: EdgeKey[];
-}
-
-export function snapLines({ id, tile }: PlacedTile, { origin, worldPerMm }: Lattice): SnappedLines {
+/** Flüsse einer Kachel je Name auf den Feldkanten eines Gitters. */
+export function snapRivers({ id, tile }: PlacedTile, { origin, worldPerMm }: Lattice): Map<string, EdgeKey[]> {
   const size = 2 ** -id.z;
   const mm = (p: Point): Point => ({
     x: ((id.x + p.x / TILE_UNITS) * size - origin.x) / worldPerMm,
@@ -83,17 +76,8 @@ export function snapLines({ id, tile }: PlacedTile, { origin, worldPerMm }: Latt
   for (const { name, points } of tile.rivers) {
     const edges = rivers.get(name) ?? new Set();
     rivers.set(name, edges);
-    for (const edge of edgesAlong(points.map(mm))) edges.add(edge);
+    const path = cornersAlong(points.map(mm));
+    path.slice(1).forEach((v, i) => edges.add(edgeBetween(path[i]!, v)));
   }
-  const borders = new Set<EdgeKey>();
-  for (const line of tile.borders) {
-    // Hin und zurück hebt sich auf: Eine Grenze umschließt Flächen, sie hat keine losen Enden.
-    for (const edge of edgesAlong(line.map(mm), true)) if (!borders.delete(edge)) borders.add(edge);
-  }
-  return { rivers: new Map([...rivers].map(([name, edges]) => [name, [...edges]])), borders: [...borders] };
-}
-
-function edgesAlong(points: readonly Point[], loops = false): EdgeKey[] {
-  const path = cornersAlong(points, loops);
-  return path.slice(1).map((v, i) => edgeBetween(path[i]!, v));
+  return new Map([...rivers].map(([name, edges]) => [name, [...edges]]));
 }

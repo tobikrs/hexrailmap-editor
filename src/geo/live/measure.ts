@@ -7,7 +7,8 @@ import { toWorld } from '../mercator.ts';
 import { BLOCK, BLOCK_FIELDS, BLOCK_HEIGHT, BLOCK_WIDTH, type BlockId, type Lattice } from './grid.ts';
 import { TILE_UNITS, type PlacedTile } from './map-tile.ts';
 
-const inBlock = (p: Point): number => {
+/** Nummer des Felds unter einem Punkt des Blocks 0,0; -1 außerhalb. */
+export const inBlock = (p: Point): number => {
   const { col, row } = fieldAt(p);
   return col >= 0 && row >= 0 && col < BLOCK && row < BLOCK ? row * BLOCK + col : -1;
 };

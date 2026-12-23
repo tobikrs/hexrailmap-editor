@@ -1,6 +1,6 @@
 /** Gitter, Kachelspeicher und Steuerung der Vorschau, ohne Kartendaten. */
 import { describe, expect, test, vi } from 'vitest';
-import { allLands } from '../../scripts/vorschau-daten.ts';
+import { allLands, countryId } from '../../scripts/vorschau-daten.ts';
 import { boardSize, fieldAt, fieldCenter, fieldDistance, neighbors } from '../../src/core/hex.ts';
 import type { ListedRiver } from '../../src/geo/large-rivers.ts';
 import { COAST_FROM } from '../../src/geo/live/coast.ts';
@@ -16,10 +16,12 @@ import {
   latticeOfPlan,
   stepFor,
   ZOOM_FACTOR,
+  type Lattice,
 } from '../../src/geo/live/grid.ts';
+import type { Lands } from '../../src/geo/live/lands.ts';
 import { LiveMap, type LiveTiles } from '../../src/geo/live/live-map.ts';
 import { planBlocks } from '../../src/geo/live/plan.ts';
-import { Preview, type LiveMessage } from '../../src/geo/live/preview.ts';
+import { Preview } from '../../src/geo/live/preview.ts';
 import { TileStore } from '../../src/geo/live/tile-store.ts';
 import { serveLive, type LivePort } from '../../src/geo/live/worker.ts';
 import { ELEVATION_URL, TILEJSON_URL, type Services } from '../../src/geo/load.ts';
@@ -129,7 +131,7 @@ describe('Kachelspeicher', () => {
     expect(store.stats).toMatchObject({ open: 9, failed: 0 });
     await answer(urlOf(2));
     expect(asked).toHaveLength(7);
-    expect(store.map(tile(2))).toMatchObject({ water: [], borders: [] });
+    expect(store.map(tile(2))).toMatchObject({ water: [], rivers: [] });
     // Hinter der Datumsgrenze liegt dieselbe Kachel.
     expect(store.map(tile(2 + 2 ** 5))).toBe(store.map(tile(2)));
   });
@@ -208,7 +210,7 @@ function plainTiles(heightAt: (x: number, y: number) => number, known: (x: numbe
   const asked = new Set<number>();
   const cache = new Map<string, Float32Array>();
   const tiles: LiveTiles = {
-    map: () => ({ water: [], rivers: [], lengths: new Map(), borders: [] }),
+    map: () => ({ water: [], rivers: [], lengths: new Map() }),
     heights({ z, x, y }) {
       asked.add(x);
       if (!known(x)) return undefined;
@@ -277,15 +279,21 @@ describe('Steuerung', () => {
   const lattice = latticeAt(stepFor(1.2));
   const at = blocksIn(lattice, { left: 0.53, right: 0.53, top: 0.33, bottom: 0.33 }).from;
   const view = (dx: number) => ({ lattice, from: { x: at.x + dx, y: at.y }, to: { x: at.x + dx + 2, y: at.y + 1 } });
+  /** Drei mal zwei Blöcke rund um einen Ort. */
+  const viewAt = (lattice: Lattice, lat: number, lon: number) => {
+    const { x: left, y: top } = lonLatToWorld(lon, lat);
+    const { from } = blocksIn(lattice, { left, right: left, top, bottom: top });
+    return { lattice, from: { x: from.x - 1, y: from.y }, to: { x: from.x + 1, y: from.y + 1 } };
+  };
   /** Leere Kacheln und ebenes Land. */
   const flat: Services = {
     decodePng: async () => new Uint8Array(256 * 256 * 4).fill(128),
     get: async (url) => (url === TILEJSON_URL ? tilejson : new Uint8Array()),
   };
-  function start(services: Services) {
-    const messages: LiveMessage[] = [];
+  function start(services: Services, lands: () => Promise<Lands> = () => Promise.reject(new Error('unnötig'))) {
+    const messages: Parameters<LivePort['postMessage']>[0][] = [];
     const port: LivePort = { onmessage: null, postMessage: (message) => messages.push(message) };
-    serveLive(port, { services, lands: () => Promise.reject(new Error('unnötig')), rivers: async () => [] });
+    serveLive(port, { services, lands, rivers: async () => [] });
     const post = (data: Parameters<NonNullable<LivePort['onmessage']>>[0]['data']) => port.onmessage!({ data } as never);
     const blocks = () => messages.flatMap((m) => (m.type === 'block' ? [m.block.x - at.x] : []));
     const state = () => messages.findLast((m) => m.type === 'state');
@@ -331,5 +339,54 @@ describe('Steuerung', () => {
     const far = latticeAt(stepFor(100));
     preview.show({ lattice: far, from: { x: 0, y: 0 }, to: { x: 0, y: 0 } });
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'state', missing: 1, error: expect.any(String) })));
+  });
+
+  test('anderes Heimatland: alle sichtbaren Blöcke kommen neu, mit der neuen Grenze', async () => {
+    const { post, messages, state } = start(flat, async () => allLands());
+    const germany = countryId('Deutschland');
+    const view = viewAt(latticeAt(stepFor(1.2)), 47.56, 7.6);
+    const shown = () => messages.flatMap((m) => (m.type === 'block' ? [m.block] : [])).slice(-6);
+    const count = () => messages.filter((m) => m.type === 'block').length;
+    post({ type: 'show', view });
+    await vi.waitFor(() => expect(count()).toBe(6));
+    // Ohne Heimatland gibt es an der Grenze bei Basel nichts zu sehen.
+    expect(shown().every((b) => b.abroad === null && b.borders.length === 0)).toBe(true);
+
+    post({ type: 'show', view: { ...view, home: [germany] } });
+    await vi.waitFor(() => expect(count()).toBe(12));
+    const german = shown();
+    expect(german.flatMap((b) => b.borders).length).toBeGreaterThan(5);
+    // Derselbe Ausschnitt noch einmal schickt nichts.
+    post({ type: 'show', view: { ...view, home: [germany] } });
+    post({ type: 'show', view: { ...view, home: [countryId('Schweiz')] } });
+    await vi.waitFor(() => expect(count()).toBe(18));
+    expect(shown().flatMap((b) => b.borders)).not.toEqual(german.flatMap((b) => b.borders));
+    post({ type: 'show', view });
+    await vi.waitFor(() => expect(count()).toBe(24));
+    expect(shown().every((b) => b.abroad === null && b.borders.length === 0)).toBe(true);
+    await vi.waitFor(() => expect(state()).toMatchObject({ missing: 0, error: null }));
+  });
+
+  test('ohne Länderflächen gibt es mit Heimatland eine Meldung statt falscher Blöcke', async () => {
+    const { post, blocks, state } = start(flat);
+    post({ type: 'show', view: { ...view(0), home: ['276'] } });
+    await vi.waitFor(() => expect(state()).toMatchObject({ missing: 6, error: expect.any(String) }));
+    expect(blocks()).toEqual([]);
+  });
+
+  test('nennt die Länder in einem Plan nach Namen', async () => {
+    const far = latticeAt(stepFor(11));
+    const area = { lattice: far, corner: cornerFor(far, lonLatToWorld(8.2, 46.8), 32, 24), cols: 32, rows: 24 };
+    const { post, messages } = start(flat, async () => allLands());
+    const answer = (id: number) => messages.find((m) => m.type === 'countries' && m.id === id);
+    post({ type: 'countries', id: 7, area });
+    await vi.waitFor(() => expect(answer(7)).toBeDefined());
+    expect(answer(7)).toMatchObject({
+      countries: ['Deutschland', 'Frankreich', 'Italien', 'Liechtenstein', 'Österreich', 'Schweiz'].map((name) => ({ id: countryId(name), name })),
+    });
+
+    const broken = start(flat);
+    broken.post({ type: 'countries', id: 8, area });
+    await vi.waitFor(() => expect(broken.messages).toEqual([{ type: 'countries', id: 8, countries: null }]));
   });
 });

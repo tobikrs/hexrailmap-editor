@@ -4,6 +4,7 @@
  * `ui/plan-worker.ts`.
  */
 import type { Plan } from '../../core/plan.ts';
+import { countriesIn } from '../borders.ts';
 import { DEFAULT_OPTIONS } from '../generate/types.ts';
 import type { Stats } from '../generate/index.ts';
 import { GeoLoadError, type Services } from '../load.ts';
@@ -21,7 +22,8 @@ export interface PlanResult {
 export type PlanRequest =
   /** Mit dem Anschluss zum Kachelspeicher der Vorschau; vor dem ersten Auftrag. */
   | { type: 'files' }
-  | { type: 'plan'; id: number; part: PlanPart; pxPerMm: number }
+  /** `home`: Heimatländer wie in `View`. */
+  | { type: 'plan'; id: number; part: PlanPart; home: readonly string[] | null; pxPerMm: number }
   /** Den letzten Plan in neuer Größe zeichnen. */
   | { type: 'draw'; pxPerMm: number }
   | { type: 'stop' };
@@ -32,20 +34,23 @@ export type PlanMessage<Image = ImageBitmap> =
 
 export async function makePlan(
   part: PlanPart,
+  home: readonly string[] | null,
   services: Services,
   lands: () => Promise<Lands>,
   signal?: AbortSignal,
 ): Promise<PlanResult> {
   const { frame, coast } = part;
-  const [data, shapes] = await Promise.all([
-    loadPlanData(frame, services, signal ? { signal } : {}),
-    coast ? lands() : null,
+  const shapes = coast || home ? lands() : null;
+  const countries = home ? countriesIn((await shapes)!, frame) : [];
+  const [data, known] = await Promise.all([
+    loadPlanData(frame, services, { countries, home, ...(signal && { signal }) }),
+    shapes,
   ]);
   signal?.throwIfAborted();
-  const { plan, notes, stats } = finishPlan(data, DEFAULT_OPTIONS, part, shapes);
+  const { plan, notes, stats } = finishPlan(data, { ...DEFAULT_OPTIONS, home }, part, known);
   const { lat, lon, metersPerField } = frame;
   // Die Hügel stammen aus den Höhen der Vorschau, auch wenn hier keine mehr geladen werden.
-  const sources = planSources(frame, { elevation: true, borders: false });
+  const sources = planSources(frame, { elevation: true, borders: home !== null });
   return { plan: { ...plan, geo: { lat, lon, metersPerField }, sources }, notes, stats };
 }
 
@@ -85,12 +90,12 @@ export function servePlans<Image>(port: PlanPort<Image>, input: PlanInput<Image>
     running?.abort();
     running = null;
     if (request.type !== 'plan') return;
-    const { id, part } = request;
+    const { id, part, home } = request;
     size = request.pxPerMm;
     const current = (running = new AbortController());
     void (async () => {
       try {
-        const made = { id, ...(await makePlan(part, services!, input.lands, current.signal)) };
+        const made = { id, ...(await makePlan(part, home, services!, input.lands, current.signal)) };
         last = made;
         await show(made, current.signal);
       } catch (error) {

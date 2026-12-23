@@ -3,11 +3,12 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { Route } from 'playwright-core';
 import { cacheName, offlineServices, readBundle } from '../../scripts/node-services.ts';
 import { PREVIEWS } from '../../scripts/referenzgegenden.ts';
-import { previewBlocks } from '../../scripts/vorschau-daten.ts';
+import { countryId, previewBlocks } from '../../scripts/vorschau-daten.ts';
 import { blockKey } from '../../src/geo/live/grid.ts';
 import type { Block } from '../../src/geo/live/live-map.ts';
 import { planBlocks } from '../../src/geo/live/plan.ts';
-import type { LiveMessage, View } from '../../src/geo/live/preview.ts';
+import type { CountryChoice, LiveMessage, PlanArea, View } from '../../src/geo/live/preview.ts';
+import type { CountriesMessage } from '../../src/geo/live/worker.ts';
 import { startApp, type App } from './helper.ts';
 
 let app: App;
@@ -42,8 +43,8 @@ const show = (view: View) =>
         const worker = (holder.liveWorker ??= new Worker(path, { type: 'module' }));
         const blocks: Block[] = [];
         worker.onerror = (event) => reject(new Error(event.message || 'Worker startet nicht'));
-        worker.onmessage = ({ data }: MessageEvent<LiveMessage>) => {
-          if (data.lattice !== view.lattice.id) return;
+        worker.onmessage = ({ data }: MessageEvent<LiveMessage | CountriesMessage>) => {
+          if (data.type === 'countries' || data.lattice !== view.lattice.id) return;
           if (data.type === 'block') blocks.push(data.block);
           else if (data.error || data.missing === 0) resolve({ blocks, error: data.error });
         };
@@ -52,11 +53,25 @@ const show = (view: View) =>
     view,
   );
 
+/** Fragt denselben Worker nach den Ländern eines Plans. */
+const countries = (area: PlanArea) =>
+  app.page.evaluate(
+    (area) =>
+      new Promise<CountryChoice[] | null>((resolve) => {
+        const worker = (window as unknown as { liveWorker: Worker }).liveWorker;
+        worker.onmessage = ({ data }: MessageEvent<LiveMessage | CountriesMessage>) => {
+          if (data.type === 'countries' && data.id === 1) resolve(data.countries);
+        };
+        worker.postMessage({ type: 'countries', id: 1, area });
+      }),
+    area,
+  );
+
 test.each([
   ['hamburg', ['hamburg.kacheln', 'hamburg.vorschau']],
   ['europa', ['europa.vorschau']],
 ])('%s: Blöcke wie in Node', async (id, bundles) => {
-  const { lattice, corner, cols, rows } = PREVIEWS.find((p) => p.id === id)!;
+  const { lattice, corner, cols, rows, homes } = PREVIEWS.find((p) => p.id === id)!;
   const read = await Promise.all(bundles.map((name) => readBundle(new URL(`../fixtures/${name}.gz`, import.meta.url).pathname)));
   files = new Map(read.flatMap((bundle) => [...bundle]));
   const range = planBlocks(corner, cols, rows);
@@ -73,4 +88,15 @@ test.each([
   expect(new Map(blocks.map((block) => [blockKey(block), block]))).toEqual(expected.blocks);
   // Schon Gesendetes kommt nicht noch einmal.
   expect(await show({ lattice, ...range })).toEqual({ blocks: [], error: null });
+
+  if (homes.length === 0) return;
+  const home = [countryId(homes[0]!)];
+  const bordered = await show({ lattice, ...range, home });
+  expect(bordered.error).toBeNull();
+  const wanted = await previewBlocks(lattice, range, offlineServices(files), home);
+  expect(new Map(bordered.blocks.map((block) => [blockKey(block), block]))).toEqual(wanted.blocks);
+  expect(bordered.blocks.some((block) => block.borders.length > 0)).toBe(true);
+  // Zur Wahl steht, was der Plan zeigt.
+  const choices = await countries({ lattice, corner, cols, rows });
+  expect(choices).toContainEqual({ id: home[0], name: homes[0] });
 });

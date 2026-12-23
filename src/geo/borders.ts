@@ -1,10 +1,12 @@
 /** Ländergrenzen aus Natural Earth (Paket `world-atlas`) in Planmillimetern. */
-import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
-import type { Point } from '../core/hex.ts';
+import { fieldKey, inBoard, type FieldKey, type Point } from '../core/hex.ts';
+import { inRim } from '../core/rim.ts';
 import { fillRings, MARGIN, rasterSize } from './generate/raster.ts';
 import type { Country } from './generate/types.ts';
-import { frameRect, lonLatToWorld, projectionOf, toMm, type Frame } from './mercator.ts';
+import { CountryMap } from './live/countries.ts';
+import type { Lands } from './live/lands.ts';
+import { frameRect, projectionOf, toMm, type Frame, type Projection } from './mercator.ts';
 
 export type WorldAtlas = Topology<{ countries: GeometryCollection<{ name: string }> }>;
 
@@ -39,40 +41,38 @@ const OTHER_NAMES: Record<string, string> = {
 
 const display = new Intl.DisplayNames('de', { type: 'region' });
 
-function germanName(id: string | undefined, name: string): string {
-  const code = id && ALPHA2.get(id);
+function germanName(id: string, name: string): string {
+  const code = ALPHA2.get(id);
   return (code && display.of(code)) || OTHER_NAMES[name] || name;
 }
 
-/** Länder, deren Fläche den Planausschnitt berührt. Zeigt den faktischen Stand laut Natural Earth. */
-export function countriesIn(atlas: WorldAtlas, frame: Frame): Country[] {
+/** Anzeigename eines Landes aus den Länderflächen. */
+export const countryName = ({ id, name }: Lands['countries'][number]): string => germanName(id, name);
+
+/**
+ * Länder, deren Fläche den Planausschnitt berührt, dazu ohne Fläche die, zu denen sonst Felder vor
+ * einer Küste gehören. Zeigt den faktischen Stand laut Natural Earth.
+ */
+export function countriesIn(lands: Lands, frame: Frame): Country[] {
   const projection = projectionOf(frame);
   const rect = frameRect(frame);
   const a = toMm(projection, { x: rect.left, y: rect.top });
   const b = toMm(projection, { x: rect.right, y: rect.bottom });
-  const worldMm = 1 / projection.worldPerMm;
-  const middle = (a.x + b.x) / 2;
+  const margin = MARGIN * projection.worldPerMm;
+  const middle = (rect.left + rect.right) / 2;
   const cells = rasterSize(frame.cols, frame.rows);
+  const fields = fieldsByCountry(lands, frame);
 
   const result: Country[] = [];
-  for (const shape of feature(atlas, atlas.objects.countries).features) {
-    const { geometry } = shape;
-    if (!geometry || (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon')) continue;
-    const source = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  for (const country of lands.countries) {
     const polygons: Point[][][] = [];
-    for (const rings of source) {
-      const points = rings.map((ring) =>
-        unwrap(ring).map(([lon, lat]) => toMm(projection, lonLatToWorld(lon, lat))),
-      );
-      const box = bounds(points[0] ?? []);
+    for (const area of country.areas.map((i) => lands.areas[i]!)) {
       // Jenseits der Datumsgrenze: auf die Seite des Plans holen.
-      const shift = Math.round((middle - (box.left + box.right) / 2) / worldMm) * worldMm;
+      const shift = Math.round(middle - (area.left + area.right) / 2);
       // Auch Flächen im Rand des Rasters behalten: Dort schließen Nachbarländer an.
-      const beside = box.right + shift < a.x - MARGIN || box.left + shift > b.x + MARGIN;
-      if (beside || box.bottom < a.y - MARGIN || box.top > b.y + MARGIN) continue;
-      polygons.push(
-        shift ? points.map((ring) => ring.map((p) => ({ x: p.x + shift, y: p.y }))) : points,
-      );
+      const beside = area.right + shift < rect.left - margin || area.left + shift > rect.right + margin;
+      if (beside || area.bottom < rect.top - margin || area.top > rect.bottom + margin) continue;
+      polygons.push(area.rings.map((ring) => pointsOf(ring, projection, shift)));
     }
     let present = false;
     for (const polygon of polygons) {
@@ -80,32 +80,33 @@ export function countriesIn(atlas: WorldAtlas, frame: Frame): Country[] {
         if (x >= a.x && x <= b.x && y >= a.y && y <= b.y) present = true;
       });
     }
-    if (!present) continue;
-    const id = shape.id === undefined ? undefined : String(shape.id).padStart(3, '0');
-    const name = shape.properties.name;
-    result.push({ id: id ?? name, name: germanName(id, name), polygons });
+    const own = fields.get(country.id) ?? [];
+    // Teilen sich zwei Gebiete die Kennung, stehen die Felder nur beim ersten.
+    fields.delete(country.id);
+    if (!present && own.length === 0) continue;
+    result.push({ id: country.id, name: countryName(country), polygons: present ? polygons : [], fields: own });
   }
   return result.sort((x, y) => x.name.localeCompare(y.name, 'de'));
 }
 
-/** Ringe über die Datumsgrenze springen von 180 auf -180 Grad; hier laufen sie durch. */
-function unwrap(ring: readonly (readonly number[])[]): [number, number][] {
-  let previous: number | null = null;
-  return ring.map(([rawLon, lat]) => {
-    let lon = rawLon!;
-    if (previous !== null) lon += Math.round((previous - lon) / 360) * 360;
-    previous = lon;
-    return [lon, lat!];
-  });
+/** Alle Felder des Plans samt Kartenrand nach ihrem Land. */
+function fieldsByCountry(lands: Lands, frame: Frame): Map<string, FieldKey[]> {
+  const map = new CountryMap(projectionOf(frame), lands);
+  const fields = new Map<string, FieldKey[]>();
+  for (let row = -1; row <= frame.rows; row++) {
+    for (let col = -1; col <= frame.cols; col++) {
+      if (!inBoard(frame.cols, frame.rows, col, row) && !inRim(frame.cols, frame.rows, col, row)) continue;
+      const id = map.at({ col, row });
+      const own = fields.get(id);
+      if (own) own.push(fieldKey(col, row));
+      else fields.set(id, [fieldKey(col, row)]);
+    }
+  }
+  return fields;
 }
 
-function bounds(points: readonly Point[]) {
-  const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
-  for (const p of points) {
-    box.left = Math.min(box.left, p.x);
-    box.right = Math.max(box.right, p.x);
-    box.top = Math.min(box.top, p.y);
-    box.bottom = Math.max(box.bottom, p.y);
-  }
-  return box;
+function pointsOf(ring: Float64Array, projection: Projection, shift: number): Point[] {
+  const points: Point[] = [];
+  for (let i = 0; i < ring.length; i += 2) points.push(toMm(projection, { x: ring[i]! + shift, y: ring[i + 1]! }));
+  return points;
 }

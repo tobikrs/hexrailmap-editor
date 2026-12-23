@@ -4,6 +4,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { describe, expect, test } from 'vitest';
 import { cacheName, offlineServices, readBundle } from '../../scripts/node-services.ts';
 import { REGIONS } from '../../scripts/referenzgegenden.ts';
+import { allLands } from '../../scripts/vorschau-daten.ts';
 import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
 import { brokenFerries, landAreas } from '../../src/core/ferries.ts';
@@ -12,13 +13,12 @@ import { edgeVertices, fieldAt, fieldDistance, fieldEdge, fieldKey, parseField, 
 import { lonLatToWorld, projectionOf, toMm } from '../../src/geo/mercator.ts';
 import { createPlan, inGame, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
-import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
+import { countriesIn } from '../../src/geo/borders.ts';
 import { createBoard } from '../../src/geo/generate/board.ts';
 import { borderFields, domesticSettlements } from '../../src/geo/generate/countries.ts';
 import { MAX_HILL_GROUP } from '../../src/geo/generate/hills.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
 import { neighbourSpecials } from '../../src/geo/generate/places.ts';
-import { buildRaster, countryOfFields } from '../../src/geo/generate/raster.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
 import { loadGeoData, tileZoom, TILEJSON_URL } from '../../src/geo/load.ts';
 import { planSources } from '../../src/geo/sources.ts';
@@ -29,9 +29,6 @@ const font = fontkit.create(
     new URL('../../node_modules/@expo-google-fonts/fira-sans/700Bold/FiraSans_700Bold.ttf', import.meta.url),
   ),
 );
-const atlas = JSON.parse(
-  readFileSync(new URL('../../node_modules/world-atlas/countries-10m.json', import.meta.url), 'utf8'),
-) as WorldAtlas;
 
 const loaded = new Map<string, Promise<GeoData>>();
 function dataOf(id: string): Promise<GeoData> {
@@ -40,7 +37,7 @@ function dataOf(id: string): Promise<GeoData> {
     const region = REGIONS.find((r) => r.id === id)!;
     const path = new URL(`../fixtures/${id}.kacheln.gz`, import.meta.url).pathname;
     data = readBundle(path).then((files) =>
-      loadGeoData(region, offlineServices(files), { countries: countriesIn(atlas, region) }),
+      loadGeoData(region, offlineServices(files), { countries: countriesIn(allLands(), region) }),
     );
     loaded.set(id, data);
   }
@@ -193,7 +190,7 @@ test('Regler wirken', async () => {
 
 test('Weitere Städte sind Punkte ohne Nummer, abwählbar und ohne Einfluss auf das Spiel', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
-  const home = [countriesIn(atlas, region).find((c) => c.name === 'Schweiz')!.id];
+  const home = [countriesIn(allLands(), region).find((c) => c.name === 'Schweiz')!.id];
   for (const [id, options] of [['nordsee', {}], ['hamburg', {}], ['schweiz', { home }]] as const) {
     const [on, off] = [await generate(id, options), await generate(id, { ...options, dots: false })];
     const dots = on.plan.places.filter((p) => p.kind === 'dot');
@@ -242,7 +239,7 @@ test('Mehrere Nummern nur für die bedeutendsten Städte', async () => {
 
 test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
-  const home = countriesIn(atlas, region).find((c) => c.name === 'Schweiz')!.id;
+  const home = countriesIn(allLands(), region).find((c) => c.name === 'Schweiz')!.id;
   const { plan, stats } = await generate('schweiz', { home: [home] });
   const abroad = beyond(plan);
   expect(abroad.size).toBeGreaterThan(300);
@@ -254,7 +251,7 @@ test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
 
 test('Ausland: Es zählt, in welchem Land eine Stadt liegt, nicht ihr Feld', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
-  const countries = countriesIn(atlas, region);
+  const countries = countriesIn(allLands(), region);
   const idOf = (name: string) => countries.find((c) => c.name === name)!.id;
   const data = await dataOf('schweiz');
   const namesIn = (country: string) =>
@@ -279,7 +276,7 @@ test('Ausland: Es zählt, in welchem Land eine Stadt liegt, nicht ihr Feld', asy
 
 test('Ausland: für die Heimat werden bei Bedarf weitere Orte nachgeladen', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
-  const countries = countriesIn(atlas, region);
+  const countries = countriesIn(allLands(), region);
   const files = await readBundle(new URL('../fixtures/schweiz.kacheln.gz', import.meta.url).pathname);
   const requested = async (home: string[] | null) => {
     const urls: string[] = [];
@@ -302,7 +299,7 @@ test('Ausland: für die Heimat werden bei Bedarf weitere Orte nachgeladen', asyn
 
 test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen auf', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
-  const countries = countriesIn(atlas, region);
+  const countries = countriesIn(allLands(), region);
   const home = countries.find((c) => c.name === 'Schweiz')!.id;
   const data = await dataOf('schweiz');
   const { plan, stats } = await generate('schweiz', { home: [home], neighbours: 'countries' });
@@ -342,17 +339,18 @@ test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen
 
 test('Nachbarländer zählen auch knapp hinter dem Planrand und verteilen sich rundum', () => {
   const frame = { lat: 51.2, lon: 10.3, metersPerField: 38_000, cols: 32, rows: 24 };
-  const countries = countriesIn(atlas, frame);
+  const countries = countriesIn(allLands(), frame);
   const nameOf = (id: string) => countries.find((c) => c.id === id)!.name;
   const home = countries.find((c) => c.name === 'Deutschland')!.id;
   const board = createBoard(frame.cols, frame.rows);
-  const countryOf = countryOfFields(buildRaster(frame.cols, frame.rows, []), board.size, countries);
+  const own = new Map(countries.flatMap(({ id, fields }) => fields.map((field) => [field, id] as const)));
+  const countryOf = board.center.map((_, f) => own.get(fieldKey(f % frame.cols, Math.floor(f / frame.cols)))!);
   const borders = borderFields(
     board,
     countries,
     [home],
     (f) => countryOf[f] === home,
-    (f) => countryOf[f] !== null && countryOf[f] !== home,
+    (f) => countryOf[f] !== home,
     countryOf,
   );
   // Dänemark beginnt erst nördlich des Plans.

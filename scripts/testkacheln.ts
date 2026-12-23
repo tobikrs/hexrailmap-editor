@@ -1,7 +1,7 @@
 /**
  * Speichert die Kartendaten der Referenzgegenden als Testdaten: `tests/fixtures/<gegend>.kacheln.gz`
  * und dazu, was die Vorschau braucht: `<gegend>.vorschau.gz`. Behält nur die Kartenschichten und
- * Namen, die der Generator liest. Zusammen sind höchstens 10 MB vereinbart. Aufruf: node scripts/testkacheln.ts, mit `--vorschau` nur deren Dateien.
+ * Namen, die der Generator liest. Zusammen sind höchstens 10 MB vereinbart. Aufruf: node scripts/testkacheln.ts, mit `--vorschau` nur deren Dateien, auch einzeln: `--vorschau schaeren`.
  */
 import { statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,15 +9,19 @@ import { gzipSync } from 'node:zlib';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { loadGeoData, type Services } from '../src/geo/load.ts';
+import { needs } from '../src/geo/live/live-map.ts';
+import { loadPlanData } from '../src/geo/live/plan.ts';
 import { NAME_FIELDS } from '../src/geo/names.ts';
 import { cachedServices, cacheName, readBundle } from './node-services.ts';
 import { PREVIEWS, REGIONS } from './referenzgegenden.ts';
-import { partOf } from './vorschau-daten.ts';
+import { countryId, partOf } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LAYERS = ['water', 'waterway', 'place', 'transportation', 'boundary'];
-/** Die Vorschau zeigt keine Orte. */
-const PREVIEW_LAYERS = ['water', 'waterway', 'boundary'];
+/** Die Vorschau zeigt keine Orte, und die Grenzen kommen aus den Länderflächen. */
+const PREVIEW_LAYERS = ['water', 'waterway'];
+/** Für die Küste des fertigen Plans; bewohnte Inseln bleiben auch winzig erhalten. */
+const COAST_LAYERS = [...PREVIEW_LAYERS, 'place'];
 
 /** Felder einer Protobuf-Nachricht als [Nummer, Rohbytes mit Kopf, Inhalt]. */
 function* fields(bytes: Uint8Array): Generator<[number, Uint8Array, Uint8Array]> {
@@ -128,8 +132,20 @@ if (!process.argv.includes('--vorschau')) {
   for (const region of REGIONS) save(`${region.id}.kacheln`, await record((services) => loadGeoData(region, services)));
 }
 // Für die Vorschau nur, was der fertige Plan nicht ohnehin lädt.
-for (const { id, lattice, corner, cols, rows } of PREVIEWS) {
-  const known = REGIONS.some((r) => r.id === id) ? await readBundle(`${root}tests/fixtures/${id}.kacheln.gz`) : new Map();
-  save(`${id}.vorschau`, await record((services) => partOf(lattice, corner, cols, rows, services), PREVIEW_LAYERS, known));
+const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+for (const { id, lattice, corner, cols, rows, frame, homes } of PREVIEWS.filter((p) => wanted.length === 0 || wanted.includes(p.id))) {
+  const isRegion = REGIONS.some((r) => r.id === id);
+  // Nah dran formt der fertige Plan die Küste aus eigenen Kacheln, weit draußen genügt die Vorschau.
+  const own: Files = isRegion || needs(lattice).lands ? new Map() : await record((services) => loadPlanData(frame, services), COAST_LAYERS);
+  const known = isRegion ? await readBundle(`${root}tests/fixtures/${id}.kacheln.gz`) : own;
+  const preview = await record(
+    async (services) => {
+      // An Grenzen fragt ein Block auch nach dem Wasser nebenan.
+      for (const home of [null, ...homes]) await partOf(lattice, corner, cols, rows, services, home && [countryId(home)]);
+    },
+    PREVIEW_LAYERS,
+    known,
+  );
+  save(`${id}.vorschau`, new Map([...own, ...preview]));
 }
 console.log(`Zusammen ${(total / 1e6).toFixed(2)} MB`);

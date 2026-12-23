@@ -1,9 +1,9 @@
 /** Bausteine des Generators an kleinen, von Hand gebauten Daten. */
-import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { allLands } from '../../scripts/vorschau-daten.ts';
 import { boardSize, edgeMidpoint, edgeVertices, fieldCenter, vertexFields, vertexPoint, type Point } from '../../src/core/hex.ts';
 import type { Terrain } from '../../src/core/plan.ts';
-import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
+import { countriesIn } from '../../src/geo/borders.ts';
 import { createBoard, fieldDistances, groupFields } from '../../src/geo/generate/board.ts';
 import { buildCourses } from '../../src/geo/generate/courses.ts';
 import { hillsOnBoard, HillMap, hillThreshold, MAX_HILL_GROUP, steepClimb, type FieldRelief } from '../../src/geo/generate/hills.ts';
@@ -421,10 +421,8 @@ test('andere Plangrößen und leere Gegenden brechen nicht', () => {
 });
 
 test('Länder im Ausschnitt mit deutschen Namen, auch an der Datumsgrenze', () => {
-  const atlas = JSON.parse(
-    readFileSync(new URL('../../node_modules/world-atlas/countries-10m.json', import.meta.url), 'utf8'),
-  ) as WorldAtlas;
-  const names = (f: Partial<Frame>) => countriesIn(atlas, { ...frame, ...f }).map((c) => c.name);
+  const names = (f: Partial<Frame>) =>
+    countriesIn(allLands(), { ...frame, ...f }).filter((c) => c.polygons.length > 0).map((c) => c.name);
   expect(names({})).toEqual(expect.arrayContaining(['Deutschland', 'Frankreich', 'Italien', 'Schweiz']));
   expect(names({})).not.toContain('Russland');
   expect(names({ lat: -17.7, lon: 179.5 })).toEqual(['Fidschi']);

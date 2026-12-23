@@ -8,6 +8,7 @@ import {
   edgeFields,
   edgeVertices,
   fieldCenter,
+  fieldEdge,
   HEX_MM,
   neighbors,
   vertexFields,
@@ -16,7 +17,7 @@ import {
   type Field,
   type VertexKey,
 } from '../../core/hex.ts';
-import type { Terrain } from '../../core/plan.ts';
+import { isWater, type Terrain } from '../../core/plan.ts';
 import { HillMap, type FieldRelief } from '../generate/hills.ts';
 import { LAKE, LAND, OCEAN, RIVER } from '../generate/raster.ts';
 import { wayToWater } from '../generate/rivers.ts';
@@ -27,6 +28,7 @@ import { elevationZoom, tileZoom } from '../load.ts';
 import { nominalKm, parallelLength, tilesIn } from '../mercator.ts';
 import type { TileId } from '../tiles.ts';
 import { COAST_FROM, CoastMap } from './coast.ts';
+import type { CountryMap } from './countries.ts';
 import {
   BLOCK_FIELDS,
   blockKey,
@@ -42,7 +44,7 @@ import {
 } from './grid.ts';
 import type { Lands } from './lands.ts';
 import { ListRivers } from './list-rivers.ts';
-import { snapLines, type MapTile, type PlacedTile, type SnappedLines } from './map-tile.ts';
+import { snapRivers, type MapTile, type PlacedTile } from './map-tile.ts';
 import { blockRelief, waterShares } from './measure.ts';
 import { riverNet, type Course } from './river-net.ts';
 
@@ -71,16 +73,26 @@ export interface Sources {
   rivers: readonly ListedRiver[] | null;
 }
 
+/** Die Heimat, Kennungen wie `Country.id`; alles andere Land ist Ausland. */
+export interface Homeland {
+  home: readonly string[];
+  /** Länder auf demselben Gitter. */
+  countries: CountryMap;
+}
+
 /** Fertiger Block. Kanten in den Schlüsseln des Gitters. */
 export interface Block extends BlockId {
-  /** Je Feld, zeilenweise. */
+  /** Je Feld, zeilenweise. Im Ausland stehen keine Hügel. */
   terrain: Terrain[];
-  /** Hügel ohne Rücksicht auf Wasser: Nah dran formt der fertige Plan die Küste selbst. */
+  /** Hügel ohne Rücksicht auf Wasser und Ausland: Beides beachtet der fertige Plan selbst. */
   hills: boolean[];
+  /** Landfelder im Ausland; `null` ohne Heimatland. */
+  abroad: boolean[] | null;
   /** Sichtbare Flusskanten: beide Seiten sind Land. */
   rivers: EdgeKey[];
   /** Flusskanten auch durch Wasser, für den fertigen Plan. */
   course: EdgeKey[];
+  /** Grenze zwischen Heimat und Ausland, nie am Wasser; leer ohne Heimatland. */
   borders: EdgeKey[];
   /** Landmassen je Feld, zuerst die, für die es steht; nur, wo Land vor Meer geht. */
   masses: number[][] | null;
@@ -116,7 +128,7 @@ export class LiveMap {
   readonly #hills: HillMap;
   readonly #relief = new Map<string, FieldRelief[]>();
   readonly #water = new Map<string, Water>();
-  readonly #snapped = new Map<string, SnappedLines>();
+  readonly #snapped = new Map<string, ReadonlyMap<string, readonly EdgeKey[]>>();
   readonly #ground = new Map<string, number>();
   readonly #courses = new Map<string, ReadonlySet<EdgeKey>>();
   readonly #ways = new Map<VertexKey, EdgeKey[]>();
@@ -149,15 +161,14 @@ export class LiveMap {
     for (const tile of tilesIn(blockRect(this.lattice, id, HILL_RING), this.heightZoom)) this.#tiles.heights(tile);
   }
 
-  /** Der fertige Block oder `null`, solange noch Kacheln fehlen; die sind dann angefordert. */
-  block(id: BlockId): Block | null {
-    const key = blockKey(id);
-    const known = this.#blocks.get(key);
-    if (known) return known;
+  /**
+   * Der fertige Block oder `null`, solange noch Kacheln fehlen; die sind dann angefordert. Gemerkt
+   * wird er ohne Heimatland, ein anderes kostet deshalb kaum Zeit.
+   */
+  block(id: BlockId, homeland: Homeland | null = null): Block | null {
     try {
-      const block = this.#compute(id);
-      this.#blocks.set(key, block);
-      return block;
+      const block = remember(this.#blocks, blockKey(id), () => this.#compute(id));
+      return homeland ? this.#atHome(block, homeland) : block;
     } catch (error) {
       if (error === MISSING) return null;
       throw error;
@@ -171,18 +182,40 @@ export class LiveMap {
       const ground = this.#groundAt(field);
       return ground === OCEAN ? 'sea' : ground === LAKE ? 'lake' : hills[i] ? 'hill' : 'land';
     });
-    const beside = (edge: EdgeKey) => edgeFields(edge).some((f) => isIn(id, f));
     // Sortiert, denn gelegt werden Flüsse in der Reihenfolge, in der Blöcke gefragt sind.
     const course = [...this.#course(id)].filter((edge) => !this.#isStub(edge)).sort();
-    const borders = new Set(this.#placed(id, 0).flatMap((tile) => this.#snap(tile).borders.filter(beside)));
     return {
       ...id,
       terrain,
       hills,
+      abroad: null,
       course,
       rivers: course.filter(this.#isDry),
-      borders: [...borders].filter(this.#isDry).sort(),
+      borders: [],
       masses: this.#coast && fields.map((field) => this.#massesAt(field)),
+    };
+  }
+
+  /** Derselbe Block mit Ausland: dort ohne Hügel, dazu die Grenze wie in `withAbroadAsBorders`. */
+  #atHome(block: Block, { home, countries }: Homeland): Block {
+    const isAbroad = (field: Field) => !home.includes(countries.at(field));
+    const abroad = block.terrain.map((t, i) => !isWater(t) && isAbroad(fieldInBlock(block, i)));
+    const borders = new Set<EdgeKey>();
+    block.terrain.forEach((terrain, i) => {
+      if (isWater(terrain)) return;
+      const { col, row } = fieldInBlock(block, i);
+      neighbors(col, row).forEach((n, d) => {
+        // Sind beide sicher auf derselben Seite, kommt es auf das Wasser nicht an, und keine Kachel fehlt.
+        const known = countries.measured(n);
+        if (known !== null && !home.includes(known) === abroad[i]) return;
+        if (this.#groundAt(n) === LAND && isAbroad(n) !== abroad[i]) borders.add(fieldEdge(col, row, d));
+      });
+    });
+    return {
+      ...block,
+      terrain: block.terrain.map((t, i) => (abroad[i] ? 'land' : t)),
+      abroad,
+      borders: [...borders].sort(),
     };
   }
 
@@ -197,9 +230,9 @@ export class LiveMap {
     return found.map((tile, i) => ({ id: ids[i]!, tile: tile ?? missing() }));
   }
 
-  #snap(placed: PlacedTile): SnappedLines {
+  #snap(placed: PlacedTile): ReadonlyMap<string, readonly EdgeKey[]> {
     const { z, x, y } = placed.id;
-    return remember(this.#snapped, `${z}/${x}/${y}`, () => snapLines(placed, this.lattice));
+    return remember(this.#snapped, `${z}/${x}/${y}`, () => snapRivers(placed, this.lattice));
   }
 
   #reliefOf(id: BlockId): FieldRelief[] {
@@ -321,7 +354,7 @@ export class LiveMap {
     };
     const byName = new Map<string, Set<EdgeKey>>();
     for (const tile of tiles) {
-      for (const [name, edges] of this.#snap(tile).rivers) {
+      for (const [name, edges] of this.#snap(tile)) {
         const near = edges.filter((edge) => edgeFields(edge).some(isInside));
         if (near.length === 0) continue;
         const all = byName.get(name) ?? new Set();

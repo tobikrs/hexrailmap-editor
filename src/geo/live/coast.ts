@@ -14,7 +14,7 @@
  */
 import { fieldAt, fieldDistance, HEX_MM, HEX_RADIUS, neighbors } from '../../core/hex.ts';
 import type { Projection } from '../mercator.ts';
-import type { Lands } from './lands.ts';
+import { fillArea, type Lands } from './lands.ts';
 
 /** Ab dieser Feldbreite (km bei 50° Breite) gilt diese Küste; darunter sind die Kartenkacheln genauer. */
 export const COAST_FROM = 9;
@@ -166,13 +166,14 @@ export class CoastMap {
     const [left, top] = [origin.x + bx * WIDTH * worldPerMm - PAD * sx, origin.y + by * HEIGHT * worldPerMm - PAD * sy];
     const [right, bottom] = [left + GW * sx, top + GH * sy];
     const { areas, joined } = this.#lands;
+    const samples = { left, top, dx: sx, dy: sy, width: GW, height: GH };
     AREA_AT.fill(0);
     /** Je Zeile, wo Flächen beginnen und enden; leer heißt nur Meer. */
     const edges: number[][] = Array.from({ length: GH }, () => []);
     for (let turn = Math.floor(left) - 1; turn <= Math.floor(right) + 1; turn++) {
       areas.forEach((a, i) => {
         if (a.left + turn > right || a.right + turn < left || a.top > bottom || a.bottom < top) return;
-        fill(a.rings, left - turn, top, sx, sy, (from, to) => {
+        fillArea(a.rings, { ...samples, left: left - turn }, (from, to) => {
           AREA_AT.fill(i + 1, from, to);
           edges[Math.floor(from / GW)]!.push(from, to);
         });
@@ -490,34 +491,3 @@ export class CoastMap {
 
 const before = (difference: number, a: Piece, b: Piece): boolean =>
   difference < 0 || (difference === 0 && (a.row - b.row || a.col - b.col) < 0);
-
-/** Ruft `paint` für jede Strecke von Messpunkten in der Fläche auf, das Ende zählt nicht mit (Gerade-ungerade-Regel). */
-function fill(rings: readonly Float64Array[], left: number, top: number, sx: number, sy: number, paint: (from: number, to: number) => void): void {
-  const rows = new Map<number, number[]>();
-  for (const ring of rings) {
-    const n = ring.length;
-    let [px, py] = [ring[n - 2]!, (ring[n - 1]! - top) / sy - 0.5];
-    for (let i = 0; i < n; i += 2) {
-      const [x, y] = [ring[i]!, (ring[i + 1]! - top) / sy - 0.5];
-      if (y !== py) {
-        const [x1, y1, x2, y2] = y > py ? [px, py, x, y] : [x, y, px, py];
-        const to = Math.min(GH - 1, Math.ceil(y2) - 1);
-        for (let r = Math.max(0, Math.ceil(y1)); r <= to; r++) {
-          const cross = (x1 + ((r - y1) / (y2 - y1)) * (x2 - x1) - left) / sx - 0.5;
-          const list = rows.get(r);
-          if (list) list.push(cross);
-          else rows.set(r, [cross]);
-        }
-      }
-      [px, py] = [x, y];
-    }
-  }
-  for (const [r, list] of rows) {
-    list.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < list.length; i += 2) {
-      const from = Math.max(0, Math.ceil(list[i]!));
-      const to = Math.min(GW, Math.ceil(list[i + 1]!));
-      if (from < to) paint(r * GW + from, r * GW + to);
-    }
-  }
-}
