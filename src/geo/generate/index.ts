@@ -10,7 +10,7 @@ import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
 import { createBoard, groupFields, indexAt } from './board.ts';
 import { buildCourses } from './courses.ts';
-import { domesticSettlements } from './countries.ts';
+import { borderFields, domesticSettlements } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
 import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
 import {
@@ -18,8 +18,11 @@ import {
   chooseSpecials,
   chooseTowns,
   findSpots,
+  neighbourSpecials,
+  promoteTowns,
   shareNumbers,
   toPlaces,
+  type NumberedSpot,
   type Special,
   type Spot,
 } from './places.ts';
@@ -141,9 +144,6 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     metersPerField,
   );
   const isShore = (f: number) => board.near[f]!.some((n) => isWater(terrain[n]));
-  let specials: Special[] = options.specials
-    ? chooseSpecials(board, data.settlements, (f) => reachable.has(f), SPECIAL_NUMBERS.length)
-    : [];
   // Eine Fähre soll auf der Insel auch einen Ort erreichen.
   const { of: massOf } = groupFields(board, buildable);
   const mainland = largest(massOf);
@@ -152,17 +152,45 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     const mass = massOf[spot.field]!;
     if (mass !== mainland && !islanders.has(mass)) islanders.set(mass, spot);
   }
-  const towns = shareNumbers(
-    chooseTowns(board, spots, options.numbers, [...islanders.values()], specials),
-    options.numbers,
-  );
+  const pickTowns = (taken: readonly Special[]) =>
+    chooseTowns(board, spots, options.numbers, [...islanders.values()], taken);
+  const share = (taken: readonly Special[]) => shareNumbers(pickTowns(taken), options.numbers);
+  const total = (chosen: readonly NumberedSpot[]) => chosen.reduce((sum, town) => sum + town.count, 0);
+  let specials: readonly Special[] = [];
+  if (options.specials) {
+    const atReach = (f: number) => reachable.has(f);
+    if (home !== null) {
+      // Mit Heimatland führen die Sonderziele in die Nachbarländer, nicht in ferne Städte.
+      specials = neighbourSpecials(
+        board,
+        borderFields(board, data.countries, home, atReach, (f) => terrain[f] === 'abroad', country),
+        (id) => data.countries.find((c) => c.id === id)!.name,
+        pickTowns([]).map((t) => t.field),
+        SPECIAL_NUMBERS.length,
+      );
+    }
+    specials = chooseSpecials(board, domestic, atReach, SPECIAL_NUMBERS.length, specials);
+  }
+  let towns = share(specials);
   if (options.specials) {
     specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
+    // Ersatz sind Grenz- und Hafenorte mit einer Nummer, aber nur ohne Verlust an Nummern.
+    const isRim = (f: number) =>
+      isShore(f) || board.near[f]!.length < 6 || board.near[f]!.some((n) => terrain[n] === 'abroad');
+    const before = total(towns);
+    specials = promoteTowns(
+      board,
+      specials,
+      towns.filter((town) => town.count === 1 && isRim(town.field)),
+      (more) => total(share(more)) >= before,
+      SPECIAL_NUMBERS.length,
+    );
+    towns = share(specials);
   }
   const places = toPlaces(board, towns, specials);
   const counts = new Map(places.map((place, i) => [place, towns[i]?.count ?? 1]));
   plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!) };
-  const numbers = towns.reduce((sum, town) => sum + town.count, 0);
+  const numbers = total(towns);
   // Dieselben Regeln wie im Editor, etwa Häfen an Fährenden ohne Ort.
   plan = replacePlan(plan).apply(plan);
 

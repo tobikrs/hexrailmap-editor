@@ -8,12 +8,15 @@ import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
 import { brokenFerries } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
-import { edgeVertices } from '../../src/core/hex.ts';
+import { edgeVertices, fieldKey, neighbors, parseField } from '../../src/core/hex.ts';
 import { createPlan, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
-import { domesticSettlements } from '../../src/geo/generate/countries.ts';
+import { createBoard } from '../../src/geo/generate/board.ts';
+import { borderFields, domesticSettlements } from '../../src/geo/generate/countries.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
+import { neighbourSpecials } from '../../src/geo/generate/places.ts';
+import { buildRaster, countryOfFields } from '../../src/geo/generate/raster.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
 import { loadGeoData, tileZoom, TILEJSON_URL } from '../../src/geo/load.ts';
 import { planSources } from '../../src/geo/sources.ts';
@@ -237,12 +240,74 @@ test('Ausland: für die Heimat werden bei Bedarf weitere Orte nachgeladen', asyn
   expect(austria.length).toBeLessThan(30);
 });
 
+test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen auf', async () => {
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const countries = countriesIn(atlas, region);
+  const home = countries.find((c) => c.name === 'Schweiz')!.id;
+  const data = await dataOf('schweiz');
+  const { plan, stats } = await generate('schweiz', { home: [home] });
+  const specials = plan.places.filter((p) => p.kind === 'special');
+  const neighbours = ['Deutschland', 'Frankreich', 'Italien', 'Österreich'];
+  expect(specials.map((p) => p.name)).toEqual(expect.arrayContaining(neighbours));
+  expect(specials).toHaveLength(6);
+  // Der Ersatz kostet keine Würfelnummer.
+  expect(stats.numbers).toBe(36);
+  const swiss = new Set(domesticSettlements(data, data.settlements, [home]).map((s) => s.name));
+  for (const { name, field } of specials) {
+    if (!neighbours.includes(name)) {
+      expect(swiss, name).toContain(name);
+      continue;
+    }
+    const { col, row } = parseField(field);
+    const beside = neighbors(col, row).map((n) => terrainOf(plan, fieldKey(n.col, n.row)));
+    expect(beside, name).toContain('abroad');
+  }
+  expect(checkPlan(plan)).toEqual([]);
+
+  // Ohne Heimatland bleiben es Städte.
+  expect(names((await generate('schweiz')).plan)).not.toContain('Italien');
+});
+
+test('Nachbarländer zählen auch knapp hinter dem Planrand und verteilen sich rundum', () => {
+  const frame = { lat: 51.2, lon: 10.3, metersPerField: 38_000, cols: 32, rows: 24 };
+  const countries = countriesIn(atlas, frame);
+  const nameOf = (id: string) => countries.find((c) => c.id === id)!.name;
+  const home = countries.find((c) => c.name === 'Deutschland')!.id;
+  const board = createBoard(frame.cols, frame.rows);
+  const countryOf = countryOfFields(buildRaster(frame.cols, frame.rows, []), board.size, countries);
+  const borders = borderFields(
+    board,
+    countries,
+    [home],
+    (f) => countryOf[f] === home,
+    (f) => countryOf[f] !== null && countryOf[f] !== home,
+    countryOf,
+  );
+  // Dänemark beginnt erst nördlich des Plans.
+  expect([...borders.keys()].map(nameOf).sort((a, b) => a.localeCompare(b, 'de'))).toEqual([
+    'Belgien', 'Dänemark', 'Frankreich', 'Luxemburg', 'Niederlande', 'Österreich', 'Polen', 'Schweiz', 'Tschechien',
+  ]);
+
+  const chosen = neighbourSpecials(board, borders, nameOf, [], 6);
+  expect(chosen.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'de'))).toEqual([
+    'Dänemark', 'Frankreich', 'Niederlande', 'Österreich', 'Polen', 'Tschechien',
+  ]);
+  // Wichtige Orte behalten ihr Feld, solange die Grenze anderswo Platz lässt.
+  const poland = chosen.find((s) => s.name === 'Polen')!.field;
+  const moved = neighbourSpecials(board, borders, nameOf, [poland], 6).find((s) => s.name === 'Polen')!;
+  expect(moved.field).not.toBe(poland);
+});
+
 test('Beispiel Deutschland: alle Nummern, grenznahe Städte nach ihrem Land', () => {
   const file = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url);
   const plan = parsePlan(readFileSync(file, 'utf8'));
   const towns = plan.places.filter((p) => p.kind === 'town');
   expect(towns.flatMap((p) => p.numbers).sort()).toEqual([...TOWN_NUMBERS]);
-  expect(names(plan)).toEqual(expect.arrayContaining(['Saarbrücken', 'Passau', 'Flensburg']));
+  expect(towns.map((p) => p.name)).toEqual(expect.arrayContaining(['Saarbrücken', 'Passau']));
+  const specials = plan.places.filter((p) => p.kind === 'special').map((p) => p.name);
+  expect(specials.sort((a, b) => a.localeCompare(b, 'de'))).toEqual([
+    'Dänemark', 'Frankreich', 'Niederlande', 'Österreich', 'Polen', 'Tschechien',
+  ]);
   for (const foreign of ['Stettin', 'Straßburg', 'Basel', 'Salzburg', 'Mülhausen']) {
     expect(towns.map((p) => p.name)).not.toContain(foreign);
   }

@@ -2,7 +2,7 @@
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import type { Point } from '../core/hex.ts';
-import { fillRings, rasterSize } from './generate/raster.ts';
+import { fillRings, MARGIN, rasterSize } from './generate/raster.ts';
 import type { Country } from './generate/types.ts';
 import { frameRect, lonLatToWorld, projectionOf, toMm, type Frame } from './mercator.ts';
 
@@ -67,7 +67,9 @@ export function countriesIn(atlas: WorldAtlas, frame: Frame): Country[] {
       const box = bounds(points[0] ?? []);
       // Jenseits der Datumsgrenze: auf die Seite des Plans holen.
       const shift = Math.round((middle - (box.left + box.right) / 2) / worldMm) * worldMm;
-      if (box.right + shift < a.x || box.left + shift > b.x || box.bottom < a.y || box.top > b.y) continue;
+      // Auch Flächen im Rand des Rasters behalten: Dort schließen Nachbarländer an.
+      const beside = box.right + shift < a.x - MARGIN || box.left + shift > b.x + MARGIN;
+      if (beside || box.bottom < a.y - MARGIN || box.top > b.y + MARGIN) continue;
       polygons.push(
         shift ? points.map((ring) => ring.map((p) => ({ x: p.x + shift, y: p.y }))) : points,
       );

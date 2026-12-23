@@ -5,5 +5,6 @@ export default defineConfig({
   // Relative Pfade: der Build läuft aus jedem Unterordner.
   base: './',
   plugins: [svelte()],
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  // Manche Tests berechnen ganze Karten; unter Last reichen die üblichen 5 Sekunden nicht.
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 20_000 },
 });

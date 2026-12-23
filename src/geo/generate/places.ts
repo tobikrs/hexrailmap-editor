@@ -205,12 +205,55 @@ export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedS
 /** Mindestabstand der Sonderziele, damit sie sich rund um den Plan verteilen. */
 const specialSpacing = (board: Board) => Math.max(3, Math.round((board.cols + board.rows) / 9));
 
-/** Große Orte außerhalb des Plans, gesetzt auf das letzte erreichbare Feld in ihrer Richtung. */
+/**
+ * Nachbarländer als Sonderziele, je eines an der gemeinsamen Grenze. Das erste ist das mit der
+ * längsten Grenze. Gibt es mehr als `count`, zählt vor allem der Abstand zu den schon gewählten,
+ * damit sie sich rund um den Plan verteilen, dazu die Länge der Grenze.
+ * `keepClear` sind Felder wichtiger Orte, die möglichst nicht verdrängt werden sollen.
+ */
+export function neighbourSpecials(
+  board: Board,
+  borders: ReadonlyMap<string, readonly number[]>,
+  nameOf: (country: string) => string,
+  keepClear: readonly number[],
+  count: number,
+): Special[] {
+  const chosen: Special[] = [];
+  const open = new Map([...borders].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)));
+  while (chosen.length < count) {
+    let best: { id: string; field: number; score: number } | null = null;
+    for (const [id, border] of open) {
+      const free = border.filter((f) => chosen.every((c) => fieldsApart(board, c.field, f) >= 2));
+      const clear = free.filter((f) => keepClear.every((k) => fieldsApart(board, k, f) >= 2));
+      const field = middleOf(board, clear.length ? clear : free, border);
+      if (field === null) continue;
+      const apart = Math.min(...chosen.map((c) => fieldsApart(board, c.field, field)));
+      const score = apart + border.length / 2;
+      if (!best || score > best.score) best = { id, field, score };
+    }
+    if (!best) break;
+    open.delete(best.id);
+    chosen.push({ name: nameOf(best.id), field: best.field });
+  }
+  return chosen;
+}
+
+/** Das Feld aus `fields`, das der Mitte der ganzen Grenze am nächsten liegt. */
+function middleOf(board: Board, fields: readonly number[], border: readonly number[]): number | null {
+  const spread = (f: number) => border.reduce((sum, b) => sum + fieldsApart(board, b, f), 0);
+  return [...fields].sort((a, b) => spread(a) - spread(b) || a - b)[0] ?? null;
+}
+
+/**
+ * Große Orte außerhalb des Plans, gesetzt auf das letzte erreichbare Feld in ihrer Richtung.
+ * Füllt die schon gewählten Sonderziele `taken` auf.
+ */
 export function chooseSpecials(
   board: Board,
   settlements: readonly Settlement[],
   allowed: (field: number) => boolean,
   count: number,
+  taken: readonly Special[] = [],
 ): Special[] {
   const size = boardSize(board.cols, board.rows);
   const middle: Point = { x: size.width / 2, y: size.height / 2 };
@@ -233,7 +276,7 @@ export function chooseSpecials(
       return value > 0 ? [{ name: s.name, field, value }] : [];
     })
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-  const chosen: Special[] = [];
+  const chosen = [...taken];
   for (const spacing of [specialSpacing(board), 3]) {
     for (const { name, field } of targets) {
       if (chosen.length >= count || chosen.some((c) => c.name === name)) continue;
@@ -263,6 +306,27 @@ export function addSpecials(
     if (towns.some((t) => fieldsApart(board, t.field, field) < 2)) continue;
     names.add(settlement.name);
     chosen.push({ name: settlement.name, field });
+  }
+  return chosen;
+}
+
+/**
+ * Macht aus Orten Sonderziele, wenn immer noch welche fehlen, etwa weil die Heimat nur wenige
+ * Nachbarländer hat. `keeps` prüft, ob mit der neuen Auswahl genug Orte übrig bleiben.
+ */
+export function promoteTowns(
+  board: Board,
+  specials: readonly Special[],
+  towns: readonly Spot[],
+  keeps: (specials: readonly Special[]) => boolean,
+  count: number,
+): readonly Special[] {
+  let chosen = specials;
+  for (const { settlement, field } of towns) {
+    if (chosen.length >= count) break;
+    if (chosen.some((c) => fieldsApart(board, c.field, field) < specialSpacing(board))) continue;
+    const more = [...chosen, { name: settlement.name, field }];
+    if (keeps(more)) chosen = more;
   }
   return chosen;
 }

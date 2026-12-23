@@ -356,6 +356,7 @@
             <p class="note">{atlas ? 'In diesem Ausschnitt liegt kein Land.' : 'Lädt Ländergrenzen …'}</p>
           {/each}
         </fieldset>
+        <p class="note">Nachbarländer werden zu Sonderzielen an der Grenze.</p>
         <p class="note">Grenzen nach Natural Earth, faktischer Stand. Jedes Feld lässt sich später ändern.</p>
       {/if}
 

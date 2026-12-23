@@ -1,7 +1,8 @@
-/** In welchem Land ein Ort wirklich liegt, auch dicht an der Grenze. */
-import type { Point } from '../../core/hex.ts';
+/** In welchem Land ein Ort wirklich liegt, auch dicht an der Grenze, und wo Nachbarländer anschließen. */
+import { fieldCenter, inBoard, neighbors, type Point } from '../../core/hex.ts';
+import type { Board } from './board.ts';
 import { cellAt, countryCells, MARGIN, rasterSize } from './raster.ts';
-import type { GeoData, Settlement } from './types.ts';
+import type { Country, GeoData, Settlement } from './types.ts';
 
 /**
  * Umkreis in Metern, in dem die Ländergrenzen verglichen werden. Die groben Flächen liegen bis zu
@@ -23,11 +24,66 @@ export function domesticSettlements(
 ): readonly Settlement[] {
   if (home === null) return settlements;
   const countryAt = countryLookup(area);
+  const raster = rasterSize(area.cols, area.rows);
+  const homeland = area.countries.filter((c) => home.includes(c.id));
   return settlements.filter(({ at }) => {
+    // Außerhalb des Rasters gibt es keine genauen Grenzen, dort genügen die groben Flächen.
+    if (cellAt(raster, at) < 0) return homeland.some((c) => c.polygons.some((p) => contains(p, at)));
     const country = countryAt(at);
     return country === null || home.includes(country);
   });
 }
+
+/**
+ * Felder der Heimat an der Grenze, je Nachbarland (`Country.id`). `isAbroad` nennt das Ausland auf
+ * dem Plan. Am Planrand zählt auch ein Land, das knapp dahinter über Land anschließt, sonst fehlte
+ * etwa Dänemark auf einer Deutschlandkarte.
+ */
+export function borderFields(
+  board: Board,
+  countries: readonly Country[],
+  home: readonly string[],
+  allowed: (field: number) => boolean,
+  isAbroad: (field: number) => boolean,
+  countryOf: readonly (string | null)[],
+): Map<string, number[]> {
+  const raster = rasterSize(board.cols, board.rows);
+  const cells = countryCells(raster, countries);
+  /** Erstes fremdes Land auf der Geraden durch das gedachte Nachbarfeld, bis Wasser oder Rasterende. */
+  const beyond = (from: Point, to: Point): string | null => {
+    for (let t = 0.5; ; t += 0.1) {
+      const p = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+      const id = countries[cells[cellAt(raster, p)] ?? -1]?.id;
+      if (!id || !home.includes(id)) return id ?? null;
+    }
+  };
+  const borders = new Map<string, number[]>();
+  for (let field = 0; field < board.size; field++) {
+    if (!allowed(field)) continue;
+    const beside = neighbors(field % board.cols, Math.floor(field / board.cols)).map(({ col, row }) => {
+      if (!inBoard(board.cols, board.rows, col, row)) {
+        return beyond(board.center[field]!, fieldCenter(col, row));
+      }
+      const other = row * board.cols + col;
+      return isAbroad(other) ? countryOf[other] : null;
+    });
+    for (const id of new Set(beside)) {
+      if (!id || home.includes(id)) continue;
+      borders.set(id, [...(borders.get(id) ?? []), field]);
+    }
+  }
+  return borders;
+}
+
+/** Liegt der Punkt in der Fläche (Außenring und Löcher)? */
+const contains = (rings: readonly (readonly Point[])[], p: Point): boolean =>
+  rings.reduce((odd, ring) => {
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!;
+      if (a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x)) odd = !odd;
+    });
+    return odd;
+  }, false);
 
 /**
  * Bestimmt das Land eines Punkts (`Country.id`), `null` fernab aller Länder. Die groben

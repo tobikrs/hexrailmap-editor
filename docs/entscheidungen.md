@@ -44,7 +44,11 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Kein Zufall im Generator**, deshalb gibt es keinen Startwert.
 - **Schmale Seen und Inseln werden übertrieben**, damit man die Gegend erkennt, auch wenn ein Feld nur teilweise Wasser oder Land ist.
 - **Seen bis 2 Felder direkt am Meer werden Meer.**
-- **Sonderziele** sind wichtige Städte am Rand oder knapp außerhalb des Ausschnitts; sie stehen dann auf dem nächsten Randfeld.
+- **Sonderziele ohne Heimatland** sind wichtige Städte am Rand oder knapp außerhalb des Ausschnitts; sie stehen dann auf dem nächsten Randfeld.
+- **Sonderziele mit Heimatland** sind die Nachbarländer, je eines an der gemeinsamen Grenze (vom Nutzer entschieden, 23.12.2026). Vorher standen dort ferne Städte wie London oder Stockholm.
+  - Bei mehr als sechs Nachbarn zählen Abstand und Länge der Grenze: Deutschland bekommt Dänemark, Polen, Tschechien, Österreich, Frankreich und die Niederlande, nicht Belgien, Luxemburg und die Schweiz.
+  - Ein Land zählt auch, wenn die Grenze knapp außerhalb des Plans verläuft. Es muss aber mit einem Teil im Ausschnitt liegen.
+  - Bei weniger als sechs füllen Städte der Heimat auf, solange dadurch keine Würfelnummer wegfällt. Kleine Länder haben deshalb manchmal weniger als sechs Sonderziele.
 - **Fähren folgen echten Linien:** zuerst Inseln mit Ort, dann Strecken, die an Land mindestens 12 Felder Umweg sparen. Eine Fahrt endet im ersten fremden Hafen.
 - **Ausland:** Grenzen nach Natural Earth (faktischer Stand), mit Hinweis im Dialog. Kein Land ist vorausgewählt.
 - **Quellenangaben** wörtlich nach den Vorgaben der Anbieter, bei den Höhen je nach Region. Sind sie lang, laufen sie im Druck quer unter dem ganzen Streifen.
