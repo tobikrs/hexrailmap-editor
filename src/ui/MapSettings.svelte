@@ -1,9 +1,11 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack } from 'svelte';
   import { numbersFor } from '../core/plan.ts';
   import type { GenerateOptions } from '../geo/generate/types.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
   import Icon from './Icon.svelte';
+  import SizeChoice from './SizeChoice.svelte';
+  import { fillsSheet } from '../render/tiling.ts';
 
   let {
     heading,
@@ -12,7 +14,9 @@
     inFrame,
     names,
     notes,
-    size,
+    cols,
+    rows,
+    onsize,
     onchange,
     oncommit,
     onabroad,
@@ -28,8 +32,10 @@
     names: ReadonlyMap<string, string>;
     /** Hinweise des Generators zum letzten Plan. */
     notes: readonly string[];
-    /** Der Abschnitt „Größe“. */
-    size?: Snippet;
+    /** Die Größe des Rahmens. */
+    cols: number;
+    rows: number;
+    onsize: (cols: number, rows: number) => void;
     /** Ändert Einstellungen nach kurzer Ruhe. */
     onchange: (changes: Partial<GenerateOptions>) => void;
     /** Die Bedienung ist losgelassen: nicht länger warten. */
@@ -38,6 +44,9 @@
   } = $props();
 
   const most = numbersFor('town').length;
+  // Was in den Feldern steht, auch halb Getipptes; die Größe ändert sich erst mit gültigen Zahlen.
+  let wide = $state<number | null>(untrack(() => cols));
+  let tall = $state<number | null>(untrack(() => rows));
   const percent = (value: number) => (value === 0 ? 'keine' : `${Math.round(value * 100)} %`);
   const home = $derived(options.home ?? []);
   const present = $derived(new Set(inFrame?.map((country) => country.id)));
@@ -62,7 +71,13 @@
 
 <section class="settings" aria-labelledby="einstellungen" data-testid="einstellungen">
   <h2 id="einstellungen">{heading}</h2>
-  {@render size?.()}
+  <div class="group">
+    <p class="heading">
+      <b>Größe</b>
+      {#if fillsSheet(cols, rows)}<span class="note">füllt ein A3-Blatt</span>{/if}
+    </p>
+    <SizeChoice bind:cols={wide} bind:rows={tall} onchange={onsize} />
+  </div>
 
   <div class="group">
     {#each [['Hügel', 'hillDensity'], ['Flüsse', 'riverDensity']] as const as [name, key] (key)}
@@ -190,6 +205,10 @@
     min-height: 0;
     padding-bottom: 0;
     border: 0;
+  }
+  .heading {
+    display: flex;
+    justify-content: space-between;
   }
   .slider {
     display: grid;

@@ -100,7 +100,6 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   // Die Wahl wirkt nach kurzer Ruhe.
   await page.waitForTimeout(400);
   await ready();
-  await app.screenshot('kartenmodus-heimatland');
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
   await closed();
   const plan = await savedPlan(page);
@@ -134,4 +133,39 @@ test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async
   expect((await savedPlan(page)).geo).toBeDefined();
   await fileMenu(page, 'Frühere Pläne');
   await page.getByRole('dialog').getByText('32 × 24').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+});
+
+test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusammen', async () => {
+  const { page } = app;
+  await open();
+  const before = await shown();
+  const box = await frame();
+  const columns = page.getByLabel('Spalten');
+  await columns.fill('200');
+  await columns.press('Enter');
+  await page.getByRole('alert').getByText(/Möglich sind 3 bis 120 Spalten/).waitFor();
+  expect(await frame()).toBe(box);
+
+  await columns.fill('22');
+  await columns.press('Enter');
+  await page.getByLabel('Zeilen').fill('33');
+  await page.getByLabel('Zeilen').press('Enter');
+  await expect.poll(frame).not.toBe(box);
+  // Der Stand hinkt dem Wechsel um ein Bild nach.
+  await page.waitForTimeout(300);
+  await ready();
+  const after = await shown();
+  expect(after.lattice).toBe(before.lattice);
+  expect(after.geo.lat).toBeCloseTo(before.geo.lat, 0);
+  expect(after.geo.lon).toBeCloseTo(before.geo.lon, 0);
+  expect(await page.getByText('füllt ein A3-Blatt').count()).toBe(0);
+  const size = (await frame())!.split(',').map(Number);
+  expect(size[2]! / size[3]!).toBeLessThan(1);
+  // Ohne Grafikkarte und neben den anderen Browsern kommt die Seite hier nur langsam zum Klick.
+  await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click({ timeout: 30_000 });
+  await closed();
+  const plan = await savedPlan(page);
+  expect([plan.cols, plan.rows]).toEqual([22, 33]);
 });

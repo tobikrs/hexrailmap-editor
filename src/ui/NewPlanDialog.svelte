@@ -10,7 +10,8 @@
   } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
-  import Icon from './Icon.svelte';
+  import { fillsSheet } from '../render/tiling.ts';
+  import SizeChoice from './SizeChoice.svelte';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -41,23 +42,11 @@
       Titel
       <input type="text" bind:value={title} maxlength="60" autocomplete="off" placeholder="Plan ohne Titel" />
     </label>
-    <div class="pair">
-      <label>
-        Spalten <input type="number" bind:value={cols} min={MIN_SIZE} max={MAX_COLS} required />
-      </label>
-      <label>
-        Zeilen <input type="number" bind:value={rows} min={MIN_SIZE} max={MAX_ROWS} required />
-      </label>
-    </div>
+    <SizeChoice bind:cols bind:rows />
     {#if size}
       <p class="note">
         Gedruckt {mm(size.width)} × {mm(size.height)} mm, jedes Feld 12 mm breit.
-        {cols === DEFAULT_COLS && rows === DEFAULT_ROWS ? 'Das füllt genau ein A3-Blatt.' : ''}
-      </p>
-    {:else}
-      <p class="alert error" role="alert">
-        <Icon name="error" />
-        <span>Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.</span>
+        {fillsSheet(cols!, rows!) ? 'Das füllt genau ein A3-Blatt.' : ''}
       </p>
     {/if}
     <label>
@@ -86,11 +75,6 @@
     display: block;
     width: 100%;
     margin-top: var(--s1);
-  }
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s3);
   }
   footer {
     display: flex;

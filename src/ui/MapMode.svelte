@@ -30,9 +30,10 @@
   const SIDE_LEFT = 296;
   const SIDE_RIGHT = 64;
 
-  // Der Rahmen hat die Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
-  const { cols, rows } = untrack(() => editor.plan);
-  const board = boardSize(cols, rows);
+  // Der Rahmen beginnt mit der Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
+  let cols = $state(untrack(() => editor.plan.cols));
+  let rows = $state(untrack(() => editor.plan.rows));
+  const board = $derived(boardSize(cols, rows));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Beides steht beim Öffnen fest und ändert sich nicht: Die Leiste unten bleibt gleich hoch.
@@ -147,7 +148,7 @@
       const moving = session.camera.moving;
       session.frame(now, context);
       const excerpt = session.camera.excerpt;
-      const key = excerptKey(excerpt);
+      const key = `${excerptKey(excerpt)}|${cols}x${rows}`;
       if (here?.key !== key) {
         here = { ...excerpt, key, frame: frameAt(excerpt.lattice, excerpt.corner, cols, rows) };
       }
@@ -182,6 +183,7 @@
       dialog.dataset.frame = [box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)).join(',');
       canvas.width = Math.round(screen.width * screen.dpr);
       canvas.height = Math.round(screen.height * screen.dpr);
+      if (session && (session.cols !== cols || session.rows !== rows)) session.resizePlan(cols, rows, box);
       if (!session) {
         const camera = new MapCamera({ cols, rows, box, start: startExcerpt(), calm });
         session = new MapSession(camera, cols, rows, calm);
@@ -214,6 +216,11 @@
     clearTimeout(timer);
     if (Object.keys(pending).length > 0) session?.change(pending);
     pending = {};
+  }
+
+  function setSize(wide: number, tall: number): void {
+    taking = false;
+    [cols, rows] = [wide, tall];
   }
 
   function setAbroad(on: boolean): void {
@@ -358,7 +365,8 @@
   function unchanged(): boolean {
     if (!placed || !session) return false;
     const sorted = ({ home, ...rest }: Readonly<GenerateOptions>) => JSON.stringify({ ...rest, home: home && [...home].sort() });
-    return excerptKey(session.camera.excerpt) === startKey && sorted(session.options) === sorted(initial);
+    const same = cols === origin.cols && rows === origin.rows && excerptKey(session.camera.excerpt) === startKey;
+    return same && sorted(session.options) === sorted(initial);
   }
 
   function apply(): void {
@@ -524,6 +532,9 @@
         {inFrame}
         {names}
         {notes}
+        {cols}
+        {rows}
+        onsize={setSize}
         onchange={change}
         oncommit={commit}
         onabroad={setAbroad}

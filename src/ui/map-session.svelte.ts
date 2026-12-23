@@ -55,8 +55,8 @@ export class MapSession {
   settled = $state.raw<Settled | null>(null);
 
   readonly camera: MapCamera;
-  readonly cols: number;
-  readonly rows: number;
+  cols: number;
+  rows: number;
   /** Zeit je Block im Worker in ms, für die Messanzeige. */
   blockTimes: number[] = [];
   /** Zeit je gezeichnetem Bildschirmbild in ms; gesammelt wird nur, während der Messlauf fährt. */
@@ -222,6 +222,14 @@ export class MapSession {
     this.#previewError = '';
   }
 
+  /** Andere Plangröße; danach `resize` mit dem neuen Rahmen. Die Blöcke bleiben, sie hängen nicht davon ab. */
+  resizePlan(cols: number, rows: number, box: FrameBox): void {
+    this.cols = cols;
+    this.rows = rows;
+    this.camera.resizePlan(cols, rows, box, performance.now());
+    this.#asked = '';
+  }
+
   resize(screen: Screen, box: FrameBox): void {
     this.#screen = screen;
     this.#box = box;
@@ -246,7 +254,7 @@ export class MapSession {
 
   /** Kennung des Plans unter dem Rahmen: Ausschnitt und Einstellungen. */
   #key(): string {
-    return `${excerptKey(this.camera.excerpt)}|${JSON.stringify(this.#options)}`;
+    return `${excerptKey(this.camera.excerpt)}|${this.cols}x${this.rows}|${JSON.stringify(this.#options)}`;
   }
 
   #pxPerMm(): number {
@@ -395,12 +403,13 @@ export class MapSession {
    * auf echten Feldern.
    */
   #drawPlan(now: number, context: CanvasRenderingContext2D, lattice: Lattice, snap: number | null): void {
-    const size = boardSize(this.cols, this.rows);
-    const here = this.camera.moving ? '' : excerptKey(this.camera.excerpt);
+    const here = this.camera.moving ? '' : `${excerptKey(this.camera.excerpt)}|${this.cols}x${this.rows}`;
     const paint = (plan: Settled, alpha: number) => {
       const at = this.camera.planPlacement(plan.excerpt);
+      // Nach einem Größenwechsel liegt der alte Plan noch in seiner Größe darunter.
+      const size = boardSize(plan.plan.cols, plan.plan.rows);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
-      const image = excerptKey(plan.excerpt) === here ? plan.image.full : plan.image.bare;
+      const image = `${excerptKey(plan.excerpt)}|${plan.plan.cols}x${plan.plan.rows}` === here ? plan.image.full : plan.image.bare;
       context.globalAlpha = alpha;
       context.drawImage(image, round(at.x), round(at.y), size.width * at.pxPerMm, size.height * at.pxPerMm);
       context.globalAlpha = 1;
