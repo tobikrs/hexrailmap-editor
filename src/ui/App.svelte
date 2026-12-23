@@ -5,6 +5,7 @@
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
   import { Editor } from './editor.svelte.ts';
+  import EarlierDialog from './EarlierDialog.svelte';
   import ExampleDialog from './ExampleDialog.svelte';
   import FileMenu from './FileMenu.svelte';
   import GenerateDialog from './GenerateDialog.svelte';
@@ -16,14 +17,14 @@
   import { nextStep, type Preview } from './preview.ts';
   import PrintDialog from './PrintDialog.svelte';
   import StartView from './StartView.svelte';
-  import { download, loadAutosave, writeAutosave } from './storage.ts';
+  import { Autosave, download } from './storage.ts';
   import Toolbar from './Toolbar.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'example' | 'generate' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'earlier' | 'example' | 'generate' | 'print' | 'help' | null>(null);
   let hoverField = $state<string | null>(null);
   let preview = $state.raw<Preview | null>(null);
   let zoom = $state(1);
@@ -76,30 +77,53 @@
 
   onMount(async () => {
     try {
-      const plan = await loadAutosave();
+      const plan = await storage.load();
       if (plan) editor.restore(plan);
       else if (editor.plan === firstPlan) starting = true;
     } catch (error) {
       console.warn('Gesicherter Plan nicht lesbar', error);
-      const reason = error instanceof PlanFileError ? ` ${error.message}` : '';
+      const reason =
+        error instanceof PlanFileError
+          ? ` ${error.message} Er liegt weiter unter „Datei“ > „Frühere Pläne“.`
+          : '';
       editor.notify(`Der im Browser gesicherte Plan ließ sich nicht laden.${reason}`, 'error');
     }
     savedPlan = editor.plan;
     restored = true;
   });
 
-  // Kein $state: Nur `flush` liest es.
+  const storage = new Autosave();
+  // Kein $state: Nur `flush` und `leave` lesen es.
   let savedPlan = editor.plan;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Nie zwei Sicherungen zugleich, sonst hielte die zweite die erste für ein anderes Fenster. */
+  let writing = Promise.resolve();
 
-  async function flush(): Promise<void> {
+  function flush(): Promise<void> {
     clearTimeout(timer);
+    return (writing = writing.then(store));
+  }
+
+  /** Beim Verlassen der Seite bleibt keine Zeit mehr für `flush`. */
+  function leave(): void {
+    if (restored && editor.plan !== savedPlan) storage.writeNow(editor.plan, editor.replaced);
+  }
+
+  async function store(): Promise<void> {
     const { plan } = editor;
     if (!restored || plan === savedPlan) return;
+    const replaced = [...editor.replaced];
     try {
-      await writeAutosave(plan);
+      const foreign = await storage.write(plan, replaced);
+      editor.replaced.splice(0, replaced.length);
       savedPlan = plan;
       if (editor.plan === plan) autosave = 'saved';
+      if (foreign) {
+        editor.notify(
+          'Der Editor ist in zwei Fenstern offen, gesichert wird nur der letzte Stand. Der andere liegt unter „Datei“ > „Frühere Pläne“.',
+          'error',
+        );
+      }
     } catch (error) {
       console.warn('Automatisches Sichern fehlgeschlagen', error);
       if (autosave !== 'failed') {
@@ -201,7 +225,7 @@
 <svelte:window
   bind:innerWidth={windowWidth}
   {onkeydown}
-  onpagehide={() => void flush()}
+  onpagehide={leave}
   ondragover={(e) => {
     if (!e.dataTransfer?.types.includes('Files')) return;
     e.preventDefault();
@@ -225,6 +249,7 @@
       entries={[
         { label: 'Neuer Plan', run: () => (dialog = 'new') },
         { label: 'Datei öffnen', keys: 'Strg + O', run: () => fileInput.click() },
+        { label: 'Frühere Pläne', run: () => (dialog = 'earlier') },
         { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
       ]}
     />
@@ -380,6 +405,8 @@
 
 {#if dialog === 'new'}
   <NewPlanDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'earlier'}
+  <EarlierDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'example'}
   <ExampleDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'generate'}

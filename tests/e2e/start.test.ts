@@ -17,6 +17,7 @@ beforeEach(async () => {
   await app.page.evaluate(
     () =>
       new Promise<void>((resolve) => {
+        localStorage.clear();
         const request = indexedDB.deleteDatabase('keyval-store');
         request.onsuccess = request.onerror = request.onblocked = () => resolve();
       }),

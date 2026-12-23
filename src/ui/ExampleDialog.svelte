@@ -50,7 +50,7 @@
       </li>
     {/each}
   </ul>
-  <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
+  <p class="note">Der bisherige Plan bleibt unter „Datei“ > „Frühere Pläne“ erhalten.</p>
 </Dialog>
 
 <style>

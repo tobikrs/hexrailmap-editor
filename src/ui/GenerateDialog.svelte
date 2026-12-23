@@ -403,7 +403,7 @@
       <div class="below">
         {#if result}
           <label class="see">Echte Karte <input type="range" min="0" max="1" step="0.05" bind:value={see} /></label>
-          <span class="note">Der bisherige Plan lässt sich danach mit „Rückgängig“ zurückholen.</span>
+          <span class="note">Der bisherige Plan bleibt unter „Datei“ > „Frühere Pläne“ erhalten.</span>
         {:else if scaleOk}
           <span data-testid="massstab">
             {data || progress !== null ? '' : 'Karte ziehen und zoomen, bis der Rahmen passt.'}

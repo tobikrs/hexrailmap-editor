@@ -68,7 +68,7 @@
         {/each}
       </select>
     </label>
-    <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
+    <p class="note">Der bisherige Plan bleibt unter „Datei“ > „Frühere Pläne“ erhalten.</p>
     <footer>
       <button type="button" onclick={onclose}>Abbrechen</button>
       <button type="submit" class="primary" disabled={!size}>Plan anlegen</button>

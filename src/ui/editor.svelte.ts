@@ -48,6 +48,8 @@ export class Editor {
   mapOpacity = $state(0);
   /** Stand der zuletzt gespeicherten oder geladenen Datei. */
   filePlan = $state.raw<Plan | null>(null);
+  /** Seit dem letzten Sichern ersetzte Pläne; die Sicherung hebt sie auf und leert die Liste. */
+  replaced: Plan[] = [];
 
   readonly selectedPlace = $derived.by((): Place | undefined =>
     this.selection?.type === 'place'
@@ -91,6 +93,7 @@ export class Editor {
 
   /** Ganzer Plan als ein Schritt: neuer Plan, geladene Datei, Generator. */
   replace(plan: Plan, label: string): void {
+    this.replaced.push(this.plan);
     this.selection = null;
     this.ferryStart = null;
     this.run(replacePlan(plan, label));
