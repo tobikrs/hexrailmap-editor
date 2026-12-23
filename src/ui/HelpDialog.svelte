@@ -33,6 +33,7 @@
         ['Strg + Y', 'Wiederholen'],
         ['Entf', 'Auswahl löschen'],
         ['Escape', 'Abbrechen'],
+        ['G', 'Plan aus echter Karte erzeugen'],
         ['Strg + S', 'Als Datei speichern'],
         ['Strg + O', 'Datei öffnen'],
         ['Strg + P', 'Drucken'],

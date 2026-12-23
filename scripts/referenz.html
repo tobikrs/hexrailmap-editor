@@ -29,7 +29,7 @@
     <div id="plan"></div>
     <div id="map"></div>
     <script type="module">
-      import '/src/ui/fonts.ts';
+      import { registerFonts } from '/src/ui/fonts.ts';
       import { createBasemap, setMapView } from '/src/ui/basemap.ts';
       const box = document.getElementById('map');
       const map = createBasemap(box, { interactive: false });
@@ -47,6 +47,7 @@
         await document.fonts.ready;
         await new Promise((done) => (map.loaded() ? done() : map.once('idle', done)));
       };
+      await registerFonts();
       window.ready = true;
     </script>
   </body>

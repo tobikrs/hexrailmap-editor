@@ -11,14 +11,14 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
-import { replacePlan } from '../src/core/commands.ts';
 import { serializePlan } from '../src/core/file.ts';
-import { createPlan, planSize } from '../src/core/plan.ts';
+import { planSize } from '../src/core/plan.ts';
 import { countriesIn } from '../src/geo/borders.ts';
 import { generatePlan } from '../src/geo/generate/index.ts';
 import { DEFAULT_OPTIONS } from '../src/geo/generate/types.ts';
 import { loadGeoData, tileZoom } from '../src/geo/load.ts';
 import { frameRect } from '../src/geo/mercator.ts';
+import { planSources } from '../src/geo/sources.ts';
 import { buildScene } from '../src/render/scene.ts';
 import { shapesToSvg } from '../src/render/svg.ts';
 import { cachedServices } from './node-services.ts';
@@ -48,7 +48,12 @@ for (const region of regions) {
   const loaded = performance.now();
   const { plan: raw, stats, notes } = generatePlan(data, DEFAULT_OPTIONS);
   const finished = performance.now();
-  const plan = replacePlan({ ...raw, title: region.title }).apply(createPlan(3, 3));
+  const plan = {
+    ...raw,
+    title: region.title,
+    sources: planSources(region, { elevation: true, borders: false }),
+    geo: { lat: region.lat, lon: region.lon, metersPerField: region.metersPerField },
+  };
   console.log(
     [
       `\n${region.title} (Zoom ${tileZoom(region)}, laden ${Math.round(loaded - begin)} ms, rechnen ${Math.round(finished - loaded)} ms)`,

@@ -17,6 +17,7 @@
   import { canCarryRiver, terrainAt } from '../core/plan.ts';
   import { buildScene, ferryPoints } from '../render/scene.ts';
   import { shapesToSvg } from '../render/svg.ts';
+  import Basemap from './Basemap.svelte';
   import type { Editor } from './editor.svelte.ts';
   import { startDrag } from './pointer.ts';
 
@@ -272,6 +273,15 @@
 <svelte:window {onkeydown} {onkeyup} onblur={() => (spaceHeld = false)} />
 
 <div class="canvas" bind:clientWidth={width} bind:clientHeight={height}>
+  {#if editor.plan.geo && editor.mapOpacity > 0}
+    <Basemap
+      frame={{ ...editor.plan.geo, cols: editor.plan.cols, rows: editor.plan.rows }}
+      {view}
+      {width}
+      {height}
+      onproblem={(text) => editor.notify(text, 'error')}
+    />
+  {/if}
   <!-- Die Karte wird mit Zeiger und Tastenkürzeln bedient; alle Orte stehen zusätzlich in der Liste. -->
   <svg
     bind:this={svg}
@@ -287,7 +297,7 @@
     {onpointerleave}
     oncontextmenu={(e) => e.preventDefault()}
   >
-    <g class="map">{@html scene}</g>
+    <g class="map" opacity={editor.plan.geo ? 1 - editor.mapOpacity : 1}>{@html scene}</g>
     <g class="overlay" stroke-width={2 / view.scale}>
       {#each highlighted as field (field)}
         <polygon points={outline(field)} class="hover" />
@@ -323,6 +333,7 @@
     background: #cfcabb;
   }
   svg {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;

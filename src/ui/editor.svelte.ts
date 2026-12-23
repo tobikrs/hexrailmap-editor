@@ -42,6 +42,8 @@ export class Editor {
   reveal = $state.raw<{ field: FieldKey } | null>(null);
   /** Zählt hoch, wenn die Karte neu eingepasst werden soll. */
   fitRequest = $state(0);
+  /** Wie stark die echte Karte durchscheint, 0..1. Wirkt nur bei Plänen mit Geo-Bezug. */
+  mapOpacity = $state(0);
   /** Stand der zuletzt gespeicherten oder geladenen Datei. */
   filePlan = $state.raw<Plan | null>(null);
 

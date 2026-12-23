@@ -2,6 +2,7 @@
  * Erzeugt aus Geodaten einen Spielplan. Reine Rechnung ohne Netz, Browser und Zufall:
  * Gleiche Daten und Einstellungen ergeben denselben Plan.
  */
+import { replacePlan } from '../../core/commands.ts';
 import type { Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
 import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../core/plan.ts';
@@ -150,6 +151,8 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
   }
   plan = { ...plan, places: numberPlaces(toPlaces(board, towns, specials)) };
+  // Dieselben Regeln wie im Editor, etwa Häfen an Fährenden ohne Ort.
+  plan = replacePlan(plan).apply(plan);
 
   if (towns.length < options.towns) {
     notes.push(

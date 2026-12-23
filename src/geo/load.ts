@@ -85,7 +85,9 @@ export async function loadGeoData(
 
   const total = mainTiles.length + middleTiles.length + wideTiles.length + heightTiles.length;
   let done = 0;
-  const step = () => onProgress?.(Math.min(1, ++done / total));
+  const step = () => {
+    if (!signal?.aborted) onProgress?.(Math.min(1, ++done / total));
+  };
   const limit = limiter(PARALLEL_REQUESTS);
 
   const vector = (tile: TileId): Promise<TileBytes> =>

@@ -101,6 +101,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
   }
 
   // Abkürzungen zwischen Orten, die an Land weit auseinanderliegen.
+  const landingField = new Map(landings.map((l) => [l.node, l.field]));
   const ends = landings.filter((l) => l.penalty === 0 && connected.has(massOf[l.field]!));
   for (;;) {
     if (ferries.length >= MAX_FERRIES) break;
@@ -112,7 +113,11 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     let best: { a: number; b: number; saved: number } | null = null;
     for (const start of ends) {
       const byLand = fieldDistances(board, [start.field], (f) => canBuildOn(plan.terrain[f]), existing);
-      const reach = networkDistances(start.node, nodes, links);
+      // Hinter einem anderen Hafen endet die Fahrt: Von dort fährt eine eigene Linie weiter.
+      const reach = networkDistances(start.node, nodes, links, (node) => {
+        const stop = landingField.get(node);
+        return stop !== undefined && stop !== start.field;
+      });
       for (const end of ends) {
         if (end.field <= start.field) continue;
         const length = (reach.get(end.node) ?? Infinity) / HEX_MM;
@@ -201,10 +206,16 @@ function findLandings(
   return landings;
 }
 
-function networkDistances(start: number, nodes: readonly Point[], links: readonly Set<number>[]) {
+function networkDistances(
+  start: number,
+  nodes: readonly Point[],
+  links: readonly Set<number>[],
+  stopAt: (node: number) => boolean,
+) {
   const found = new Map([[start, 0]]);
   const queue = [start];
   for (const id of queue) {
+    if (stopAt(id)) continue;
     for (const other of links[id]!) {
       const total = found.get(id)! + distance(nodes[id]!, nodes[other]!);
       if (total >= (found.get(other) ?? Infinity) - 1e-9) continue;

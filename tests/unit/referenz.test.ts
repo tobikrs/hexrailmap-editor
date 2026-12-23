@@ -79,10 +79,9 @@ describe.each(REGIONS)('$title', ({ id }) => {
 
   test('ist im Editor unverändert gültig', async () => {
     const { plan } = await generate(id);
-    const settled = replacePlan(plan).apply(createPlan(3, 3));
-    expect(settled.rivers.size).toBe(plan.rivers.size);
-    expect(brokenFerries(settled)).toEqual([]);
-    expect(parsePlan(serializePlan(settled))).toEqual(settled);
+    expect(replacePlan(plan).apply(createPlan(3, 3))).toBe(plan);
+    expect(brokenFerries(plan)).toEqual([]);
+    expect(parsePlan(serializePlan(plan))).toEqual(plan);
 
     const towns = plan.places.filter((p) => p.kind === 'town').map((p) => p.number);
     expect(new Set(towns).size).toBe(towns.length);

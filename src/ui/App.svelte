@@ -4,6 +4,7 @@
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
   import { Editor } from './editor.svelte.ts';
+  import GenerateDialog from './GenerateDialog.svelte';
   import HelpDialog from './HelpDialog.svelte';
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
@@ -17,7 +18,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'generate' | 'print' | 'help' | null>(null);
   let hoverField = $state<string | null>(null);
   let zoom = $state(1);
   let restored = $state(false);
@@ -126,6 +127,7 @@
       if (editor.tool !== 'fill') editor.setTool('brush');
     } else if (key === '#') editor.brushSize = editor.brushSize === 1 ? 3 : 1;
     else if (key === '?') dialog = 'help';
+    else if (key === 'g') dialog = 'generate';
     else if (key === '0') canvas?.fit();
     else if (key === '+' || key === '=') canvas?.zoomBy(1.25);
     else if (key === '-') canvas?.zoomBy(0.8);
@@ -199,6 +201,7 @@
     </div>
     <span class="space"></span>
     <button type="button" onclick={() => (dialog = 'new')}>Neu</button>
+    <button type="button" title="Plan aus echter Karte erzeugen (G)" onclick={() => (dialog = 'generate')}>Erzeugen</button>
     <button type="button" onclick={() => fileInput.click()}>Öffnen</button>
     <button type="button" onclick={save}>Speichern</button>
     <button type="button" class="primary" onclick={openPrint}>Drucken</button>
@@ -227,6 +230,12 @@
         ><Icon name="fit" /></button
       >
     </div>
+    {#if editor.plan.geo}
+      <label class="backdrop">
+        Echte Karte
+        <input type="range" min="0" max="1" step="0.05" bind:value={editor.mapOpacity} />
+      </label>
+    {/if}
     {#if editor.message}
       <div class="message {editor.message.kind}" role={editor.message.kind === 'error' ? 'alert' : 'status'}>
         <span>{editor.message.text}</span>
@@ -254,6 +263,8 @@
 
 {#if dialog === 'new'}
   <NewPlanDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'generate'}
+  <GenerateDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}
@@ -337,6 +348,24 @@
     min-width: 3.2rem;
     text-align: center;
     font-variant-numeric: tabular-nums;
+  }
+  .backdrop {
+    position: absolute;
+    bottom: 0.8rem;
+    left: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .backdrop input {
+    width: 8rem;
+    padding: 0;
+    border: 0;
+    accent-color: var(--accent);
   }
   .message {
     position: absolute;

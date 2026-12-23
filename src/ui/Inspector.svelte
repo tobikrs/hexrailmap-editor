@@ -145,6 +145,12 @@
     {@render list(`Orte (${towns.length} von 36)`, towns)}
     {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
   </section>
+  {#if editor.plan.sources?.length}
+    <details>
+      <summary>Quellen der Kartendaten</summary>
+      {#each editor.plan.sources as source (source)}<p>{source}</p>{/each}
+    </details>
+  {/if}
 </aside>
 
 <style>
@@ -162,6 +168,16 @@
     min-height: 0;
     overflow-y: auto;
     border: 0;
+  }
+  details {
+    max-height: 40%;
+    padding: 0.5rem 0.9rem;
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+  summary {
+    cursor: pointer;
   }
   h2 {
     margin: 0;

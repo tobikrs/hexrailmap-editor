@@ -1,0 +1,562 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { boardSize, DEFAULT_COLS, DEFAULT_ROWS, HEX_MM, type Point } from '../core/hex.ts';
+  import { MAX_COLS, MAX_ROWS, MIN_SIZE } from '../core/plan.ts';
+  import { countriesIn, type WorldAtlas } from '../geo/borders.ts';
+  import { generatePlan, type Generated } from '../geo/generate/index.ts';
+  import { DEFAULT_OPTIONS, type GeoData } from '../geo/generate/types.ts';
+  import { GeoLoadError, loadGeoData } from '../geo/load.ts';
+  import { lonLatToWorld, parallelLength, worldToLonLat, type Frame } from '../geo/mercator.ts';
+  import { searchPlaces, type SearchHit } from '../geo/search.ts';
+  import { planSources, SEARCH_SOURCE } from '../geo/sources.ts';
+  import { buildScene } from '../render/scene.ts';
+  import { shapesToSvg } from '../render/svg.ts';
+  import type { MapLibre } from './basemap.ts';
+  import { browserServices, loadAtlas } from './browser-services.ts';
+  import Dialog from './Dialog.svelte';
+  import type { Editor } from './editor.svelte.ts';
+
+  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+
+  const MIN_FIELD = 100;
+  const MAX_FIELD = 100_000;
+  /** Freier Rand um den Rahmen in Bildpunkten. */
+  const FRAME_GAP = 26;
+
+  // Ausschnitt: beginnt beim Ort des aktuellen Plans, sonst mit Deutschland.
+  // svelte-ignore state_referenced_locally
+  const start = editor.plan.geo ?? { lat: 51.2, lon: 10.3, metersPerField: 38_000 };
+  let center = $state.raw<Point>(lonLatToWorld(start.lon, start.lat));
+  let metersPerField = $state(start.metersPerField);
+  let cols = $state<number | null>(DEFAULT_COLS);
+  let rows = $state<number | null>(DEFAULT_ROWS);
+
+  let title = $state('');
+  let hills = $state(DEFAULT_OPTIONS.hillShare * 100);
+  let rivers = $state(DEFAULT_OPTIONS.riverDensity);
+  let towns = $state(DEFAULT_OPTIONS.towns);
+  let abroad = $state(false);
+  let home = $state<string[]>([]);
+  let atlas = $state.raw<WorldAtlas | null>(null);
+
+  let query = $state('');
+  let hits = $state.raw<SearchHit[] | null>(null);
+  let searching = $state(false);
+  let error = $state('');
+  let progress = $state<number | null>(null);
+  let controller: AbortController | null = null;
+
+  /** Geladene Daten; solange sie da sind, ist der Ausschnitt fest und die Regler wirken sofort. */
+  let data = $state.raw<{ frame: Frame; geo: GeoData } | null>(null);
+  let result = $state.raw<Generated | null>(null);
+  /** Durchscheinen der echten Karte in der Vorschau, 0..1. */
+  let see = $state(0);
+
+  let box: HTMLDivElement;
+  let boxWidth = $state(0);
+  let boxHeight = $state(0);
+  let map = $state.raw<MapLibre | null>(null);
+  let mapProblem = $state('');
+
+  const valid = (n: number | null, max: number): n is number =>
+    n !== null && Number.isInteger(n) && n >= MIN_SIZE && n <= max;
+  const sizeOk = $derived(valid(cols, MAX_COLS) && valid(rows, MAX_ROWS));
+  const board = $derived(
+    sizeOk ? boardSize(cols!, rows!) : boardSize(DEFAULT_COLS, DEFAULT_ROWS),
+  );
+  /** Bildpunkte je Planmillimeter: Der Rahmen füllt die Kartenfläche. */
+  const pxPerMm = $derived(
+    Math.max(
+      0.1,
+      Math.min((boxWidth - 2 * FRAME_GAP) / board.width, (boxHeight - 2 * FRAME_GAP) / board.height),
+    ),
+  );
+  const frame = $derived.by((): Frame => {
+    const { lat, lon } = worldToLonLat(center);
+    return { lat, lon, metersPerField, cols: cols ?? DEFAULT_COLS, rows: rows ?? DEFAULT_ROWS };
+  });
+  const scaleOk = $derived(metersPerField >= MIN_FIELD && metersPerField <= MAX_FIELD);
+  const countries = $derived(abroad && atlas ? countriesIn(atlas, frame) : []);
+  const chosen = $derived(home.filter((id) => countries.some((c) => c.id === id)));
+  const ready = $derived(sizeOk && scaleOk && (!abroad || chosen.length > 0));
+  const preview = $derived(result && shapesToSvg(buildScene(result.plan)));
+
+  const length = (meters: number): string =>
+    meters >= 1000
+      ? `${(meters / 1000).toLocaleString('de-DE', { maximumFractionDigits: meters < 10_000 ? 1 : 0 })} km`
+      : `${Math.round(meters)} m`;
+
+  onMount(() => {
+    let gone = false;
+    let created: MapLibre | null = null;
+    void (async () => {
+      try {
+        const { createBasemap, getMapView, setMapView } = await import('./basemap.ts');
+        if (gone) return;
+        created = createBasemap(box, {
+          interactive: true,
+          onError: () => (mapProblem = 'Teile der Karte ließen sich nicht laden.'),
+        });
+        created.on('move', () => {
+          if (!syncing) readView(getMapView(created!));
+        });
+        setView = setMapView;
+        map = created;
+      } catch (reason) {
+        console.warn('Karte nicht verfügbar', reason);
+        mapProblem = 'Dieser Browser kann die echte Karte nicht zeigen. Suche und Erzeugen gehen trotzdem.';
+      }
+    })();
+    return () => {
+      gone = true;
+      controller?.abort();
+      created?.remove();
+    };
+  });
+
+  function readView(view: { center: Point; worldPerPixel: number }): void {
+    center = view.center;
+    const { lat } = worldToLonLat(view.center);
+    metersPerField = view.worldPerPixel * pxPerMm * HEX_MM * parallelLength(lat);
+  }
+
+  // Karte folgt dem Zustand: nach Suche, Größenänderung und beim Start.
+  let setView: typeof import('./basemap.ts').setMapView;
+  /** Zählt hoch, wenn die Karte an eine neue Stelle springen soll. */
+  let jump = $state(0);
+  let shown = '';
+  /** Eigene Sprünge stehen schon im Zustand und werden nicht zurückgelesen. */
+  let syncing = false;
+  $effect(() => {
+    if (!map || boxWidth === 0) return;
+    const { lat } = worldToLonLat(center);
+    const worldPerPixel = metersPerField / HEX_MM / parallelLength(lat) / pxPerMm;
+    const target = `${boxWidth},${boxHeight},${pxPerMm},${jump}`;
+    if (target === shown) return;
+    shown = target;
+    syncing = true;
+    map.resize();
+    setView(map, center, worldPerPixel);
+    syncing = false;
+  });
+
+  // In der Vorschau steht der Ausschnitt fest.
+  $effect(() => {
+    if (!map) return;
+    const handlers = [map.dragPan, map.scrollZoom, map.doubleClickZoom, map.touchZoomRotate, map.keyboard, map.boxZoom];
+    for (const handler of handlers) data || progress !== null ? handler.disable() : handler.enable();
+  });
+
+  async function search(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (!query.trim() || searching) return;
+    searching = true;
+    error = '';
+    hits = null;
+    try {
+      hits = await searchPlaces(query.trim(), browserServices);
+    } catch (reason) {
+      error = message(reason);
+    } finally {
+      searching = false;
+    }
+  }
+
+  function goTo(hit: SearchHit): void {
+    center = lonLatToWorld(hit.lon, hit.lat);
+    if (hit.size) {
+      // Der Ort füllt den Rahmen mit etwas Umland.
+      const across = Math.max(hit.size.width / board.width, hit.size.height / board.height) * HEX_MM;
+      metersPerField = Math.max(MIN_FIELD, Math.min(MAX_FIELD, across * 1.15));
+    } else metersPerField = 1000;
+    title = hit.name;
+    hits = null;
+    jump++;
+  }
+
+  async function load(): Promise<void> {
+    const wanted = frame;
+    error = '';
+    progress = 0;
+    const current = (controller = new AbortController());
+    try {
+      const geo = await loadGeoData(wanted, browserServices, {
+        signal: current.signal,
+        onProgress: (value) => {
+          if (controller === current) progress = value;
+        },
+      });
+      data = { frame: wanted, geo };
+    } catch (reason) {
+      if (!current.signal.aborted) error = message(reason);
+      // Nach einem Fehler laufen sonst die übrigen Anfragen weiter.
+      current.abort();
+    } finally {
+      progress = null;
+      controller = null;
+    }
+  }
+
+  // Neu berechnen, sobald Daten da sind oder ein Regler sich ändert; kurz warten, solange er sich bewegt.
+  $effect(() => {
+    if (!data || (abroad && chosen.length === 0)) return;
+    const { geo, frame: used } = data;
+    const options = {
+      ...DEFAULT_OPTIONS,
+      hillShare: hills / 100,
+      riverDensity: rivers,
+      towns,
+      home: abroad ? chosen : null,
+    };
+    const borders = abroad ? countries : [];
+    const timer = setTimeout(
+      () => {
+        try {
+          const made = generatePlan({ ...geo, countries: borders }, options);
+          const { lat, lon, metersPerField } = used;
+          result = {
+            ...made,
+            plan: {
+              ...made.plan,
+              geo: { lat, lon, metersPerField },
+              sources: planSources(used, {
+                elevation: geo.elevation !== null,
+                borders: borders.length > 0,
+              }),
+            },
+          };
+        } catch (reason) {
+          console.warn('Plan nicht erzeugt', reason);
+          error = 'Aus diesem Ausschnitt ließ sich kein Plan erzeugen. Bitte einen anderen wählen.';
+          back();
+        }
+      },
+      untrack(() => result) ? 150 : 0,
+    );
+    return () => clearTimeout(timer);
+  });
+
+  function back(): void {
+    data = null;
+    result = null;
+  }
+
+  function apply(): void {
+    if (!result) return;
+    editor.replace({ ...result.plan, title: title.trim() }, 'Plan erzeugen');
+    editor.filePlan = null;
+    editor.notify('Plan erzeugt. Du kannst jetzt alles von Hand ändern.');
+    onclose();
+  }
+
+  async function toggleAbroad(): Promise<void> {
+    if (!abroad || atlas) return;
+    try {
+      atlas = await loadAtlas();
+    } catch (reason) {
+      error = message(reason);
+      abroad = false;
+    }
+  }
+
+  const message = (reason: unknown): string => {
+    console.warn('Abruf fehlgeschlagen', reason);
+    return reason instanceof GeoLoadError ? reason.message : 'Das hat nicht geklappt. Bitte erneut versuchen.';
+  };
+</script>
+
+<Dialog title="Plan aus echter Karte erzeugen" width="78rem" {onclose}>
+  <div class="body">
+    <div class="settings">
+      {#if !data}
+        <form class="search" onsubmit={search}>
+          <label for="ortssuche">Ort suchen</label>
+          <div>
+            <input id="ortssuche" type="text" bind:value={query} autocomplete="off" placeholder="z. B. Hamburg" />
+            <button type="submit" disabled={searching || !query.trim()}>{searching ? 'Sucht …' : 'Suchen'}</button>
+          </div>
+        </form>
+        {#if hits}
+          <ul class="hits" aria-label="Treffer">
+            {#each hits as hit, i (i)}
+              <li>
+                <button type="button" onclick={() => goTo(hit)}>
+                  {hit.name}{#if hit.detail}<small>{hit.detail}</small>{/if}
+                </button>
+              </li>
+            {:else}
+              <li class="note">Kein Ort gefunden.</li>
+            {/each}
+          </ul>
+        {/if}
+      {/if}
+
+      <label>Titel <input type="text" bind:value={title} maxlength="60" autocomplete="off" /></label>
+      <div class="pair">
+        <label>
+          Spalten <input type="number" bind:value={cols} min={MIN_SIZE} max={MAX_COLS} disabled={!!data || progress !== null} />
+        </label>
+        <label>
+          Zeilen <input type="number" bind:value={rows} min={MIN_SIZE} max={MAX_ROWS} disabled={!!data || progress !== null} />
+        </label>
+      </div>
+      {#if !sizeOk}
+        <p class="warning">Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.</p>
+      {/if}
+
+      <label class="slider">
+        <span>Hügel <b>{hills} %</b></span>
+        <input type="range" min="0" max="35" bind:value={hills} />
+      </label>
+      <label class="slider">
+        <span>Flüsse <b>{rivers === 0 ? 'keine' : `${Math.round(rivers * 100)} %`}</b></span>
+        <input type="range" min="0" max="2" step="0.25" bind:value={rivers} />
+      </label>
+      <label class="slider">
+        <span>Orte <b>{towns}</b></span>
+        <input type="range" min="6" max="36" bind:value={towns} />
+      </label>
+
+      <label class="check">
+        <input type="checkbox" bind:checked={abroad} onchange={toggleAbroad} /> Ausland abgrenzen
+      </label>
+      {#if abroad}
+        <fieldset>
+          <legend>Welche Länder gehören zum Spielfeld?</legend>
+          {#each countries as country (country.id)}
+            <label class="check"><input type="checkbox" value={country.id} bind:group={home} /> {country.name}</label>
+          {:else}
+            <p class="note">{atlas ? 'In diesem Ausschnitt liegt kein Land.' : 'Lädt Ländergrenzen …'}</p>
+          {/each}
+        </fieldset>
+        <p class="note">Grenzen nach Natural Earth, faktischer Stand. Jedes Feld lässt sich später ändern.</p>
+      {/if}
+
+      {#if error}<p class="warning" role="alert">{error}</p>{/if}
+      {#if result}
+        <p data-testid="ergebnis">
+          {result.stats.towns} Orte, {result.stats.specials} Sonderziele, {result.stats.ferries}
+          {result.stats.ferries === 1 ? 'Fähre' : 'Fähren'}, {Math.round(result.stats.hillShare * 100)} % Hügel
+        </p>
+        {#each result.notes as note (note)}<p class="warning">{note}</p>{/each}
+      {/if}
+
+      <div class="actions">
+        {#if result}
+          <button type="button" class="primary" onclick={apply} disabled={abroad && chosen.length === 0}>In den Editor übernehmen</button>
+          <button type="button" onclick={back}>Anderer Ausschnitt</button>
+          <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
+        {:else if progress !== null || data}
+          <progress value={data ? 1 : progress} aria-label="Kartendaten laden"></progress>
+          <button type="button" onclick={() => (data ? back() : controller?.abort())}>Abbrechen</button>
+        {:else}
+          <button type="button" class="primary" onclick={load} disabled={!ready}>Plan erzeugen</button>
+          {#if abroad && atlas && chosen.length === 0}
+            <p class="note">Wähle mindestens ein Land.</p>
+          {/if}
+        {/if}
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="map" bind:clientWidth={boxWidth} bind:clientHeight={boxHeight}>
+        <div class="basemap" bind:this={box}></div>
+        <div
+          class="frame"
+          data-testid="rahmen"
+          style:width="{board.width * pxPerMm}px"
+          style:height="{board.height * pxPerMm}px"
+        >
+          {#if result && preview}
+            <svg viewBox="0 0 {board.width} {board.height}" style:opacity={1 - see} data-testid="vorschau" role="img" aria-label="Vorschau des Plans">
+              {@html preview}
+            </svg>
+          {/if}
+        </div>
+      </div>
+      <div class="below">
+        {#if result}
+          <label class="see">Echte Karte <input type="range" min="0" max="1" step="0.05" bind:value={see} /></label>
+        {:else if scaleOk}
+          <span data-testid="massstab">
+            Ein Feld ist {length(metersPerField)} breit, der Plan zeigt {length((board.width / HEX_MM) * metersPerField)} ×
+            {length((board.height / HEX_MM) * metersPerField)}.
+          </span>
+        {:else}
+          <span class="warning">
+            Ein Feld wäre {length(metersPerField)} breit. Möglich sind 100 m bis 100 km: bitte {metersPerField > MAX_FIELD
+              ? 'hineinzoomen'
+              : 'herauszoomen'}.
+          </span>
+        {/if}
+        {#if mapProblem}<span class="warning">{mapProblem}</span>{/if}
+        <small>{SEARCH_SOURCE}</small>
+      </div>
+    </div>
+  </div>
+</Dialog>
+
+<style>
+  .body {
+    display: grid;
+    grid-template-columns: 17rem 1fr;
+    gap: 1.2rem;
+    padding: 0.6rem 1.2rem 1.2rem;
+  }
+  .settings {
+    max-height: calc(100vh - 8rem);
+    padding: 0 0.3rem 0.3rem 0;
+    overflow-y: auto;
+  }
+  label {
+    display: block;
+    margin-top: 0.7rem;
+  }
+  label:not(.check, .see) > input,
+  .search input {
+    display: block;
+    width: 100%;
+    margin-top: 0.2rem;
+  }
+  .search label {
+    margin-top: 0;
+  }
+  .search div {
+    display: flex;
+    align-items: end;
+    gap: 0.4rem;
+  }
+  .search input {
+    min-width: 0;
+  }
+  .hits {
+    margin: 0.4rem 0 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    list-style: none;
+  }
+  .hits button {
+    width: 100%;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .hits small {
+    display: block;
+    color: var(--muted);
+  }
+  .hits .note {
+    margin: 0;
+    padding: 0.4rem 0.7rem;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+  }
+  .slider span {
+    display: flex;
+    justify-content: space-between;
+  }
+  .slider b {
+    font-weight: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type='range'] {
+    padding: 0;
+    border: 0;
+    accent-color: var(--accent);
+  }
+  input[type='checkbox'] {
+    accent-color: var(--accent);
+  }
+  fieldset {
+    margin: 0.4rem 0 0;
+    padding: 0 0 0 0.2rem;
+    border: 0;
+  }
+  fieldset .check {
+    margin-top: 0.2rem;
+  }
+  legend {
+    padding: 0;
+    color: var(--muted);
+  }
+  .note {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  p {
+    margin: 0.7rem 0 0;
+    line-height: 1.4;
+  }
+  .warning {
+    color: var(--error);
+  }
+  .actions {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .actions button {
+    padding: 0.55rem;
+  }
+  progress {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .stage {
+    min-width: 0;
+  }
+  .map {
+    position: relative;
+    height: min(41rem, calc(100vh - 11rem));
+    overflow: hidden;
+    border-radius: 5px;
+    background: #cfcabb;
+  }
+  .basemap {
+    position: absolute;
+    inset: 0;
+    font-size: 12px;
+  }
+  .frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 1px;
+    outline: 3px solid var(--accent);
+    /* Außerhalb des Rahmens abgedunkelt. */
+    box-shadow: 0 0 0 200rem rgb(35 32 27 / 0.3);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  .frame svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    font-family: 'Fira Sans', sans-serif;
+    font-kerning: none;
+    font-variant-ligatures: none;
+  }
+  .below {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1rem;
+    min-height: 2.2rem;
+    padding-top: 0.4rem;
+  }
+  .below small {
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .see {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+  }
+</style>

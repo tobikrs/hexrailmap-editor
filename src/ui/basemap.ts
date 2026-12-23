@@ -1,10 +1,16 @@
 /** Echte Karte mit MapLibre. Wird erst geladen, wenn sie gebraucht wird. */
-import { Map as MapLibre, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import {
+  AttributionControl,
+  Map as MapLibre,
+  setWorkerUrl,
+  type ControlPosition,
+  type StyleSpecification,
+} from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '../core/hex.ts';
 import { ELEVATION_URL, TILEJSON_URL } from '../geo/load.ts';
-import { worldToLonLat } from '../geo/mercator.ts';
+import { lonLatToWorld, worldToLonLat } from '../geo/mercator.ts';
 
 setWorkerUrl(workerUrl);
 
@@ -126,6 +132,8 @@ const STYLE: StyleSpecification = {
 export interface MapOptions {
   /** Karte mit Maus und Tasten bedienbar. */
   interactive: boolean;
+  /** Ecke der Quellenangabe. */
+  sources?: ControlPosition;
   onError?: () => void;
 }
 
@@ -137,15 +145,15 @@ export function createBasemap(container: HTMLElement, options: MapOptions): MapL
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
-    // Der Rahmen darf überall hin; Weltkopien stören dabei nicht.
     maxPitch: 0,
     fadeDuration: 0,
-    attributionControl: { compact: false },
+    attributionControl: false,
     locale: {
       'AttributionControl.ToggleAttribution': 'Quellen anzeigen',
       'Map.Title': 'Echte Karte',
     },
   });
+  map.addControl(new AttributionControl({ compact: false }), options.sources ?? 'bottom-right');
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   map.on('error', () => options.onError?.());
@@ -158,7 +166,10 @@ export function setMapView(map: MapLibre, center: Point, worldPerPixel: number):
   map.jumpTo({ center: [lon, lat], zoom: Math.log2(1 / (WORLD_PX * worldPerPixel)) });
 }
 
-/** Weltbreite je Bildpunkt der aktuellen Ansicht. */
-export const worldPerPixel = (map: MapLibre): number => 1 / (WORLD_PX * 2 ** map.getZoom());
+/** Mitte und Weltbreite je Bildpunkt der aktuellen Ansicht. */
+export function getMapView(map: MapLibre): { center: Point; worldPerPixel: number } {
+  const { lng, lat } = map.getCenter();
+  return { center: lonLatToWorld(lng, lat), worldPerPixel: 1 / (WORLD_PX * 2 ** map.getZoom()) };
+}
 
 export type { MapLibre };
