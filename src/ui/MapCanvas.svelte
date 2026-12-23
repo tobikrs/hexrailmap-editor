@@ -38,8 +38,6 @@
     zoom: number;
     /** Wo die Auswahl auf dem Bildschirm steht, für Eigenschaften direkt daneben. */
     anchor?: Anchor | null;
-    /** Rechtsklick ohne Ziehen. Ohne Angabe tut er nichts. */
-    onmenu?: ((at: Point) => void) | undefined;
   }
   let {
     editor,
@@ -50,7 +48,6 @@
     preview = $bindable(),
     zoom = $bindable(),
     anchor = $bindable(null),
-    onmenu,
   }: Props = $props();
 
   /** Bildpunkte je Millimeter in CSS (96 dpi). */
@@ -169,8 +166,6 @@
 
   let drag: ReturnType<typeof startDrag> = null;
   let panFrom: { x: number; y: number; view: Point } | null = null;
-  /** Rechtsklick, der noch kein Ziehen geworden ist. */
-  let menuAt: Point | null = null;
 
   function onpointerdown(event: PointerEvent): void {
     if (event.button > 2 || drag || panFrom) return;
@@ -183,7 +178,6 @@
       drag = startDrag(editor, pointer, event.shiftKey || event.altKey);
     }
     dragging = drag !== null;
-    menuAt = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
     if (!drag) {
       panFrom = { x: event.clientX, y: event.clientY, view: { x: view.x, y: view.y } };
       panning = true;
@@ -192,7 +186,6 @@
 
   function onpointermove(event: PointerEvent): void {
     if (panFrom) {
-      if (menuAt && Math.hypot(event.clientX - menuAt.x, event.clientY - menuAt.y) > 4) menuAt = null;
       setView(
         panFrom.view.x - (event.clientX - panFrom.x) / view.scale,
         panFrom.view.y - (event.clientY - panFrom.y) / view.scale,
@@ -208,8 +201,6 @@
   }
 
   function onpointerup(): void {
-    if (menuAt) onmenu?.(menuAt);
-    menuAt = null;
     panFrom = null;
     panning = false;
     dragging = false;
@@ -449,7 +440,6 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: var(--canvas, var(--desk));
   }
   /* Die Quellenangabe der echten Karte darf unter keiner Leiste verschwinden. */
   .canvas :global(.maplibregl-ctrl-bottom-left) {
@@ -460,12 +450,10 @@
     position: absolute;
     top: 0;
     left: 0;
-    box-shadow: var(--sheet-shadow, none);
+    box-shadow: var(--sheet-shadow);
   }
   .paper {
     fill: var(--paper);
-    stroke: var(--sheet-line, var(--line));
-    vector-effect: non-scaling-stroke;
   }
   svg {
     position: relative;
@@ -530,12 +518,12 @@
     stroke: var(--muted);
   }
   .selected {
-    stroke: var(--select, var(--accent));
+    stroke: var(--select);
     stroke-width: 2.5;
   }
   .handle {
-    fill: var(--handle, var(--paper));
-    stroke: var(--select, var(--accent));
+    fill: var(--paper);
+    stroke: var(--select);
     stroke-width: 1.5;
   }
 </style>

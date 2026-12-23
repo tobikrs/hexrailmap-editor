@@ -3,10 +3,9 @@
   import Dialog from './Dialog.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
-  /** `search`: Die Oberfläche hat ein Such- und Befehlsfeld. */
-  let { search = false, onclose }: { search?: boolean; onclose: () => void } = $props();
+  let { onclose }: { onclose: () => void } = $props();
 
-  const groups = $derived<{ title: string; rows: [string, string][] }[]>([
+  const groups: { title: string; rows: [string, string][] }[] = [
     { title: 'Werkzeuge', rows: TOOLS.map((t) => [t.key, t.title]) },
     {
       title: 'Gelände',
@@ -39,11 +38,11 @@
         ['Strg + S', 'Als Datei speichern'],
         ['Strg + O', 'Datei öffnen'],
         ['Strg + P', 'Drucken'],
-        ...(search ? [['/ oder Strg + K', 'Suchen und Befehle'] as [string, string]] : []),
+        ['/ oder Strg + K', 'Suchen und Befehle'],
         ['?', 'Diese Übersicht'],
       ],
     },
-  ]);
+  ];
 </script>
 
 <Dialog title="Tastenkürzel" width="46rem" {onclose}>

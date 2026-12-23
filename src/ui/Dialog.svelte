@@ -42,10 +42,18 @@
     max-width: calc(100vw - 2 * var(--s4));
     max-height: calc(100vh - 2 * var(--s4));
     padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
+    border: 0;
+    border-radius: 22px;
     background: var(--bar);
     color: var(--ink);
+    box-shadow: 0 40px 100px -10px rgb(22 22 26 / 0.45);
+    animation: arrive 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
   }
   dialog[open] {
     display: flex;
@@ -57,7 +65,9 @@
   h2 {
     flex: none;
     padding: var(--s4) 3.5rem var(--s3) var(--s5);
-    font-size: var(--text-l);
+    font-family: var(--font-voice);
+    font-size: 1.5rem;
+    font-weight: 400;
     line-height: 1.2;
   }
   .body {

@@ -10,7 +10,7 @@
   import ExampleDialog from './ExampleDialog.svelte';
   import GenerateDialog from './GenerateDialog.svelte';
   import HelpDialog from './HelpDialog.svelte';
-  import { LAYOUTS, layoutFromUrl, layoutToUrl, type LayoutId } from './layouts/index.ts';
+  import Lotse from './layouts/Lotse.svelte';
   import MapCanvas from './MapCanvas.svelte';
   import NewPlanDialog from './NewPlanDialog.svelte';
   import { nextStep, type Preview } from './preview.ts';
@@ -32,14 +32,6 @@
   let restored = $state(false);
   let autosave = $state<'saved' | 'pending' | 'failed'>('saved');
   let dropping = $state(false);
-
-  /** Gewählte Oberfläche. Plan und Zustand bleiben beim Wechseln hier und damit erhalten. */
-  let layout = $state<LayoutId>(layoutFromUrl());
-  let choosing = $state(false);
-  const Layout = $derived(LAYOUTS.find((l) => l.id === layout)!.component);
-  $effect.pre(() => {
-    document.documentElement.dataset.ui = layout;
-  });
 
   /** Auswahl des Anfangs statt der Karte; nur ohne Sicherung im Browser. */
   let starting = $state(false);
@@ -333,19 +325,6 @@
       { label: 'Frühere Pläne', run: () => (dialog = 'earlier') },
       { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
     ],
-    get layout() {
-      return layout;
-    },
-    get choosing() {
-      return choosing;
-    },
-    set choosing(open) {
-      choosing = open;
-    },
-    switchTo(id) {
-      layout = id;
-      layoutToUrl(id);
-    },
     startBlank: () => (starting = false),
     generate,
     showExamples: () => (dialog = 'example'),
@@ -374,14 +353,13 @@
 />
 <svelte:document onvisibilitychange={() => void (document.hidden && flush())} />
 
-{#snippet map({ inset, margin, cover, onmenu }: MapOptions)}
+{#snippet map({ inset, margin, cover }: MapOptions)}
   <MapCanvas
     bind:this={canvas}
     {editor}
     inset={{ top: 0, right: 0, bottom: 0, left: 0, ...inset }}
     {margin}
     {cover}
-    {onmenu}
     bind:hoverField
     bind:preview
     bind:zoom
@@ -389,7 +367,7 @@
   />
 {/snippet}
 
-<Layout {shell} {map} />
+<Lotse {shell} {map} />
 
 <input
   bind:this={fileInput}
@@ -414,5 +392,5 @@
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}
-  <HelpDialog search={layout === 'd'} onclose={() => (dialog = null)} />
+  <HelpDialog onclose={() => (dialog = null)} />
 {/if}

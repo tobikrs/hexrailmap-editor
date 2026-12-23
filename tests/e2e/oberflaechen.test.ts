@@ -1,12 +1,12 @@
-/** Jede Oberfläche muss alles können, was der Editor kann, und der Plan übersteht das Wechseln. */
+/** Die Oberfläche einmal ganz durch: Werkzeuge, Dialoge, Suche, Kartengröße. */
 import { readFile } from 'node:fs/promises';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
 import { boardSize, DEFAULT_COLS, DEFAULT_ROWS, fieldCenter, parseField } from '../../src/core/hex.ts';
 import { terrainOf, TERRAIN_NAMES } from '../../src/core/plan.ts';
 import { TERRAIN_KEYS, TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
-import { clickField, FIXTURE, fileMenu, savedPlan, showPlaces, toScreen, VARIANTS } from './map.ts';
+import { clickField, FIXTURE, fileMenu, savedPlan, showPlaces, toScreen } from './map.ts';
 
 const GERMANY = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url).pathname;
 const SIZE = boardSize(DEFAULT_COLS, DEFAULT_ROWS);
@@ -44,116 +44,70 @@ async function closeDialog(): Promise<void> {
   await app.page.locator('dialog').waitFor({ state: 'detached' });
 }
 
-describe.each(VARIANTS)('Oberfläche $name', ({ id }) => {
-  test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
-    const { page } = app;
-    await page.goto(`${app.url}?ui=${id}`);
-    await button(/^Aus echter Landschaft/).click();
-    await heading('Aus echter Landschaft generieren');
-    await closeDialog();
-    await button(/^Leerer Plan/).click();
-
-    for (const tool of TOOLS) {
-      await button(tool.name).click();
-      expect(await button(tool.name).getAttribute('aria-pressed')).toBe('true');
-    }
-    await button('Gelände').click();
-    for (const { terrain } of TERRAIN_KEYS) await button(TERRAIN_NAMES[terrain]).click();
-    await button('Meer').click();
-    await button('Breit').click();
-    await clickField(page, 5, 5);
-    await button('Schmal').click();
-    await button('Hügel').click();
-    await clickField(page, 9, 9);
-    let plan = await savedPlan(page);
-    expect(['5,5', '4,5', '6,5', '9,9', '10,9'].map((f) => terrainOf(plan, f))).toEqual(
-      ['sea', 'sea', 'sea', 'hill', 'land'],
-    );
-    await button('Rückgängig').click();
-    expect(terrainOf(await savedPlan(page), '9,9')).toBe('land');
-    await button('Wiederholen').click();
-
-    await button('Ort').click();
-    await clickField(page, 14, 8);
-    await page.keyboard.type('Köln');
-    await page.keyboard.press('Enter');
-    plan = await savedPlan(page);
-    expect(plan.places).toMatchObject([{ name: 'Köln', field: '14,8' }]);
-    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Köln');
-    await page.getByTestId('schritt').getByText('Namen eintippen').waitFor();
-    const place = await toScreen(page, fieldCenter(14, 8));
-    await page.mouse.move(place.x, place.y);
-    await page.getByTestId('feld').getByText('Köln').waitFor();
-
-    await showPlaces(page);
-    await page.getByText(/^1 Ort, 1 von 36/).waitFor();
-    await page.getByTestId('pruefung').click();
-    await heading('Prüfung');
-    await fileMenu(page, 'Neuer Plan');
-    await closeDialog();
-    await button('Drucken').click();
-    await heading('Drucken und exportieren');
-    await closeDialog();
-    await button('Tastenkürzel').click();
-    await heading('Tastenkürzel');
-    await closeDialog();
-
-    const width = async () => (await page.locator('[data-testid=karte] .paper').boundingBox())!.width;
-    const before = await width();
-    await button('Vergrößern').click();
-    expect(await width()).toBeGreaterThan(before);
-    await button('Ganzen Plan zeigen').click();
-    expect(await width()).toBeCloseTo(before, 0);
-  });
-});
-
-test('Wechseln behält Plan und Verlauf, die Adresse merkt sich die Wahl', async () => {
+test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
   const { page } = app;
   await page.goto(app.url);
+  await button(/^Aus echter Landschaft/).click();
+  await heading('Aus echter Landschaft generieren');
+  await closeDialog();
   await button(/^Leerer Plan/).click();
-  await clickField(page, 5, 5);
-  await button('Oberfläche').click();
-  for (const { id, name } of VARIANTS) {
-    await page.getByRole('radio', { name: new RegExp(`^${name}`) }).click();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe(id);
-    // Der Standard braucht keine Angabe in der Adresse.
-    if (id === VARIANTS[0]!.id) expect(page.url()).not.toContain('ui=');
-    else expect(page.url()).toContain(`?ui=${id}`);
+
+  for (const tool of TOOLS) {
+    await button(tool.name).click();
+    expect(await button(tool.name).getAttribute('aria-pressed')).toBe('true');
   }
-  await page.keyboard.press('Escape');
-  expect(terrainOf(await savedPlan(page), '5,5')).toBe('hill');
-  await page.keyboard.press('Control+z');
-  expect(terrainOf(await savedPlan(page), '5,5')).toBe('land');
+  await button('Gelände').click();
+  for (const { terrain } of TERRAIN_KEYS) await button(TERRAIN_NAMES[terrain]).click();
+  await button('Meer').click();
+  await button('Breit').click();
+  await clickField(page, 5, 5);
+  await button('Schmal').click();
+  await button('Hügel').click();
+  await clickField(page, 9, 9);
+  let plan = await savedPlan(page);
+  expect(['5,5', '4,5', '6,5', '9,9', '10,9'].map((f) => terrainOf(plan, f))).toEqual(
+    ['sea', 'sea', 'sea', 'hill', 'land'],
+  );
+  await button('Rückgängig').click();
+  expect(terrainOf(await savedPlan(page), '9,9')).toBe('land');
+  await button('Wiederholen').click();
 
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('c');
-  await button('Oberfläche').click();
-  await page.keyboard.press('ArrowDown');
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('d');
-  expect(page.url()).not.toContain('ui=');
+  await button('Ort').click();
+  await clickField(page, 14, 8);
+  await page.keyboard.type('Köln');
+  await page.keyboard.press('Enter');
+  plan = await savedPlan(page);
+  expect(plan.places).toMatchObject([{ name: 'Köln', field: '14,8' }]);
+  expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Köln');
+  await page.getByTestId('schritt').getByText('Namen eintippen').waitFor();
+  const place = await toScreen(page, fieldCenter(14, 8));
+  await page.mouse.move(place.x, place.y);
+  await page.getByTestId('feld').getByText('Köln').waitFor();
+
+  await showPlaces(page);
+  await page.getByText(/^1 Ort, 1 von 36/).waitFor();
+  await page.getByTestId('pruefung').click();
+  await heading('Prüfung');
+  await fileMenu(page, 'Neuer Plan');
+  await closeDialog();
+  await button('Drucken').click();
+  await heading('Drucken und exportieren');
+  await closeDialog();
+  await button('Tastenkürzel').click();
+  await heading('Tastenkürzel');
+  await closeDialog();
+
+  const width = async () => (await page.locator('[data-testid=karte] .paper').boundingBox())!.width;
+  const before = await width();
+  await button('Vergrößern').click();
+  expect(await width()).toBeGreaterThan(before);
+  await button('Ganzen Plan zeigen').click();
+  expect(await width()).toBeCloseTo(before, 0);
 });
 
-test('Wabe: Rechtsklick holt die Werkzeuge an den Zeiger, Rechtsziehen schiebt weiter die Karte', async () => {
+test('Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte', async () => {
   const { page } = app;
-  await page.goto(`${app.url}?ui=b`);
-  await button(/^Leerer Plan/).click();
-  const comb = page.getByRole('group', { name: 'Werkzeuge am Zeiger' });
-  await page.mouse.click(700, 450, { button: 'right' });
-  await comb.getByRole('button', { name: 'Meer' }).click();
-  await comb.waitFor({ state: 'detached' });
-  await clickField(page, 15, 12);
-  expect(terrainOf(await savedPlan(page), '15,12')).toBe('sea');
-
-  await page.mouse.move(700, 450);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(760, 480, { steps: 3 });
-  await page.mouse.up({ button: 'right' });
-  expect(await comb.count()).toBe(0);
-});
-
-test('Lotse: Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte', async () => {
-  const { page } = app;
-  await page.goto(`${app.url}?ui=d`);
+  await page.goto(app.url);
   await page.getByRole('combobox').fill('Hamburg');
   await page.keyboard.press('Enter');
   await page.locator('dialog').getByRole('button', { name: /^Hamburg/ }).waitFor();
@@ -178,7 +132,7 @@ test('Lotse: Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten
   await page.getByTestId('schritt').waitFor();
 });
 
-test('Lotse: Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der Auswahl aus', async () => {
+test('Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der Auswahl aus', async () => {
   const { page } = app;
   await page.goto(app.url);
   await page.getByTestId('datei').setInputFiles(GERMANY);

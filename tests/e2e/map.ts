@@ -6,15 +6,6 @@ import type { Plan } from '../../src/core/plan.ts';
 
 export const FIXTURE = new URL('../fixtures/beispiel.dampfross.json', import.meta.url).pathname;
 
-/** Alle Oberflächen, geöffnet mit `?ui=<id>`; die erste ist der Standard. */
-export const VARIANTS = [
-  { id: 'd', name: 'Lotse' },
-  { id: 'z', name: 'Zeichentisch' },
-  { id: 'a', name: 'Aurora' },
-  { id: 'b', name: 'Wabe' },
-  { id: 'c', name: 'Abfahrt' },
-];
-
 /** Bildschirmpunkt zu einem Punkt des Plans in Millimetern. */
 export const toScreen = (page: Page, point: Point): Promise<Point> =>
   page.getByTestId('karte').evaluate((svg, p) => {

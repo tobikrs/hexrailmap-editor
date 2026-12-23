@@ -4,10 +4,9 @@ import type { Point } from '../core/hex.ts';
 import { TERRAIN_NAMES, type Terrain } from '../core/plan.ts';
 import type { Editor } from './editor.svelte.ts';
 import type { IconName } from './Icon.svelte';
-import type { LayoutId } from './layouts/index.ts';
 import type { Tool } from './tools.ts';
 
-/** Was jede Oberfläche bekommt: derselbe Zustand, dieselben Aktionen, nur anders angeordnet. */
+/** Zustand und Aktionen, die `App.svelte` der Oberfläche reicht. */
 export interface Shell {
   readonly editor: Editor;
   /** Noch kein Plan gewählt: Die Oberfläche zeigt ihre Startansicht. */
@@ -23,10 +22,6 @@ export interface Shell {
   readonly anchor: Anchor | null;
   readonly actions: Record<ActionId, Action>;
   readonly fileEntries: { label: string; keys?: string; run: () => void }[];
-  readonly layout: LayoutId;
-  /** Die Auswahl der Oberfläche ist aufgeklappt; bleibt es beim Wechseln, damit man vergleichen kann. */
-  choosing: boolean;
-  switchTo(layout: LayoutId): void;
   startBlank(): void;
   /** Öffnet den Generator, auf Wunsch gleich mit der Suche nach einem Ort. */
   generate(place?: string): void;
@@ -48,7 +43,6 @@ export interface MapOptions {
   margin?: number;
   /** Was eine offene Liste rechts verdeckt, vom Rand gemessen. */
   cover?: number;
-  onmenu?: (at: Point) => void;
 }
 
 /** Abstände zum Rand der Kartenfläche in Bildpunkten. */
@@ -99,7 +93,7 @@ export function pickBrushSize(editor: Editor, size: 1 | 3): void {
   editor.setTool('brush');
 }
 
-/** Gemeinsame Eigenschaften der Schaltflächen; das Aussehen bestimmt jede Oberfläche selbst. */
+/** Gemeinsame Eigenschaften der Schaltflächen; das Aussehen bestimmt die Oberfläche. */
 export const toolProps = ({ editor, starting }: Shell, tool: Tool) => ({
   type: 'button' as const,
   'aria-pressed': !starting && editor.tool === tool.id,

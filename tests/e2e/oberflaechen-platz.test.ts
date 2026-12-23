@@ -1,8 +1,7 @@
-/** Auch auf schmaleren Fenstern bleibt in jeder Oberfläche alles sichtbar und erreichbar. */
+/** Auch auf schmaleren Fenstern bleibt alles sichtbar und erreichbar. */
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
-import { VARIANTS } from './map.ts';
 
 /** Mit Bezug zur echten Karte, damit auch deren Regler Platz braucht. */
 const PLAN = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url).pathname;
@@ -44,12 +43,9 @@ const misplaced = (): Promise<string[]> =>
     return found;
   });
 
-/** Der bisherige Zeichentisch ist dafür nicht gebaut: Bei 1024 × 700 ragt die Pinselbreite heraus. */
-const FITTING = VARIANTS.filter(({ id }) => id !== 'z');
-
-test.each(FITTING)('$name: nichts ist abgeschnitten oder verdeckt', async ({ id }) => {
+test('nichts ist abgeschnitten oder verdeckt', async () => {
   const { page } = app;
-  await page.goto(`${app.url}?ui=${id}`);
+  await page.goto(app.url);
   await page.getByRole('button', { name: /^Leerer Plan/ }).waitFor();
   for (const size of SIZES) {
     await page.setViewportSize(size);

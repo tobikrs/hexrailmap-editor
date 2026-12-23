@@ -45,7 +45,6 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 - „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.
 - „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
-- Das Symbol daneben wechselt die Oberfläche. Die vier früheren Entwürfe bleiben vorerst zum Vergleich, der Plan bleibt beim Wechseln erhalten.
 
 ### Speichern
 

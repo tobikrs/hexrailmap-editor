@@ -11,7 +11,6 @@
   import Notice from '../parts/Notice.svelte';
   import Saved from '../parts/Saved.svelte';
   import Swatch from '../parts/Swatch.svelte';
-  import Switcher from '../parts/Switcher.svelte';
   import TitleField from '../parts/TitleField.svelte';
   import Zoom from '../parts/Zoom.svelte';
   import {
@@ -24,7 +23,6 @@
   } from '../shell.ts';
   import { SKETCH, startChoices } from '../start-choices.ts';
   import { TERRAIN_KEYS, TOOLS } from '../tools.ts';
-  import './lotse.css';
 
   let { shell, map }: LayoutProps = $props();
   const { editor, actions } = $derived(shell);
@@ -199,7 +197,7 @@
   {#if shell.starting}
     <section class="start" aria-labelledby="start">
       <div class="switch files"><FileMenu entries={shell.fileEntries} /></div>
-      <div class="switch"><Act action={actions.help} class="quiet icon" /><Switcher {shell} /></div>
+      <div class="switch"><Act action={actions.help} class="quiet icon" /></div>
       <h2 id="start">Welche Landschaft wird dein Spielplan?</h2>
       {@render composer('Ort eingeben, z. B. Hamburg oder Schweiz')}
       <div class="choices">
@@ -227,7 +225,6 @@
       {@render composer('Meer, Berlin, drucken …')}
       <div class="card more">
         <Act action={actions.help} class="quiet icon" />
-        <Switcher {shell} />
       </div>
     </header>
 

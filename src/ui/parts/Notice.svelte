@@ -25,7 +25,7 @@
   .message {
     position: absolute;
     z-index: 3;
-    bottom: var(--notice-bottom, var(--s4));
+    bottom: var(--s4);
     left: 50%;
     display: flex;
     align-items: center;
