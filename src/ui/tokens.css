@@ -1,6 +1,7 @@
 /*
  * Feste Werte der Oberfläche. Komponenten verwenden nur diese, keine eigenen Farben,
  * Schriftgrößen oder Abstände. Die Farben der Karte stehen in `src/render/style.ts`.
+ * Die Oberflächen in `layouts/` überschreiben diese Werte in ihrer eigenen CSS-Datei.
  */
 :root {
   /* Flächen: Zeichentisch, Papier und die Leisten darum. */
@@ -28,6 +29,9 @@
   /* Dunkel hinter Dialogen, hell über der Karte beim Ablegen einer Datei. */
   --shade: rgb(27 35 40 / 0.32);
   --veil: rgb(255 255 255 / 0.85);
+
+  /* Schrift der Oberfläche; die Karte bleibt immer bei Fira Sans. */
+  --font: 'Fira Sans', system-ui, sans-serif;
 
   /* Drei Schriftgrößen. */
   --text-s: 0.75rem;

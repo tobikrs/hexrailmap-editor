@@ -17,7 +17,13 @@
   import type { Editor } from './editor.svelte.ts';
   import Icon from './Icon.svelte';
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  interface Props {
+    editor: Editor;
+    /** Ort, nach dem gleich beim Öffnen gesucht wird. */
+    place?: string;
+    onclose: () => void;
+  }
+  let { editor, place = '', onclose }: Props = $props();
 
   const MIN_FIELD = 100;
   const MAX_FIELD = 100_000;
@@ -40,7 +46,7 @@
   let home = $state<string[]>([]);
   let atlas = $state.raw<WorldAtlas | null>(null);
 
-  let query = $state('');
+  let query = $state(untrack(() => place));
   let hits = $state.raw<SearchHit[] | null>(null);
   let searching = $state(false);
   let error = $state('');
@@ -88,6 +94,7 @@
       : `${Math.round(meters)} m`;
 
   onMount(() => {
+    if (place) void find();
     let gone = false;
     let created: MapLibre | null = null;
     void (async () => {
@@ -148,8 +155,12 @@
     for (const handler of handlers) data || progress !== null ? handler.disable() : handler.enable();
   });
 
-  async function search(event: SubmitEvent): Promise<void> {
+  function search(event: SubmitEvent): void {
     event.preventDefault();
+    void find();
+  }
+
+  async function find(): Promise<void> {
     if (!query.trim() || searching) return;
     searching = true;
     error = '';

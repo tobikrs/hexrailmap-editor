@@ -234,7 +234,7 @@
       {@render head('Ortsliste', 'Ortsliste schließen', () => (editor.panel = null))}
       <div class="scroll">
         {#if editor.plan.places.length === 0}
-          <p class="empty note">Noch keine Orte. Wähle links „Ort“ und klicke auf ein Landfeld.</p>
+          <p class="empty note">Noch keine Orte. Wähle das Werkzeug „Ort“ und klicke auf ein Landfeld.</p>
         {/if}
         {@render list(
           `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${usedNumbers} von ${numbersFor('town').length} Nummern vergeben`,

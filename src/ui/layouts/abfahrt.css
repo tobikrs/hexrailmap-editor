@@ -1,0 +1,71 @@
+/* Abfahrt: Fahrplangelb, Schwarz, Weiß. Schmale Schilderschrift, harte Kanten. */
+:root[data-ui='c'] {
+  --desk: #eeeee9;
+  --bar: #ffffff;
+  --hover: #fff3a8;
+  --pressed: #ffe14a;
+  --line: #d6d6cf;
+  --line-strong: #77776f;
+  --ink: #111111;
+  --muted: #55554e;
+  --accent: #111111;
+  --accent-dark: #000000;
+  --handle: #ffd800;
+  --shade: rgb(17 17 17 / 0.45);
+  --signal: #ffd800;
+  --radius: 3px;
+  --radius-panel: 3px;
+  --control: 2.25rem;
+  --panel-width: 17rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 2rem;
+  --font: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-sign: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --sheet-line: #111111;
+}
+:where(:root[data-ui='c']) :is(h2, b, strong) {
+  font-weight: 800;
+}
+:where(:root[data-ui='c']) button:not(.quiet, .stop) {
+  border: 2px solid var(--ink);
+  font-weight: 700;
+}
+:where(:root[data-ui='c']) button:not(.quiet, .stop):hover:not(:disabled) {
+  background: var(--signal);
+}
+:where(:root[data-ui='c']) button:not(.quiet, .stop):disabled {
+  border-color: var(--line);
+}
+:where(:root[data-ui='c']) button.primary:not(.quiet, .stop) {
+  background: var(--ink);
+}
+:where(:root[data-ui='c']) button.primary:not(.quiet, .stop):hover:not(:disabled) {
+  background: var(--signal);
+  color: var(--ink);
+}
+:where(:root[data-ui='c']) button.primary:not(.quiet, .stop):disabled {
+  background: var(--desk);
+}
+:where(:root[data-ui='c']) :focus-visible {
+  outline-width: 3px;
+}
+
+:root[data-ui='c'] dialog {
+  border: 0;
+  border-top: 14px solid var(--signal);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.4);
+  animation: abfahrt-roll 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-ui='c'] dialog > h2 {
+  font-family: var(--font-sign);
+  line-height: 1;
+}
+@keyframes abfahrt-roll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

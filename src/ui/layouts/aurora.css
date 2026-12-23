@@ -1,0 +1,71 @@
+/* Aurora: Pastellhimmel, Glas, Indigo. Überschreibt nur Werte aus `tokens.css` und Grundelemente. */
+:root[data-ui='a'] {
+  --desk: #e6e8fb;
+  --bar: #fbfbff;
+  --hover: rgb(88 80 190 / 0.09);
+  --pressed: rgb(88 80 190 / 0.16);
+  --line: rgb(52 46 120 / 0.14);
+  --line-strong: #8a87ad;
+  --ink: #1c1a37;
+  --muted: #55537a;
+  --accent: #4f3fe0;
+  --accent-dark: #3d2fc0;
+  --shade: rgb(38 32 92 / 0.3);
+  --radius: 10px;
+  --radius-panel: 20px;
+  --control: 2.25rem;
+  --panel-width: 17rem;
+  --font: 'Instrument Sans Variable', system-ui, sans-serif;
+  --canvas: transparent;
+  --sheet-line: transparent;
+  --sheet-shadow: 0 2px 6px rgb(48 40 120 / 0.1), 0 28px 60px -12px rgb(48 40 120 / 0.28);
+  --notice-bottom: 6.75rem;
+
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / 0.85);
+  --glow: linear-gradient(120deg, #4a3ce0, #8a35d6 60%, #c02f9f);
+}
+:where(:root[data-ui='a']) :where(button, input, select) {
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    box-shadow 0.18s;
+}
+:where(:root[data-ui='a']) button.primary {
+  border: 0;
+  background: var(--glow);
+}
+:where(:root[data-ui='a']) button.primary:hover:not(:disabled) {
+  background: var(--glow);
+  box-shadow: 0 6px 18px rgb(110 50 210 / 0.4);
+}
+:where(:root[data-ui='a']) button.primary:disabled {
+  background: var(--hover);
+}
+:where(:root[data-ui='a']) :where(input[type='range'], input[type='checkbox'], input[type='radio'], progress) {
+  accent-color: var(--accent);
+}
+:where(:root[data-ui='a']) :focus-visible {
+  outline-color: var(--accent);
+}
+
+:root[data-ui='a'] dialog {
+  border: 0;
+  border-radius: 24px;
+  background: rgb(251 251 255 / 0.96);
+  box-shadow: 0 40px 100px -20px rgb(38 32 92 / 0.5);
+  animation: aurora-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+:root[data-ui='a'] dialog::backdrop {
+  backdrop-filter: blur(6px);
+}
+:root[data-ui='a'] dialog h2 {
+  letter-spacing: -0.02em;
+}
+@keyframes aurora-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}

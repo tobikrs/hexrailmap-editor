@@ -1,89 +1,23 @@
 <script lang="ts">
-  import { addFerry, addPlace, setRivers } from '../core/commands.ts';
-  import {
-    boardSize,
-    DEFAULT_COLS,
-    DEFAULT_ROWS,
-    edgeBetween,
-    edgeNet,
-    fieldVertices,
-    netPath,
-    type VertexKey,
-  } from '../core/hex.ts';
-  import { createPlan, isWater, terrainAt, type Plan, type Terrain } from '../core/plan.ts';
-  import { buildScene } from '../render/scene.ts';
-  import { shapesToSvg } from '../render/svg.ts';
+  import type { Shell } from './shell.ts';
+  import { SKETCH, startChoices } from './start-choices.ts';
 
-  interface Props {
-    onblank: () => void;
-    ongenerate: () => void;
-    onexample: () => void;
-    onopen: () => void;
-  }
-  let { onblank, ongenerate, onexample, onopen }: Props = $props();
+  let { shell }: { shell: Shell } = $props();
 
-  const COLS = 7;
-  const ROWS = 5;
-  const SIGNS: Record<string, Terrain> = { '.': 'land', '^': 'hill', '~': 'sea', o: 'lake' };
-
-  /** Kleiner Plan aus einer Textskizze, gezeichnet wie die echten. */
-  const sketch = (rows: string): Plan => ({
-    ...createPlan(COLS, ROWS),
-    terrain: [...rows.replaceAll(/\s/g, '')].map((sign) => SIGNS[sign] ?? 'land'),
-  });
-
-  /** Fluss entlang der Kanten von der Quelle bis zur Mündung. */
-  function withRiver(plan: Plan, from: VertexKey, to: VertexKey): Plan {
-    const net = edgeNet(COLS, ROWS, (a, b) =>
-      [a, b].every((f) => !isWater(terrainAt(plan, f.col, f.row))),
-    );
-    const path = netPath(net, from, to) ?? [];
-    return setRivers(path.slice(1).map((v, i) => edgeBetween(path[i]!, v)), true).apply(plan);
-  }
-
-  const landscape = withRiver(
-    sketch('~~~.... ~~..... ~...^.. ...^^^. ..^^^^^'),
-    fieldVertices(5, 3)[0]!,
-    fieldVertices(1, 1)[2]!,
-  );
-
-  const example = [
-    addPlace('1,1', 'town', 'Emden'),
-    addPlace('4,3', 'town', 'Celle'),
-    addPlace('5,1', 'special', 'Kiel'),
-    addFerry('1,1', '5,1'),
-  ].reduce((plan, command) => command.apply(plan), sketch('.~~~~.. ..~~~.. ...~... .^..... ^^^....'));
-
-  const choices = $derived([
-    {
-      title: 'Leerer Plan',
-      text: `${DEFAULT_COLS} × ${DEFAULT_ROWS} Felder, füllt ein A3-Blatt.`,
-      plan: sketch(''.padEnd(COLS * ROWS, '.')),
-      run: onblank,
-    },
-    {
-      title: 'Aus echter Landschaft',
-      text: 'Ort suchen, Ausschnitt wählen, fertig ist der Plan.',
-      plan: landscape,
-      run: ongenerate,
-    },
-    {
-      title: 'Beispiel öffnen',
-      text: 'Deutschland, Nordseeküste oder Schweiz.',
-      plan: example,
-      run: onexample,
-    },
-  ]);
-  const size = boardSize(COLS, ROWS);
+  const run = {
+    blank: () => shell.startBlank(),
+    generate: () => shell.generate(),
+    example: () => shell.showExamples(),
+  };
 </script>
 
 <section aria-labelledby="start">
   <h2 id="start">Womit möchtest du beginnen?</h2>
   <div class="choices">
-    {#each choices as { title, text, plan, run } (title)}
-      <button type="button" class="quiet" onclick={run}>
-        <svg viewBox="-1 -1 {size.width + 2} {size.height + 2}" aria-hidden="true">
-          {@html shapesToSvg(buildScene(plan))}
+    {#each startChoices() as { id, title, text, drawing } (id)}
+      <button type="button" class="quiet" onclick={run[id]}>
+        <svg viewBox="-1 -1 {SKETCH.width + 2} {SKETCH.height + 2}" aria-hidden="true">
+          {@html drawing}
         </svg>
         <b>{title}</b>
         <span class="note">{text}</span>
@@ -92,7 +26,7 @@
   </div>
   <p class="note">
     Oder eine gespeicherte Plandatei hierher ziehen.
-    <button type="button" onclick={onopen}>Datei öffnen</button>
+    <button type="button" onclick={() => shell.openFile()}>Datei öffnen</button>
   </p>
 </section>
 
