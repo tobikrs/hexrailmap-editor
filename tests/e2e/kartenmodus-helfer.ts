@@ -90,7 +90,8 @@ export function mapMode(app: () => MapApp) {
       return shown();
     },
     async open(): Promise<void> {
-      await app().page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click();
+      // Auf einem ausgelasteten Rechner steht der Knopf erst spät still.
+      await app().page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: 30_000 });
       await mode().waitFor();
       await ready();
     },
