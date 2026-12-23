@@ -120,10 +120,13 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   const status = page.getByTestId('kartenstatus');
   await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: 20_000 });
   expect(await mode().getAttribute('data-state')).toBe('error');
-  expect(await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).isDisabled()).toBe(true);
+  // Im Fehlerfall steht an der Stelle von „Übernehmen“ der neue Versuch, der Rahmen bleibt stehen.
+  expect(await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).count()).toBe(0);
+  const frame = await mode().getAttribute('data-frame');
   app.down(null);
   await page.getByRole('button', { name: 'Erneut versuchen' }).click();
   await ready();
+  expect(await mode().getAttribute('data-frame')).toBe(frame);
 
   app.down(/openfreemap|amazonaws/);
   await surface().focus();
@@ -136,5 +139,28 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   await page.getByRole('alert').getByText(/Die Ortssuche antwortet nicht/).waitFor();
   app.down(null);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
+  await closed();
+});
+
+test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
+  const { page } = app;
+  await open();
+  await surface().focus();
+  const frame = await mode().getAttribute('data-frame');
+  const meters = async () => (await shown()).geo.metersPerField;
+  const settled = () => page.locator('[data-testid=kartenmodus]:is([data-state=ready], [data-state=error])').waitFor({ timeout: 30_000 });
+  async function zoom(key: '+' | '-'): Promise<void> {
+    const before = (await shown()).lattice;
+    await page.keyboard.press(key);
+    await expect.poll(async () => (await shown()).lattice, { timeout: 5000 }).not.toBe(before);
+    await settled();
+    expect(await mode().getAttribute('data-frame'), `bei ${await meters()} m je Feld`).toBe(frame);
+  }
+
+  // Erst weit weg, dann über die Stufen um 20 km hinein, wo die Quellen wechseln, und wieder hinaus.
+  while ((await meters()) < 30_000) await zoom('-');
+  while ((await meters()) > 15_000) await zoom('+');
+  while ((await meters()) < 100_000) await zoom('-');
+  await page.keyboard.press('Escape');
   await closed();
 });

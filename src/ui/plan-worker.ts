@@ -5,7 +5,7 @@ import { inGame, planSize, type Plan } from '../core/plan.ts';
 import { vertexPoint } from '../core/hex.ts';
 import { outline } from '../render/outline.ts';
 import { buildScene } from '../render/scene.ts';
-import { polygon } from '../render/shapes.ts';
+import { polygon, type Shape } from '../render/shapes.ts';
 import { browserServices, loadAtlas } from './browser-services.ts';
 import { registerFonts } from './fonts.ts';
 import { paintShapes, tracePath } from './paint.ts';
@@ -18,17 +18,24 @@ export interface PlanImages {
 
 /**
  * Nur die Spielfelder. Der Zuschnitt entsteht hier einmal: Beim Schieben in jedem Bild entlang der
- * Feldkanten zu beschneiden, kostet auf der Grafikkarte viel.
+ * Feldkanten zu beschneiden, kostet auf der Grafikkarte viel. Namen dürfen über die Felder
+ * hinausragen und kommen dort noch einmal darauf, sonst wären sie abgeschnitten.
  */
-function withoutRim(plan: Plan, full: ImageBitmap, pxPerMm: number): ImageBitmap {
+function withoutRim(plan: Plan, full: ImageBitmap, pxPerMm: number, shapes: readonly Shape[]): ImageBitmap {
   const fields = new Path2D();
   for (const loop of outline(plan, () => true)) tracePath(fields, polygon(loop.map(vertexPoint)));
   const canvas = new OffscreenCanvas(full.width, full.height);
   const context = canvas.getContext('2d')!;
   context.scale(pxPerMm, pxPerMm);
+  context.save();
   context.clip(fields);
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.drawImage(full, 0, 0);
+  context.restore();
+  const outside = new Path2D(fields);
+  outside.rect(0, 0, full.width / pxPerMm, full.height / pxPerMm);
+  context.clip(outside, 'evenodd');
+  paintShapes(context, shapes.filter((shape) => shape.type === 'text'));
   return canvas.transferToImageBitmap();
 }
 
@@ -47,9 +54,10 @@ async function draw(plan: Plan, pxPerMm: number): Promise<PlanImages> {
   const canvas = new OffscreenCanvas(Math.ceil(width * pxPerMm), Math.ceil(height * pxPerMm));
   const context = canvas.getContext('2d')!;
   context.scale(pxPerMm, pxPerMm);
-  paintShapes(context, buildScene({ ...plan, places }));
+  const shapes = buildScene({ ...plan, places });
+  paintShapes(context, shapes);
   const full = canvas.transferToImageBitmap();
-  return { full, bare: withoutRim(plan, full, pxPerMm) };
+  return { full, bare: withoutRim(plan, full, pxPerMm, shapes) };
 }
 
 servePlans(self as unknown as PlanPort<PlanImages>, {

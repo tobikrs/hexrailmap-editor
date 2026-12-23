@@ -49,10 +49,18 @@ test('Ort suchen und übernehmen', async () => {
   expect(there.geo.metersPerField).toBeGreaterThan(4000);
   expect(there.geo.metersPerField).toBeLessThan(9000);
 
+  // Unten steht nur die kurze Angabe; die vollständige Liste öffnet sich auf Klick.
   const sources = page.getByTestId('quellen');
+  await page.getByText('OpenFreeMap © OpenMapTiles Data from OpenStreetMap ·').waitFor();
+  expect(await sources.isVisible()).toBe(false);
+  await page.getByRole('button', { name: 'Alle Quellen' }).click();
+  await sources.waitFor();
   for (const text of ['OpenStreetMap', 'Höhen: Mapzen/Tilezen Terrain Tiles', 'ETOPO1', 'Photon']) {
-    expect(await sources.textContent()).toContain(text);
+    expect(await sources.innerText()).toContain(text);
   }
+  await page.keyboard.press('Escape');
+  await sources.waitFor({ state: 'hidden' });
+  expect(await page.getByTestId('kartenmodus').isVisible()).toBe(true);
   await page.getByTestId('massstab').getByText('km je Feld').waitFor();
   await page.getByTestId('kartenstatus').getByText(/^Plan fertig: \d+ Orte?, /).waitFor();
   await app.screenshot('kartenmodus');

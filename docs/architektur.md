@@ -141,6 +141,8 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 | `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
 | `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
 
+**Der Rahmen steht fest.** `fitFrame` rechnet mit der Höhe von Kopf- und Fußleiste, deshalb sind beide während einer Sitzung gleich hoch: Maßstab und Meldung haben zusammen zwei Zeilen, eine Fehlermeldung bekommt beide, und die Quellenangabe in der Leiste ist eine feste kurze Zeile.
+
 **Zoomstufen.** Feste Stufen von 213 bis 0,15 km je Feld. Hat ein Plan einen eigenen Maßstab, ersetzt sein Gitter die nächste Stufe (`excerptOfFrame`). So öffnet er deckungsgleich, und Übernehmen ohne Bewegen ändert den Ausschnitt nicht.
 
 **Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zum Ausschnitt passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
@@ -148,6 +150,10 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 **Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch „Generieren“ und die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
 
 **Beim Schieben nur fertige Bilder.** Je Bildschirmbild werden Bilder verrückt; viele Striche und Beschneiden entlang der Feldkanten passieren vorher und nur einmal. Blockbilder zeichnet der Browser ohne Grafikkarte (`willReadFrequently`), denn mit ihr meldet sich die Arbeit erst später und die Frist je Bild griffe nicht.
+
+**Anzeige beim Rechnen.** Neue Blockbilder blenden ein, das deckt auch den Wechsel der Zoomstufe weich ab; der alte Plan geht dabei als Überblendung. Wo noch Blöcke fehlen, liegt ein blasses Feldraster unter einem wandernden Licht, und über die Felder im Rahmen läuft es bis zum fertigen Plan in Blau. Der Rahmen atmet nur leise. Mit „weniger Bewegung“ im System steht alles still. Verläufe füllen nur den Streifen, in dem das Licht gerade ist, sonst kosten sie Bildrate.
+
+**Quellen.** Unten rechts steht nur die Angabe von OpenFreeMap, alles Weitere öffnet „Alle Quellen“. Die Liste steht auch geschlossen im Dokument.
 
 **Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern. Der Bericht nennt Bildrate, Zeit der Seite je Bild und Rechenzeit je Block.
 

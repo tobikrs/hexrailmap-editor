@@ -1,14 +1,29 @@
 /**
  * Die fertigen Blöcke der Vorschau je Zoomstufe und ihre Bilder. Ein Bild entsteht erst, wenn es
  * gebraucht wird, und je Bildschirmbild nur, soweit die Zeit reicht; so bleibt das Schieben flüssig.
- * Beim Schieben werden nur fertige Bilder verrückt, Flüsse eingeschlossen.
+ * Beim Schieben werden nur fertige Bilder verrückt, Flüsse eingeschlossen. Neue Bilder blenden ein,
+ * das deckt auch den Wechsel der Zoomstufe weich ab.
  */
-import { BLOCK_HEIGHT, BLOCK_WIDTH, blockKey, blockOf, blocksOf, indexInBlock, type BlockId, type BlockRange, type Lattice } from '../geo/live/grid.ts';
+import {
+  BLOCK_FIELDS,
+  BLOCK_HEIGHT,
+  BLOCK_WIDTH,
+  blockKey,
+  blockOf,
+  blocksOf,
+  fieldInBlock,
+  indexInBlock,
+  type BlockId,
+  type BlockRange,
+  type Lattice,
+} from '../geo/live/grid.ts';
 import type { Block } from '../geo/live/live-map.ts';
-import { HEX_MM, HEX_RADIUS } from '../core/hex.ts';
+import { fieldVertices, HEX_MM, HEX_RADIUS, vertexPoint } from '../core/hex.ts';
 import { blockShapes, riverShape } from '../render/block.ts';
 import { RIVER_WIDTH } from '../render/scene.ts';
+import { polygon } from '../render/shapes.ts';
 import { COLOR_STYLE } from '../render/style.ts';
+import type { FrameBox } from './map-camera.ts';
 import { paintShapes, tracePath, type Context } from './paint.ts';
 
 /** Lage eines Gitters auf dem Bildschirm: Punkt = (x, y) + Millimeter · pxPerMm. */
@@ -22,6 +37,10 @@ export interface Placement {
 const OVER = 1;
 const KEEP_LEVELS = 4;
 const KEEP_IMAGES = 260;
+/** So lange blendet ein neues Blockbild ein, in ms. */
+export const FADE_IN = 260;
+const BLANK_FILL = '#ffffff';
+const BLANK_LINE = '#d9d9e1';
 
 interface Entry {
   block: Block;
@@ -30,6 +49,8 @@ interface Entry {
   scale: number;
   /** Ein Nachbar kam dazu, Umrisse, Schraffen und Flüsse am Rand stimmen noch nicht. */
   stale: boolean;
+  /** Seit wann der Block zu sehen ist (`performance.now`), zum Einblenden. */
+  since: number | null;
   rivers: Path2D;
 }
 
@@ -43,6 +64,10 @@ export class BlockLayers {
   #images = 0;
   /** Gezeichnete Blockbilder, für den Messlauf. */
   rendered = 0;
+  /** Ob neue Bilder einblenden; nicht, wenn das System weniger Bewegung wünscht. */
+  fade = true;
+  /** Leeres Feldraster eines Blocks, für alles, was noch kommt. */
+  #blank: { scale: number; image: ImageBitmap } | null = null;
 
   /** `forget` meldet verworfene Stufen, damit sie beim nächsten Mal wieder geschickt werden. */
   constructor(forget: (lattice: string) => void) {
@@ -62,7 +87,7 @@ export class BlockLayers {
     tracePath(rivers, (riverShape(block.rivers) as { path: Parameters<typeof tracePath>[1] }).path);
     const old = level.get(blockKey(block));
     if (old) this.#drop(old);
-    level.set(blockKey(block), { block, image: null, scale: this.#scale, stale: true, rivers });
+    level.set(blockKey(block), { block, image: null, scale: this.#scale, stale: true, since: old?.since ?? null, rivers });
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const near = (dx || dy) && level.get(blockKey({ x: block.x + dx, y: block.y + dy }));
@@ -75,12 +100,60 @@ export class BlockLayers {
     return this.#levels.get(lattice)?.get(blockKey(id))?.block;
   }
 
-  /** Ob jeder Block des Ausschnitts gezeichnet werden kann. */
-  covers(lattice: string, range: BlockRange): boolean {
+  /** Ob jeder Block des Ausschnitts deckend gezeichnet ist. */
+  covers(lattice: string, range: BlockRange, now: number): boolean {
     const level = this.#levels.get(lattice);
     if (!level) return false;
-    for (const id of blocksOf(range)) if (!level.get(blockKey(id))?.image) return false;
+    for (const id of blocksOf(range)) if (this.#opacity(level.get(blockKey(id)), now) < 1) return false;
     return true;
+  }
+
+  /** Deckkraft eines Blocks: 0 ohne Bild, 1, sobald er eingeblendet ist. */
+  #opacity(entry: Entry | undefined, now: number): number {
+    if (!entry?.image || entry.since === null) return 0;
+    return this.fade ? Math.min(1, Math.max(0, now - entry.since) / FADE_IN) : 1;
+  }
+
+  /**
+   * Blasses Feldraster, wo noch kein Block deckt. Gibt die Kacheln dieser Stellen zurück, ohne
+   * Überstand, damit sie sich nicht überschneiden.
+   */
+  blanks(context: Context, lattice: Lattice, range: BlockRange, at: Placement, now: number): FrameBox[] {
+    const holes: FrameBox[] = [];
+    const [width, height] = [BLOCK_WIDTH * at.pxPerMm, BLOCK_HEIGHT * at.pxPerMm];
+    const level = this.#levels.get(lattice.id);
+    const { scale, image } = this.#blankImage();
+    const k = at.pxPerMm / scale;
+    context.globalAlpha = 0.55;
+    for (const id of blocksOf(range)) {
+      if (this.#opacity(level?.get(blockKey(id)), now) >= 1) continue;
+      const x = at.x + (id.x * BLOCK_WIDTH - OVER) * at.pxPerMm;
+      const y = at.y + (id.y * BLOCK_HEIGHT - OVER) * at.pxPerMm;
+      context.drawImage(image, x, y, image.width * k, image.height * k);
+      holes.push({ x: x + OVER * at.pxPerMm, y: y + OVER * at.pxPerMm, width, height });
+    }
+    context.globalAlpha = 1;
+    return holes;
+  }
+
+  #blankImage(): { scale: number; image: ImageBitmap } {
+    const scale = this.#scale;
+    if (this.#blank?.scale === scale) return this.#blank;
+    this.#blank?.image.close();
+    const [width, height] = this.#size();
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d')!;
+    context.setTransform(scale, 0, 0, scale, OVER * scale, OVER * scale);
+    for (let i = 0; i < BLOCK_FIELDS; i++) {
+      const { col, row } = fieldInBlock({ x: 0, y: 0 }, i);
+      tracePath(context, polygon(fieldVertices(col, row).map(vertexPoint)));
+    }
+    context.fillStyle = BLANK_FILL;
+    context.fill();
+    context.strokeStyle = BLANK_LINE;
+    context.lineWidth = 0.3;
+    context.stroke();
+    return (this.#blank = { scale, image: canvas.transferToImageBitmap() });
   }
 
   clear(): void {
@@ -96,11 +169,11 @@ export class BlockLayers {
   }
 
   /**
-   * Zeichnet Gelände und Flüsse einer Stufe. Neue Blockbilder entstehen bis `deadline`
-   * (`performance.now`); `true`, solange noch welche fehlen. `snap` sind die Bildpunkte je
-   * CSS-Punkt, um in Ruhe scharf zu zeichnen.
+   * Zeichnet Gelände und Flüsse einer Stufe zur Zeit `now`. Neue Blockbilder entstehen bis
+   * `deadline` (`performance.now`); `true`, solange noch welche fehlen oder einblenden. `snap` sind
+   * die Bildpunkte je CSS-Punkt, um in Ruhe scharf zu zeichnen.
    */
-  draw(context: Context, lattice: Lattice, range: BlockRange, at: Placement, deadline: number, snap: number | null): boolean {
+  draw(context: Context, lattice: Lattice, range: BlockRange, at: Placement, deadline: number, snap: number | null, now: number): boolean {
     const level = this.#levels.get(lattice.id);
     if (!level) return false;
     this.#touch(lattice.id, level);
@@ -119,9 +192,13 @@ export class BlockLayers {
       }
     }
     const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
-    for (const [{ x, y }, { image, scale }] of entries) {
+    for (const [{ x, y }, entry] of entries) {
+      const { image, scale } = entry;
       if (!image) continue;
       const k = at.pxPerMm / scale;
+      const opacity = this.#opacity(entry, now);
+      if (opacity < 1) pending = true;
+      context.globalAlpha = opacity;
       context.drawImage(
         image,
         round(at.x + (x * BLOCK_WIDTH - OVER) * at.pxPerMm),
@@ -130,14 +207,20 @@ export class BlockLayers {
         image.height * k,
       );
     }
+    context.globalAlpha = 1;
     return pending;
+  }
+
+  /** Größe eines Blockbilds in Bildpunkten. */
+  #size(): [number, number] {
+    const scale = this.#scale;
+    return [Math.ceil((BLOCK_WIDTH + HEX_MM / 2 + 2 * OVER) * scale), Math.ceil((BLOCK_HEIGHT + HEX_RADIUS / 2 + 2 * OVER) * scale)];
   }
 
   #render(level: Map<string, Entry>, entry: Entry): void {
     const { x, y } = entry.block;
     const scale = this.#scale;
-    const width = Math.ceil((BLOCK_WIDTH + HEX_MM / 2 + 2 * OVER) * scale);
-    const height = Math.ceil((BLOCK_HEIGHT + HEX_RADIUS / 2 + 2 * OVER) * scale);
+    const [width, height] = this.#size();
     const canvas = (this.#canvas ??= new OffscreenCanvas(width, height));
     if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
     // Ohne Grafikkarte gezeichnet: Sie braucht für Tausende kurze Striche lange und meldet sich erst
@@ -164,6 +247,7 @@ export class BlockLayers {
     entry.image = canvas.transferToImageBitmap();
     entry.scale = scale;
     entry.stale = false;
+    entry.since ??= performance.now();
     this.#images++;
     this.rendered++;
   }

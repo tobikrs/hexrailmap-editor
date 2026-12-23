@@ -32,6 +32,7 @@ Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echt
 - „Ausschnitt übernehmen“ ersetzt den Plan, `Strg + Z` holt den alten zurück. „Abbrechen“ oder `Esc` lässt alles, wie es war.
 - Tastatur: Pfeile verschieben (mit Umschalt weiter), `+` und `-` zoomen, `0` springt zum Anfang, `/` sucht, Eingabetaste übernimmt.
 - Ein Plan, der schon auf der Karte liegt, öffnet genau an seiner Stelle.
+- Woher die Daten stammen, zeigt „Alle Quellen“ unten rechts.
 
 Der Kartenmodus braucht Internet. Er kennt noch keine Regler und kein Heimatland; beides bietet „Generieren“.
 

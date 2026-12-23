@@ -6,7 +6,7 @@
   import { GeoLoadError } from '../geo/load.ts';
   import { lonLatToWorld, nominalKm, projectionOf, toMm, worldPerMmOf, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
-  import { planSources, SEARCH_SOURCE } from '../geo/sources.ts';
+  import { MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
   import { browserServices } from './browser-services.ts';
   import type { Editor } from './editor.svelte.ts';
   import Icon from './Icon.svelte';
@@ -40,6 +40,8 @@
   let here = $state.raw<({ key: string; frame: Frame } & Excerpt) | null>(null);
   /** Auf „Übernehmen“ gewartet, bis der Plan fertig ist. */
   let taking = $state(false);
+  /** Ob die vollständige Liste der Quellen offen ist. */
+  let showSources = $state(false);
 
   let query = $state('');
   let hits = $state.raw<SearchHit[] | null>(null);
@@ -149,6 +151,7 @@
     const screen = { width, height, dpr: Math.min(2, devicePixelRatio || 1) };
     const box = fitFrame(screen, insets, cols, rows);
     untrack(() => {
+      dialog.dataset.frame = [box.x, box.y, box.width, box.height].map((value) => value.toFixed(2)).join(',');
       canvas.width = Math.round(screen.width * screen.dpr);
       canvas.height = Math.round(screen.height * screen.dpr);
       if (!session) {
@@ -175,6 +178,7 @@
     event.preventDefault();
     surface.focus();
     hits = null;
+    showSources = false;
     surface.setPointerCapture(event.pointerId);
     dragging = true;
     session!.held = true;
@@ -300,7 +304,8 @@
       return;
     }
     const step = event.shiftKey ? LEAP : 1;
-    if (key === 'Escape' && hits) hits = null;
+    if (key === 'Escape' && showSources) showSources = false;
+    else if (key === 'Escape' && hits) hits = null;
     else if (key === 'ArrowLeft') pan(-step, 0);
     else if (key === 'ArrowRight') pan(step, 0);
     // Zwei Reihen, damit man wieder genau auf Feldern landet.
@@ -430,37 +435,53 @@
 
   <footer bind:clientHeight={footerHeight}>
     <div class="card bar">
+      <!-- Die Leiste ist immer gleich hoch: Wüchse sie mit einer Meldung, spränge der Rahmen. -->
       <div class="info">
-        <p class="scale tabular" data-testid="massstab">
-          {#if scale}<b>{scale.field}</b> <span class="note">{scale.area}</span>{/if}
-        </p>
-        <p class="state" role="status" data-testid="kartenstatus">
-          {#if status === 'error'}
-            <Icon name="error" /><span>{session?.problem}</span>
-          {:else if status === 'ready'}
-            <Icon name="ok" /><span>Plan fertig: {summary}</span>
-          {:else if status === 'computing'}
-            <i class="spinner"></i><span>Orte und Plan werden berechnet …</span>
-          {:else if status === 'loading'}
-            <i class="spinner"></i><span>Gelände wird geladen …</span>
-          {:else}
-            <span class="note">Anhalten zeigt den fertigen Plan.</span>
-          {/if}
-        </p>
+        <div class="readout">
+          <p class="scale tabular" data-testid="massstab" hidden={status === 'error'}>
+            {#if scale}<b>{scale.field}</b> <span class="note">{scale.area}</span>{/if}
+          </p>
+          <p class={['state', { problem: status === 'error' }]} role="status" data-testid="kartenstatus">
+            {#if status === 'error'}
+              <Icon name="error" /><span>{session?.problem}</span>
+            {:else if status === 'ready'}
+              <Icon name="ok" /><span>Plan fertig: {summary}</span>
+            {:else if status === 'computing'}
+              <i class="spinner"></i><span>Orte und Plan werden berechnet …</span>
+            {:else if status === 'loading'}
+              <i class="spinner"></i><span>Gelände wird geladen …</span>
+            {:else}
+              <span class="note">Anhalten zeigt den fertigen Plan.</span>
+            {/if}
+          </p>
+        </div>
         {#if handWork}
           <p class="alert warning" data-testid="handarbeit">
             <Icon name="warning" /><span>Dein Plan ist bearbeitet. Übernehmen ersetzt ihn, Strg + Z holt ihn zurück.</span>
           </p>
         {/if}
       </div>
-      {#if status === 'error'}
-        <button type="button" onclick={() => session?.retry()}>Erneut versuchen</button>
-      {/if}
-      <button type="button" class="primary accept" title="Diesen Ausschnitt als Plan übernehmen (Eingabetaste)" disabled={status === 'error' && !settled} onclick={accept}>
-        {taking ? 'Plan wird fertig …' : 'Ausschnitt übernehmen'}
+      <button
+        type="button"
+        class="primary accept"
+        title={status === 'error' ? 'Die Kartendaten noch einmal laden' : 'Diesen Ausschnitt als Plan übernehmen (Eingabetaste)'}
+        onclick={() => (status === 'error' ? session?.retry() : accept())}
+      >
+        {status === 'error' ? 'Erneut versuchen' : taking ? 'Plan wird fertig …' : 'Ausschnitt übernehmen'}
       </button>
     </div>
-    <p class="sources" data-testid="quellen">{sources.join(' · ')}</p>
+    <!-- Kurz in der Ecke; alles Weitere, etwa zu den Höhen, auf Klick. -->
+    <div class="credits">
+      <ul class="card sources" id="quellenliste" data-testid="quellen" hidden={!showSources}>
+        {#each sources as source (source)}<li>{source}</li>{/each}
+      </ul>
+      <p>
+        {MAP_SOURCE} ·
+        <button type="button" aria-expanded={showSources} aria-controls="quellenliste" onclick={() => (showSources = !showSources)}>
+          Alle Quellen
+        </button>
+      </p>
+    </div>
   </footer>
 </dialog>
 
@@ -630,14 +651,43 @@
     flex: 1 1 18rem;
     min-width: 0;
   }
+  .readout {
+    height: 3rem;
+    overflow: hidden;
+    line-height: 1.5rem;
+  }
+  .scale {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   .state {
     display: flex;
     align-items: center;
     gap: var(--s2);
-    min-height: 1.5rem;
+    height: 1.5rem;
+  }
+  .state span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .state :global(svg) {
     flex: none;
+  }
+  /* Eine Fehlermeldung bekommt den Platz beider Zeilen. */
+  .state.problem {
+    height: 3rem;
+    font-size: var(--text-s);
+    line-height: 1rem;
+  }
+  .state.problem span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
   }
   .bar .alert {
     font-size: var(--text-s);
@@ -661,14 +711,50 @@
       rotate: 1turn;
     }
   }
-  .sources {
-    max-width: 72rem;
+  .credits {
+    position: relative;
+    justify-self: end;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .credits p {
     padding: 1px var(--s2);
     border-radius: var(--radius);
     background: var(--veil);
-    font-size: 0.6875rem;
-    line-height: 1.35;
-    text-align: center;
-    color: var(--muted);
+  }
+  .credits button {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .sources {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--s1));
+    width: max-content;
+    max-width: min(30rem, 100vw - 2 * var(--s2));
+    max-height: 50vh;
+    margin: 0;
+    padding: var(--s2) var(--s3);
+    overflow: auto;
+    list-style: none;
+    font-size: var(--text-s);
+    color: var(--ink);
+  }
+  .sources li + li {
+    margin-top: var(--s1);
+  }
+  /* Neben der Karte unten ist in breiten Fenstern Platz; dann kostet die Zeile keine Höhe. */
+  @media (min-width: 90rem) {
+    .credits {
+      position: absolute;
+      right: var(--s2);
+      bottom: var(--s2);
+    }
   }
 </style>

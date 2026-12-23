@@ -220,9 +220,14 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Beim Verschieben und Anhalten springt nichts.** Ausgenommen bleiben einzelne Küstenfelder und kleine Inseln unter 9 km je Feld.
 - **Um den Rahmen liegen blasse Felder, nicht die echte Karte.** Der letzte Plan bleibt liegen, bis der nächste fertig ist.
 - **Keine Staatsgrenzen,** solange kein Heimatland wählbar ist.
+- **Der blaue Rahmen pulsiert beim Rechnen nur dezent.** Der umlaufende Streifen bleibt. Wo gleich etwas Neues entsteht, schimmern die Felder weich, wie bei Platzhaltern auf Webseiten.
+- **Die Quellenangaben nehmen wenig Platz.**
 
 ### Selbst entschieden
 
+- **Beim Zoomen** blenden die neuen Blöcke über den alten ein, statt zu springen. Dasselbe gilt für neu geladene Blöcke am Rand.
+- **Das Licht im Rahmen ist blassblau,** weißes sähe man auf Flachland nicht.
+- **Von den Quellen steht nur die Angabe von OpenFreeMap sichtbar,** in ihrem vorgeschriebenen Wortlaut; Höhendaten, Natural Earth und Suche zeigt „Alle Quellen“. In breiten Fenstern steht die Zeile neben der unteren Karte und kostet keine Höhe.
 - **Zwei Worker:** einer für die Vorschau, einer für den fertigen Plan. Sonst stockt das Bild, während Orte berechnet werden. Beide teilen sich den Kachelspeicher und die sechs Abrufleitungen.
 - **Ein Hinweis statt einer Rückfrage** vor dem Ersetzen eines bearbeiteten Plans. Übernehmen lässt sich rückgängig machen, der alte Plan liegt zusätzlich unter „Frühere Pläne“.
 - **Was „von Hand bearbeitet“ heißt:** Der Plan weicht von dem ab, was Kartenmodus, „Generieren“ oder ein Beispiel geliefert haben. Umbenennen zählt nicht.
