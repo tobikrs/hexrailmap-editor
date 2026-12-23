@@ -1,0 +1,223 @@
+import type { Plan } from '../core/plan.ts';
+import { buildCanvas, canvasSize } from './sheet.ts';
+import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
+
+export type Paper = 'A3' | 'A4';
+export const PAPER_SIZES: Record<Paper, readonly [short: number, long: number]> = {
+  A3: [297, 420],
+  A4: [210, 297],
+};
+export const MARGIN = 10;
+export const OVERLAP = 10;
+/** Seitenzahl der verkleinerten Fassung. */
+const FIT_PAGES: Record<Paper, number> = { A3: 1, A4: 2 };
+const EPSILON = 1e-6;
+
+export interface PrintOptions {
+  paper: Paper;
+  /** Karte so weit verkleinern, dass sie auf 1 × A3 bzw. 2 × A4 passt. */
+  fit: boolean;
+  inkSaving?: boolean;
+}
+
+/** Aufteilung der Zeichenfläche auf Blätter. */
+export interface PageLayout {
+  paper: Paper;
+  pageWidth: number;
+  pageHeight: number;
+  columns: number;
+  rows: number;
+  scale: number;
+  /** Zeichenfläche: Karte und Streifen zusammen. */
+  width: number;
+  height: number;
+}
+
+export interface Tile {
+  /** Ausschnitt der Zeichenfläche. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const pageCount = (layout: PageLayout): number => layout.columns * layout.rows;
+
+/** Bevorzugte Ausrichtung zuerst: A3 quer, A4 hochkant. */
+function orientations(paper: Paper): [number, number][] {
+  const [short, long] = PAPER_SIZES[paper];
+  return paper === 'A3' ? [[long, short], [short, long]] : [[short, long], [long, short]];
+}
+
+/** Bedruckbare Länge von `count` überlappenden Blättern. */
+const reach = (page: number, count: number): number =>
+  count * (page - 2 * MARGIN) - (count - 1) * OVERLAP;
+
+const sheetsFor = (length: number, page: number): number => {
+  let count = 1;
+  while (reach(page, count) < length - EPSILON) count++;
+  return count;
+};
+
+export function layoutPages(plan: Plan, { paper, fit }: PrintOptions): PageLayout {
+  const size = canvasSize(plan, 1);
+  const original = orientations(paper)
+    .map(([pageWidth, pageHeight]): PageLayout => ({
+      paper,
+      pageWidth,
+      pageHeight,
+      columns: sheetsFor(size.width, pageWidth),
+      rows: sheetsFor(size.height, pageHeight),
+      scale: 1,
+      ...size,
+    }))
+    .reduce((best, next) => (pageCount(next) < pageCount(best) ? next : best));
+  const target = FIT_PAGES[paper];
+  if (!fit || pageCount(original) <= target) return original;
+
+  const candidates = orientations(paper).flatMap(([pageWidth, pageHeight]) =>
+    (target === 1 ? [[1, 1]] : [[target, 1], [1, target]]).map(([columns, rows]): PageLayout => {
+      const [width, height] = [reach(pageWidth, columns!), reach(pageHeight, rows!)];
+      const scale = largestScale(plan, width, height);
+      const fitted = canvasSize(plan, scale);
+      return { paper, pageWidth, pageHeight, columns: columns!, rows: rows!, scale, ...fitted };
+    }),
+  );
+  return candidates.reduce((best, next) => (next.scale > best.scale + EPSILON ? next : best));
+}
+
+/** Größter Maßstab, bei dem Karte und Streifen in die Fläche passen (Bisektion). */
+function largestScale(plan: Plan, width: number, height: number): number {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 40; i++) {
+    const scale = (low + high) / 2;
+    const size = canvasSize(plan, scale);
+    if (size.width <= width && size.height <= height) low = scale;
+    else high = scale;
+  }
+  return low;
+}
+
+/** Gleich große Ausschnitte, zeilenweise; Nachbarn überlappen sich um `OVERLAP`. */
+export function tiles(layout: PageLayout): Tile[] {
+  const width = (layout.width + (layout.columns - 1) * OVERLAP) / layout.columns;
+  const height = (layout.height + (layout.rows - 1) * OVERLAP) / layout.rows;
+  return Array.from({ length: pageCount(layout) }, (_, i) => ({
+    x: (i % layout.columns) * (width - OVERLAP),
+    y: Math.floor(i / layout.columns) * (height - OVERLAP),
+    width,
+    height,
+  }));
+}
+
+/** Fertige Druckseiten in Millimetern. */
+export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
+  const layout = layoutPages(plan, options);
+  const canvas = buildCanvas(plan, {
+    scale: layout.scale,
+    ...(options.inkSaving !== undefined && { inkSaving: options.inkSaving }),
+  });
+  const { pageWidth, pageHeight } = layout;
+  return tiles(layout).map((tile, index) => {
+    const x = (pageWidth - tile.width) / 2;
+    const y = (pageHeight - tile.height) / 2;
+    const single = pageCount(layout) === 1;
+    const clip = rect(tile.x, tile.y, tile.width, tile.height);
+    const content: Shape = {
+      type: 'group',
+      x: x - tile.x,
+      y: y - tile.y,
+      children: canvas.shapes,
+      ...(!single && { clip }),
+    };
+    return {
+      width: pageWidth,
+      height: pageHeight,
+      shapes: single ? [content] : [content, ...marks(plan, layout, index, x, y, tile)],
+    };
+  });
+}
+
+const INK = '#222222';
+const PALE = '#777777';
+
+function marks(plan: Plan, layout: PageLayout, index: number, x: number, y: number, tile: Tile): Shape[] {
+  const column = index % layout.columns;
+  const row = Math.floor(index / layout.columns);
+  const [x2, y2] = [x + tile.width, y + tile.height];
+  const shapes: Shape[] = [];
+
+  // Schnittmarken: kurze Striche außerhalb der vier Ecken.
+  const cuts = [x, x2].flatMap((cx) => [
+    ...line({ x: cx, y: y - 1 }, { x: cx, y: y - 5 }),
+    ...line({ x: cx, y: y2 + 1 }, { x: cx, y: y2 + 5 }),
+  ]);
+  for (const cy of [y, y2]) {
+    cuts.push(...line({ x: x - 1, y: cy }, { x: x - 5, y: cy }));
+    cuts.push(...line({ x: x2 + 1, y: cy }, { x: x2 + 5, y: cy }));
+  }
+  shapes.push({ type: 'path', path: cuts, stroke: INK, width: 0.2, butt: true });
+
+  // Klebekante: Bis hierher reicht das Blatt, das darüber geklebt wird.
+  const pointer = (tipX: number, tipY: number, dx: number, dy: number): Shape => ({
+    type: 'path',
+    path: polygon([
+      { x: tipX, y: tipY },
+      { x: tipX + 2.4 * dx + 0.9 * dy, y: tipY + 2.4 * dy + 0.9 * dx },
+      { x: tipX + 2.4 * dx - 0.9 * dy, y: tipY + 2.4 * dy - 0.9 * dx },
+    ]),
+    fill: INK,
+  });
+  if (column < layout.columns - 1) {
+    const glue = x2 - OVERLAP;
+    shapes.push(pointer(glue, y - 0.4, 0, -1), pointer(glue, y2 + 0.4, 0, 1));
+    shapes.push({
+      type: 'text', x: glue - 1.8, y: y - 1.2, text: `Klebekante für Seite ${index + 2}`,
+      size: 2.1, font: 'medium', fill: INK, anchor: 'end',
+    });
+  }
+  if (row < layout.rows - 1) {
+    const glue = y2 - OVERLAP;
+    shapes.push(pointer(x - 0.4, glue, -1, 0), pointer(x2 + 0.4, glue, 1, 0));
+  }
+
+  const page = `Seite ${index + 1} von ${pageCount(layout)}`;
+  const size = 2.8;
+  shapes.push(
+    { type: 'text', x: x + 2, y: y - 1.8, text: page, size, font: 'bold', fill: INK },
+    ...sketch(layout, index, x + 5 + textWidth(page, size, 'bold'), y - 5.4),
+    {
+      type: 'text', x: x + 2, y: y2 + 4, text: instruction(plan, layout, column, row, index),
+      size: 2.1, font: 'medium', fill: INK,
+    },
+  );
+  return shapes;
+}
+
+function instruction(plan: Plan, layout: PageLayout, column: number, row: number, index: number): string {
+  const steps: string[] = [];
+  if (column > 0) steps.push(`links abschneiden und auf die Klebekante von Seite ${index} kleben`);
+  if (row > 0) {
+    steps.push(`oben abschneiden und auf die Klebekante von Seite ${index + 1 - layout.columns} kleben`);
+  }
+  const text = steps.length ? `${steps.join(', ')}.` : 'Dieses Blatt liegt zuunterst.';
+  return `${plan.title ? `${plan.title}: ` : ''}${text}`;
+}
+
+/** Lageskizze: alle Blätter klein, dieses ausgefüllt. */
+function sketch(layout: PageLayout, index: number, x: number, y: number): Shape[] {
+  const height = 4.2 / layout.rows;
+  const width = Math.min(height * (layout.pageWidth / layout.pageHeight), 24 / layout.columns);
+  return Array.from({ length: pageCount(layout) }, (_, i): Shape => ({
+    type: 'path',
+    path: rect(
+      x + (i % layout.columns) * width,
+      y + Math.floor(i / layout.columns) * height,
+      width,
+      height,
+    ),
+    fill: i === index ? INK : '#ffffff',
+    stroke: PALE,
+    width: 0.2,
+  }));
+}

@@ -28,3 +28,13 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Der Radierer löscht Orte, Flüsse und Fähren, kein Gelände.** Gelände ändert der Pinsel.
 - **Mausrad zoomt, Trackpad verschiebt**, Spreizen zoomt.
 - **Schrift Fira Sans** (OFL) aus `@expo-google-fonts/fira-sans`, weil das Paket TTF-Dateien enthält.
+
+## Etappe 2
+
+- **A4 zerschneidet den ganzen A3-Bogen** samt Streifen in gleich breite Teile. Titel, Legende und Kontrollstrecke verteilen sich dadurch auf die Blätter.
+- **Verkleinert wird nur die Karte**, nie der Streifen. Die Kontrollstrecke misst deshalb immer 100 mm.
+- **Kleinere Pläne werden nicht vergrößert**, größere auf mehrere Blätter verteilt oder auf Wunsch auf 1 × A3 bzw. 2 × A4 verkleinert. Die Ausrichtung wählt das Programm nach der kleinsten Blattzahl.
+- **Schriften ganz eingebettet** (rund 0,5 MB je PDF). Mit Teileinbettung verlor `pdf-lib` bei Fira Sans einzelne Buchstaben.
+- **Klebekante nur im Blattrand markiert**, nicht auf der Karte.
+- **PNG mit 300 dpi**; bei sehr großen Plänen weniger, weil Browser die Bildgröße begrenzen.
+- **Unterbrochene Fähren werden nicht gedruckt**, der Druckdialog weist darauf hin.

@@ -1,0 +1,172 @@
+import fontkit from '@pdf-lib/fontkit';
+import {
+  appendBezierCurve,
+  beginText,
+  clip,
+  closePath,
+  concatTransformationMatrix,
+  endPath,
+  endText,
+  fill,
+  fillAndStroke,
+  LineCapStyle,
+  lineTo,
+  LineJoinStyle,
+  moveTo,
+  PDFDocument,
+  popGraphicsState,
+  pushGraphicsState,
+  setDashPattern,
+  setFillingRgbColor,
+  setFontAndSize,
+  setLineCap,
+  setLineJoin,
+  setLineWidth,
+  setStrokingRgbColor,
+  setTextMatrix,
+  setTextRenderingMode,
+  showText,
+  stroke,
+  TextRenderingMode,
+  type PDFFont,
+  type PDFName,
+  type PDFOperator,
+} from 'pdf-lib';
+import { textWidth, type FontName, type Path, type Shape, type Sheet, type TextShape } from './shapes.ts';
+
+const POINTS_PER_MM = 72 / 25.4;
+
+export type FontFiles = Record<FontName, Uint8Array | ArrayBuffer>;
+type Fonts = Record<FontName, { font: PDFFont; key: PDFName }>;
+
+/** Vektor-PDF, eine Seite je Bogen, Schriften eingebettet. */
+export async function renderPdf(
+  sheets: readonly Sheet[],
+  files: FontFiles,
+  title: string,
+): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  document.registerFontkit(fontkit);
+  document.setTitle(title || 'Dampfross-Spielplan');
+  document.setCreator('Dampfross Map-Editor');
+  document.setLanguage('de-DE');
+  // Schriften ganz einbetten: Mit `subset` verliert pdf-lib bei Fira Sans einzelne Buchstaben.
+  // Ohne Ligaturen und Unterschneidung, damit die Breiten zu `textWidth` passen.
+  const used = new Set(sheets.flatMap((s) => [...fontsIn(s.shapes)]));
+  const embedded = new Map<FontName, PDFFont>();
+  for (const name of used) {
+    embedded.set(name, await document.embedFont(files[name], {
+      features: { liga: false, kern: false },
+    }));
+  }
+  for (const sheet of sheets) {
+    const page = document.addPage([sheet.width * POINTS_PER_MM, sheet.height * POINTS_PER_MM]);
+    const fonts = {} as Fonts;
+    for (const [name, font] of embedded) {
+      fonts[name] = { font, key: page.node.newFontDictionary(font.name, font.ref) };
+    }
+    const out: PDFOperator[] = [
+      pushGraphicsState(),
+      // Ab hier Millimeter mit y nach unten, wie in der Szene.
+      concatTransformationMatrix(
+        POINTS_PER_MM, 0, 0, -POINTS_PER_MM, 0, sheet.height * POINTS_PER_MM,
+      ),
+      setLineJoin(LineJoinStyle.Round),
+    ];
+    for (const shape of sheet.shapes) draw(shape, fonts, out);
+    out.push(popGraphicsState());
+    // Einzeln, weil zehntausende Argumente den Aufrufstapel sprengen.
+    for (const operator of out) page.pushOperators(operator);
+  }
+  return document.save();
+}
+
+function* fontsIn(shapes: readonly Shape[]): Generator<FontName> {
+  for (const shape of shapes) {
+    if (shape.type === 'text') yield shape.font;
+    if (shape.type === 'group') yield* fontsIn(shape.children);
+  }
+}
+
+const rgb = (hex: string): [number, number, number] =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+
+function trace(path: Path, out: PDFOperator[]): void {
+  for (const s of path) {
+    switch (s[0]) {
+      case 'M':
+        out.push(moveTo(s[1], s[2]));
+        break;
+      case 'L':
+        out.push(lineTo(s[1], s[2]));
+        break;
+      case 'C':
+        out.push(appendBezierCurve(s[1], s[2], s[3], s[4], s[5], s[6]));
+        break;
+      case 'Z':
+        out.push(closePath());
+    }
+  }
+}
+
+function draw(shape: Shape, fonts: Fonts, out: PDFOperator[]): void {
+  switch (shape.type) {
+    case 'path': {
+      if (!shape.fill && !shape.stroke) return;
+      if (shape.fill) out.push(setFillingRgbColor(...rgb(shape.fill)));
+      if (shape.stroke) {
+        out.push(
+          setStrokingRgbColor(...rgb(shape.stroke)),
+          setLineWidth(shape.width ?? 0.2),
+          setLineCap(shape.butt ? LineCapStyle.Butt : LineCapStyle.Round),
+          setDashPattern([...(shape.dash ?? [])], 0),
+        );
+      }
+      trace(shape.path, out);
+      out.push(shape.fill && shape.stroke ? fillAndStroke() : shape.fill ? fill() : stroke());
+      return;
+    }
+    case 'text':
+      drawText(shape, fonts, out);
+      return;
+    case 'group': {
+      const { x = 0, y = 0, scale = 1 } = shape;
+      out.push(pushGraphicsState(), concatTransformationMatrix(scale, 0, 0, scale, x, y));
+      if (shape.clip) {
+        trace(shape.clip, out);
+        out.push(clip(), endPath());
+      }
+      for (const child of shape.children) draw(child, fonts, out);
+      out.push(popGraphicsState());
+    }
+  }
+}
+
+function drawText(shape: TextShape, fonts: Fonts, out: PDFOperator[]): void {
+  const { font, key } = fonts[shape.font];
+  const { anchor = 'start', halo } = shape;
+  const width = anchor === 'start' ? 0 : textWidth(shape.text, shape.size, shape.font);
+  const x = shape.x - (anchor === 'middle' ? width / 2 : width);
+  const text = font.encodeText(shape.text);
+  const show = (mode: TextRenderingMode) => {
+    out.push(
+      beginText(),
+      setTextRenderingMode(mode),
+      setFontAndSize(key, shape.size),
+      // Schrift steht sonst auf dem Kopf, weil y nach unten zeigt.
+      setTextMatrix(1, 0, 0, -1, x, shape.y),
+      showText(text),
+      endText(),
+    );
+  };
+  if (halo) {
+    out.push(
+      setStrokingRgbColor(...rgb(halo.color)),
+      setLineWidth(halo.width * 2),
+      setDashPattern([], 0),
+    );
+    show(TextRenderingMode.Outline);
+  }
+  out.push(setFillingRgbColor(...rgb(shape.fill)));
+  show(TextRenderingMode.Fill);
+}

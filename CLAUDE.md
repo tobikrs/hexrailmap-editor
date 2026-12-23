@@ -8,12 +8,12 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Etappe 1 (Editor) ist fertig. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
+Etappe 1 (Editor) und 2 (Druck) sind fertig, als Nächstes kommt der Generator. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
 
 ## Aufbau
 
 - `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Plandatei. Ohne Svelte und Browser.
-- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `svg.ts` gibt sie nur aus. Ohne Svelte und Browser.
+- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende und Kontrollstrecke, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
 - `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
 - `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
 
@@ -50,4 +50,4 @@ npm run verify    # alles nacheinander, vor jedem Commit
 
 ## Umgebung
 
-Entwicklung unter WSL2. Node 26 (über nvm), npm und `/usr/bin/chromium` sind vorhanden. Browsertests nutzen dieses Chromium über `playwright-core`, ohne Browser-Download.
+Entwicklung unter WSL2. Node 26 (über nvm), npm und `/usr/bin/chromium` sind vorhanden, ebenso `pdfinfo`, `pdffonts`, `pdftotext` und `pdftoppm`, mit denen die Tests PDFs nachmessen. Browsertests nutzen dieses Chromium über `playwright-core`, ohne Browser-Download.

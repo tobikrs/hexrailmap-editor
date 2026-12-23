@@ -9,6 +9,7 @@
   import Inspector from './Inspector.svelte';
   import MapCanvas from './MapCanvas.svelte';
   import NewPlanDialog from './NewPlanDialog.svelte';
+  import PrintDialog from './PrintDialog.svelte';
   import { download, loadAutosave, writeAutosave } from './storage.ts';
   import Toolbar from './Toolbar.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
@@ -16,7 +17,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'help' | null>(null);
+  let dialog = $state<'new' | 'print' | 'help' | null>(null);
   let hoverField = $state<string | null>(null);
   let zoom = $state(1);
   let restored = $state(false);
@@ -82,6 +83,11 @@
     editor.notify(`Gespeichert als „${name}“ im Download-Ordner.`);
   }
 
+  function openPrint(): void {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    dialog = 'print';
+  }
+
   async function open(file: File | undefined): Promise<void> {
     if (!file) return;
     try {
@@ -104,6 +110,7 @@
       const typing = isTyping(event.target);
       if (key === 's') save();
       else if (key === 'o') fileInput.click();
+      else if (key === 'p') openPrint();
       else if (key === 'z' && !typing) event.shiftKey ? editor.redo() : editor.undo();
       else if (key === 'y' && !typing) editor.redo();
       else return;
@@ -194,6 +201,7 @@
     <button type="button" onclick={() => (dialog = 'new')}>Neu</button>
     <button type="button" onclick={() => fileInput.click()}>Öffnen</button>
     <button type="button" onclick={save}>Speichern</button>
+    <button type="button" class="primary" onclick={openPrint}>Drucken</button>
     <button type="button" onclick={() => (dialog = 'help')}>Tastenkürzel</button>
     <input
       bind:this={fileInput}
@@ -246,6 +254,8 @@
 
 {#if dialog === 'new'}
   <NewPlanDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'print'}
+  <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}
   <HelpDialog onclose={() => (dialog = null)} />
 {/if}

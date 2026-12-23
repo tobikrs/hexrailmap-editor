@@ -4,8 +4,15 @@ import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 
 const CHROMIUM = '/usr/bin/chromium';
-/** WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. */
-export const CHROMIUM_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+/**
+ * WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. Die Seite selbst rastert die CPU
+ * direkt; über SwiftShader dauert die große SVG-Karte ein Vielfaches.
+ */
+export const CHROMIUM_ARGS = [
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--disable-gpu-rasterization',
+];
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const screenshotDir = fileURLToPath(new URL('./screenshots/', import.meta.url));

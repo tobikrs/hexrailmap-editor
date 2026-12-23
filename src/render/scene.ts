@@ -257,7 +257,7 @@ export function ship({ x, y }: Point, style: MapStyle): Shape[] {
 }
 
 /** Sechseck wie ein Feld, nur kleiner. */
-const hexagon = ({ x, y }: Point, r: number): Path =>
+export const hexagon = ({ x, y }: Point, r: number): Path =>
   polygon(
     [-2, -1, 1, 2, 1, -1].map((dy, i) => ({
       x: x + ([0, 1, 1, 0, -1, -1][i]! * r * Math.sqrt(3)) / 2,

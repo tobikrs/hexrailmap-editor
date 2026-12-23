@@ -1,0 +1,287 @@
+import { HEX_MM } from '../core/hex.ts';
+import { planSize, TERRAIN_NAMES, type Plan, type Terrain } from '../core/plan.ts';
+import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
+import { buildScene, hexagon, placeSymbol, ship } from './scene.ts';
+import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
+import { COLOR_STYLE, INK_SAVING_STYLE, type MapStyle } from './style.ts';
+
+/** Außenmaß des blauen Rahmens um den Plan. */
+export const FRAME_MM = 0.8;
+export const CONTROL_LENGTH = 100;
+const GAP = 2;
+/** Schmaler darf der Streifen nicht werden, sonst passt die Kontrollstrecke nicht hinein. */
+const MIN_WIDTH = 110;
+/** Ab dieser Breite stehen Titel, Legende und Kontrollstrecke nebeneinander. */
+const ONE_ROW_WIDTH = 330;
+const LEGEND_ROW = 6.6;
+const LEGEND_COLUMN = 43;
+
+export interface CanvasOptions {
+  inkSaving?: boolean;
+  /** 1 = Originalgröße. Nur die Karte wird verkleinert, nie der Streifen darunter. */
+  scale?: number;
+}
+
+/** Karte mit Rahmen und dem Streifen darunter, ohne Papierrand. */
+export function buildCanvas(plan: Plan, options: CanvasOptions = {}): Sheet {
+  const scale = options.scale ?? 1;
+  const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
+  const size = canvasSize(plan, scale);
+  const map = mapSize(plan, scale);
+  const x = (size.width - map.width) / 2 + FRAME_MM * scale;
+  return {
+    ...size,
+    shapes: [
+      { type: 'group', x, y: FRAME_MM * scale, scale, children: buildScene(plan, { style }) },
+      { type: 'group', y: map.height + GAP, children: strip(plan, size.width, scale, style).shapes },
+    ],
+  };
+}
+
+const mapSize = (plan: Plan, scale: number) => {
+  const { width, height } = planSize(plan);
+  return { width: (width + 2 * FRAME_MM) * scale, height: (height + 2 * FRAME_MM) * scale };
+};
+
+export function canvasSize(plan: Plan, scale: number): { width: number; height: number } {
+  const map = mapSize(plan, scale);
+  const width = Math.max(MIN_WIDTH, map.width);
+  return { width, height: map.height + GAP + strip(plan, width, scale, COLOR_STYLE).height };
+}
+
+interface Block {
+  height: number;
+  shapes: Shape[];
+}
+
+function strip(plan: Plan, width: number, scale: number, style: MapStyle): Block {
+  const bar = controlBar(scale, style);
+  if (width >= ONE_ROW_WIDTH) {
+    const titleWidth = 92;
+    const legendX = titleWidth + 5;
+    const barX = width - CONTROL_LENGTH - 1;
+    const title = titleBlock(plan, titleWidth, style);
+    const legend = legendBlock(plan, barX - legendX - 3, style);
+    return {
+      height: Math.max(title.height, legend.height, bar.height),
+      shapes: [
+        ...title.shapes,
+        { type: 'group', x: legendX, children: legend.shapes },
+        { type: 'group', x: barX, children: bar.shapes },
+      ],
+    };
+  }
+  const title = titleBlock(plan, width, style);
+  const legend = legendBlock(plan, width, style);
+  return {
+    height: title.height + legend.height + 1 + bar.height,
+    shapes: [
+      ...title.shapes,
+      { type: 'group', y: title.height, children: legend.shapes },
+      { type: 'group', x: 1, y: title.height + legend.height + 1, children: bar.shapes },
+    ],
+  };
+}
+
+const mm = (value: number): string =>
+  value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+
+function titleBlock(plan: Plan, width: number, style: MapStyle): Block {
+  const title = plan.title || 'Dampfross-Spielplan';
+  const size = Math.min(7, (7 * (width - 1)) / textWidth(title, 7, 'bold'));
+  const shapes: Shape[] = [
+    { type: 'text', x: 0, y: 6, text: title, size, font: 'bold', fill: style.ink },
+  ];
+  const kind = `${plan.title ? 'Dampfross-Spielplan, ' : ''}${plan.cols} × ${plan.rows} Felder`;
+  shapes.push({ type: 'text', x: 0, y: 10.2, text: kind, size: 2.8, font: 'medium', fill: style.ink });
+  let bottom = 11.5;
+  if (plan.sources?.length) {
+    const text = `Quellen: ${plan.sources.join(', ')}`;
+    // Lange Quellenangaben werden kleiner gesetzt, aber nie weggelassen.
+    let small = 2.3;
+    let lines = wrap(text, width, small, 'medium');
+    while (lines.length > 3 && small > 1.5) lines = wrap(text, width, (small -= 0.1), 'medium');
+    lines.forEach((part, i) => {
+      const y = 13.8 + i * small * 1.2;
+      shapes.push({ type: 'text', x: 0, y, text: part, size: small, font: 'medium', fill: style.ink });
+      bottom = y + 1;
+    });
+  }
+  return { height: bottom, shapes };
+}
+
+export function wrap(text: string, width: number, size: number, font: FontName): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(' ')) {
+    const last = lines.at(-1);
+    if (last !== undefined && textWidth(`${last} ${word}`, size, font) <= width) {
+      lines[lines.length - 1] = `${last} ${word}`;
+    } else lines.push(word);
+  }
+  return lines;
+}
+
+interface LegendItem {
+  name: string;
+  detail: string;
+  symbol: Shape[];
+}
+
+const CELL = { x: 3.6, y: 3.2 };
+
+function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
+  const hex = hexagon(CELL, 3);
+  const field = (terrain: Terrain): Shape[] => {
+    const water = terrain === 'sea' || terrain === 'lake';
+    const outline = water || terrain === 'hill' ? style.outline : style.gridLand;
+    const shapes: Shape[] = [
+      { type: 'path', path: hex, fill: style[terrain], stroke: outline, width: 0.35 },
+    ];
+    if (water) {
+      const path = [-1.1, 0, 1.1].flatMap((dy) => {
+        const y = CELL.y + dy;
+        return [
+          ['M', CELL.x - 1.8, y],
+          ['C', CELL.x - 0.6, y - 0.9, CELL.x + 0.6, y + 0.9, CELL.x + 1.8, y],
+        ] as const;
+      });
+      shapes.push({ type: 'path', path, stroke: style.waves, width: 0.18 });
+    }
+    if (terrain === 'abroad') {
+      const path = [hex[3]!, hex[4]!, hex[5]!].map((s, i) => [i ? 'L' : 'M', s[1], s[2]] as const);
+      shapes.push({ type: 'path', path: path as never, stroke: style.border, width: 0.8 });
+    }
+    return shapes;
+  };
+  const stripe = (width: number, stroke: string): Shape => ({
+    type: 'path',
+    path: line({ x: 0.8, y: CELL.y }, { x: 6.4, y: CELL.y }),
+    stroke,
+    width,
+  });
+  const scaled = (children: Shape[]): Shape[] => [
+    { type: 'group', x: CELL.x, y: CELL.y, scale: 0.72, children },
+  ];
+
+  const used = new Set(plan.terrain);
+  const costs = BUILD_COSTS;
+  const items: LegendItem[] = [
+    { name: TERRAIN_NAMES.land, detail: `Bauen ${costs.land}`, symbol: field('land') },
+    {
+      name: TERRAIN_NAMES.hill,
+      detail: `Bauen ${costs.hill}, Hügel zu Hügel ${costs.hillToHill}`,
+      symbol: field('hill'),
+    },
+    {
+      name: 'Fluss',
+      detail: `Bauen ${costs.river}, mit Hügel ${costs.hillWithRiver}`,
+      symbol: [stripe(1.3, style.river)],
+    },
+    {
+      name: 'Ort',
+      detail: `Bauen ${costs.place}`,
+      symbol: scaled(placeSymbol({ kind: 'town', number: 11 }, { x: 0, y: 0 }, style)),
+    },
+  ];
+  if (plan.places.some((p) => p.kind === 'special')) {
+    items.push({
+      name: 'Sonderziel',
+      detail: `Bauen ${costs.place}`,
+      symbol: scaled(placeSymbol({ kind: 'special', number: 1 }, { x: 0, y: 0 }, style)),
+    });
+  }
+  for (const terrain of ['sea', 'lake'] as const) {
+    if (used.has(terrain)) {
+      items.push({ name: TERRAIN_NAMES[terrain], detail: 'nur mit Fähre', symbol: field(terrain) });
+    }
+  }
+  if (used.has('abroad')) {
+    items.push({ name: 'Ausland', detail: 'hinter der roten Grenze', symbol: field('abroad') });
+  }
+  if (plan.ferries.some((f) => f.path.length > 0)) {
+    items.push({
+      name: 'Fähre',
+      detail: `Kauf ${FERRY_PURCHASE}, Nutzung ${FERRY_USE}`,
+      symbol: [stripe(1.7, style.ferry), stripe(1.05, '#ffffff'), ...ship(CELL, style)],
+    });
+  }
+  return items;
+}
+
+function legendBlock(plan: Plan, width: number, style: MapStyle): Block {
+  const items = legendItems(plan, style);
+  const columns = Math.max(1, Math.floor(width / LEGEND_COLUMN));
+  const step = width / columns;
+  const rows = Math.ceil(items.length / columns);
+  const text = (y: number, content: string, size: number, font: FontName): Shape => ({
+    type: 'text', x: 8.4, y, text: content, size, font, fill: style.ink,
+  });
+  return {
+    height: rows * LEGEND_ROW,
+    shapes: items.map((item, i) => ({
+      type: 'group',
+      x: Math.floor(i / rows) * step,
+      y: (i % rows) * LEGEND_ROW,
+      children: [
+        ...item.symbol,
+        text(2.9, item.name, 2.6, 'bold'),
+        text(5.5, item.detail, 2.1, 'medium'),
+      ],
+    })),
+  };
+}
+
+/** Strecke zum Nachmessen; ihre Länge hängt nicht von der Verkleinerung ab. */
+function controlBar(scale: number, style: MapStyle): Block {
+  const top = 7;
+  const shapes: Shape[] = [
+    {
+      type: 'text',
+      x: 0,
+      y: 4,
+      text: `Kontrollstrecke ${CONTROL_LENGTH} mm`,
+      size: 2.6,
+      font: 'bold',
+      fill: style.ink,
+    },
+    {
+      type: 'text',
+      x: CONTROL_LENGTH,
+      y: 4,
+      text: `Feldbreite ${mm(HEX_MM * scale)} mm${scale < 0.9995 ? ' (verkleinert)' : ''}`,
+      size: 2.6,
+      font: 'medium',
+      fill: style.ink,
+      anchor: 'end',
+    },
+  ];
+  for (let i = 0; i < 10; i += 2) {
+    shapes.push({ type: 'path', path: rect(i * 10, top, 10, 1.6), fill: style.ink });
+  }
+  const ends = [
+    ...line({ x: 0, y: top - 1.2 }, { x: 0, y: top + 2.8 }),
+    ...line({ x: CONTROL_LENGTH, y: top - 1.2 }, { x: CONTROL_LENGTH, y: top + 2.8 }),
+    ...line({ x: 0, y: top }, { x: CONTROL_LENGTH, y: top }),
+    ...line({ x: 0, y: top + 1.6 }, { x: CONTROL_LENGTH, y: top + 1.6 }),
+  ];
+  shapes.push({ type: 'path', path: ends, stroke: style.ink, width: 0.15, butt: true });
+  for (const at of [0, 50, 100]) {
+    const anchor = at === 0 ? 'start' : at === 50 ? 'middle' : 'end';
+    shapes.push({ type: 'text', x: at, y: 12.4, text: `${at}`, size: 2.3, font: 'medium', fill: style.ink, anchor });
+  }
+  return { height: 13.5, shapes };
+}
+
+/** Zeichenfläche mit weißem Rand, für PNG und SVG. */
+export function buildImage(plan: Plan, options: CanvasOptions = {}, margin = 5): Sheet {
+  const canvas = buildCanvas(plan, options);
+  const [width, height] = [canvas.width + 2 * margin, canvas.height + 2 * margin];
+  return {
+    width,
+    height,
+    shapes: [
+      { type: 'path', path: rect(0, 0, width, height), fill: '#ffffff' },
+      { type: 'group', x: margin, y: margin, children: canvas.shapes },
+    ],
+  };
+}
