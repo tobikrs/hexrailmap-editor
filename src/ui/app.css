@@ -1,5 +1,12 @@
 @import './tokens.css';
 
+/* Winkel des Lichtsaums um das Suchfeld. */
+@property --turn {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -8,7 +15,7 @@ body {
   overflow: hidden;
   background: var(--desk);
   color: var(--ink);
-  font: 500 var(--text-m) / 1.4 'Fira Sans', system-ui, sans-serif;
+  font: 450 var(--text-m) / 1.4 var(--font);
 }
 h1,
 h2,
@@ -33,7 +40,7 @@ ul {
 }
 h2 {
   font-size: var(--text-m);
-  font-weight: 700;
+  font-weight: 600;
 }
 h3,
 small {
@@ -43,13 +50,17 @@ small {
 }
 b,
 strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 button,
 input,
 select {
   font: inherit;
   color: inherit;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 button {
@@ -70,12 +81,14 @@ button:hover:not(:disabled) {
 }
 button:active:not(:disabled) {
   background: var(--pressed);
+  transform: scale(0.97);
 }
 button:disabled {
   color: var(--line-strong);
   cursor: default;
 }
 button.primary {
+  border-radius: 99px;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--paper);
@@ -166,11 +179,21 @@ progress {
 }
 
 /* Nur für Vorleseprogramme. */
-.unseen {
+.unseen,
+button.icon > .label {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

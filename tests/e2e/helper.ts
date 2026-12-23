@@ -79,3 +79,18 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     throw error;
   }
 }
+
+/** Alles wie beim ersten Besuch, ohne Sicherung im Browser. Die App ist danach noch nicht geöffnet. */
+export async function firstVisit({ page, url }: App): Promise<void> {
+  await page.goto('about:blank');
+  await page.goto(url);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        localStorage.clear();
+        const request = indexedDB.deleteDatabase('keyval-store');
+        request.onsuccess = request.onerror = request.onblocked = () => resolve();
+      }),
+  );
+  await page.goto('about:blank');
+}

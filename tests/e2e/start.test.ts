@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
 import { clickField, FIXTURE, savedPlan, toScreen } from './map.ts';
 
@@ -27,7 +28,7 @@ beforeEach(async () => {
   await start().waitFor();
 });
 
-const start = () => app.page.getByRole('heading', { name: 'Womit möchtest du beginnen?' });
+const start = () => app.page.getByRole('heading', { name: 'Welche Landschaft wird dein Spielplan?' });
 
 test('Startseite lädt auf Deutsch und ohne Konsolenfehler', async () => {
   await app.page.getByRole('heading', { name: 'Dampfross Map-Editor' }).waitFor();
@@ -46,7 +47,8 @@ test('Chromium stellt WebGL bereit', async () => {
 
 test('Leerer Plan führt zur Karte, danach ist die Startansicht vorbei', async () => {
   const { page } = app;
-  expect(await page.getByRole('button', { name: 'Speichern' }).isDisabled()).toBe(true);
+  // Ohne Plan gibt es nichts zu speichern.
+  expect(await page.getByRole('button', { name: 'Speichern' }).count()).toBe(0);
   await page.getByRole('button', { name: /^Leerer Plan/ }).click();
   await start().waitFor({ state: 'detached' });
   await clickField(page, 2, 2);
@@ -76,7 +78,7 @@ test('Landschaft, Beispiel und Datei sind von der Startansicht aus erreichbar', 
   expect(await start().count()).toBe(0);
 });
 
-test('eingepasst: Der Eigenschaftenbereich verdeckt nichts und die Karte springt nicht', async () => {
+test('eingepasst: Der Eigenschaftenbereich verdeckt die Auswahl nicht und die Karte springt nicht', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles(FIXTURE);
   await start().waitFor({ state: 'detached' });
@@ -90,6 +92,8 @@ test('eingepasst: Der Eigenschaftenbereich verdeckt nichts und die Karte springt
   expect(await corners()).toEqual(before);
   expect(before[0].x).toBeGreaterThan(map.x);
   expect(before[0].y).toBeGreaterThan(map.y);
-  expect(before[1].x).toBeLessThan(panel.x);
+  expect(before[1].x).toBeLessThan(map.x + map.width);
+  const { x } = await toScreen(page, fieldCenter(17, 6));
+  expect(x < panel.x || x > panel.x + panel.width).toBe(true);
   expect(before[1].y).toBeLessThan(map.y + map.height);
 });

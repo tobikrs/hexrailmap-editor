@@ -103,6 +103,18 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Regler, Kästchen und Auswahlpunkte sind schwarz**, damit das Rot selten bleibt.
 - **Nach einer Fensteränderung wird neu eingepasst**, solange niemand gezoomt oder verschoben hat.
 
+### Oberfläche „Lotse“, vom Nutzer am 23.12.2026 gewünscht
+
+- **Stil von Variante D, Anordnung nach Variante A:** keine Seitenleiste, schlanke Elemente am Rand, die Karte im Vordergrund. Die vier anderen Oberflächen sind nach der Bestätigung des Nutzers entfernt. Dieser Abschnitt geht vor, wo er dem Zeichentisch oben widerspricht.
+- **Fraunces statt Instrument Serif** für Überschriften, Titel und den nächsten Schritt, nach einem Schriftvergleich.
+
+### Oberfläche „Lotse“, selbst entschieden
+
+- **Senkrechte Leisten links und rechts, oben nur eine flache Zeile, unten nichts.** Auf breiten Fenstern begrenzt die Höhe die Karte. Auf niedrigen Fenstern (bis 740 Punkte) stehen die Werkzeugnamen neben statt unter den Zeichen, die Leiste wird breiter statt höher.
+- **Nächster Schritt und Suche teilen sich ein Feld.** Unbenutzt zeigt es den Schritt, beim Anklicken oder mit `/` wird es zur Eingabe. Die früheren Vorschläge stehen dort als „Als Nächstes“ an erster Stelle.
+- **Eigenschaften und Listen liegen über der Karte, nur solange man sie braucht.** Die Karte bekommt dafür keinen Platz reserviert, anders als beim Zeichentisch. Liegt der gewählte Ort am rechten Rand, erscheinen sie links. Neben einer offenen Liste rückt bei einem Sprung stattdessen die Karte.
+- **Hauptknopf ist „Drucken“**, schwarz wie in Variante D.
+
 ## Abnahme
 
 - **In welchem Land ein Ort liegt**, entscheiden die Länderflächen in seiner Umgebung, aber nur diesseits der genauen Grenzlinien aus den Kartenkacheln. Die Flächen allein sind an Grenzen 1–2 km ungenau und schlügen etwa Passau Österreich zu.

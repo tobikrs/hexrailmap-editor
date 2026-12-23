@@ -59,7 +59,8 @@ test('Wer auf einem Fluss ansetzt, behält die Hügel daneben', async () => {
 test('Übernommene Nummern werden frei und lassen sich gleich wieder vergeben', async () => {
   const { page } = app;
   await press('o');
-  for (let i = 0; i < 30; i++) await clickField(page, 1 + (i % 10), 1 + 2 * Math.floor(i / 10));
+  // Nur links: Rechts schweben die Eigenschaften über der Karte.
+  for (let i = 0; i < 30; i++) await clickField(page, i % 6, 2 * Math.floor(i / 6));
   const names = page.getByLabel('Name', { exact: true });
   await names.fill('Letzter');
   await press('Enter');

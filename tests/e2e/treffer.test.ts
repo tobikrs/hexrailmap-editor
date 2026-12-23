@@ -109,7 +109,8 @@ test('Ort: gesperrtes Feld, Setzen, Auswählen und Radieren', async () => {
 
 test('Leertaste löst eine angesprungene Schaltfläche aus', async () => {
   const { page } = app;
-  await page.mouse.move(5, 5);
+  // Weg von der Karte, sonst schiebt die Leertaste sie.
+  await page.getByRole('button', { name: 'Radierer' }).hover();
   await page.getByRole('button', { name: 'Fluss' }).focus();
   await press(' ');
   expect(await page.getByRole('button', { name: 'Fluss' }).getAttribute('aria-pressed')).toBe('true');

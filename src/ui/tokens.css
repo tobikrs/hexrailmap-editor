@@ -4,30 +4,36 @@
  */
 :root {
   /* Flächen: Zeichentisch, Papier und die Leisten darum. */
-  --desk: #e3e6e8;
+  --desk: #f0f0f3;
   --paper: #ffffff;
-  --bar: #f7f8f8;
-  --hover: #e9ecee;
-  --pressed: #dce1e4;
-  --line: #ccd2d6;
-  --line-strong: #7f8a91;
+  --bar: #ffffff;
+  --hover: #f1f1f4;
+  --pressed: #e4e4ea;
+  --line: #e2e2e8;
+  --line-strong: #8a8a96;
 
   /* Text: beide auf Papier, Leiste und Zeichentisch mindestens 4,5 : 1. */
-  --ink: #1b2328;
-  --muted: #536068;
+  --ink: #16161a;
+  --muted: #5d5d69;
 
-  /*
-   * Signalrot, nur für Auswahl und Hauptaktion. Etwas gelber als das Rot der Karte (#d8232a).
-   * Fehler sind dunkler und tragen immer ein Zeichen.
-   */
-  --accent: #d4370f;
-  --accent-dark: #b02b09;
+  /* Hauptknopf in Tinte. Magenta nur für die Auswahl, es kommt auf der Karte nicht vor. */
+  --accent: #16161a;
+  --accent-dark: #3a3a44;
+  --select: #c0239f;
+
+  /* Fehler sind dunkelrot und tragen immer ein Zeichen. */
   --error: #8f1a14;
   --warning: #7a5200;
 
   /* Dunkel hinter Dialogen, hell über der Karte beim Ablegen einer Datei. */
-  --shade: rgb(27 35 40 / 0.32);
+  --shade: rgb(22 22 26 / 0.35);
   --veil: rgb(255 255 255 / 0.85);
+  --sheet-shadow: 0 0 0 1px rgb(22 22 26 / 0.07), 0 20px 50px -16px rgb(22 22 26 / 0.28);
+
+  /* Schrift der Oberfläche; die Karte bleibt immer bei Fira Sans. */
+  --font: 'Geist Variable', system-ui, sans-serif;
+  /* Für Überschriften, Titel und den nächsten Schritt. */
+  --font-voice: 'Fraunces Variable', Georgia, serif;
 
   /* Drei Schriftgrößen. */
   --text-s: 0.75rem;
@@ -42,9 +48,8 @@
   --s5: 1.5rem;
 
   /* Maße. */
-  --radius: 4px;
-  --control: 2rem;
-  --bar-height: 3rem;
-  --tools-width: 5.75rem;
+  --radius: 10px;
+  --radius-panel: 18px;
+  --control: 2.25rem;
   --panel-width: 16.5rem;
 }

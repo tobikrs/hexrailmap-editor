@@ -38,6 +38,7 @@
         ['Strg + S', 'Als Datei speichern'],
         ['Strg + O', 'Datei öffnen'],
         ['Strg + P', 'Drucken'],
+        ['/ oder Strg + K', 'Suchen und Befehle'],
         ['?', 'Diese Übersicht'],
       ],
     },

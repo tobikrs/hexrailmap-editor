@@ -1,0 +1,188 @@
+import { describeField, PLACE_NAMES, placeLabel, TERRAIN_NAMES } from '../core/plan.ts';
+import type { IconName } from './Icon.svelte';
+import { BRUSH_SIZES, pickBrushSize, pickTerrain, type Shell } from './shell.ts';
+import { TERRAIN_KEYS, TOOLS } from './tools.ts';
+
+/** Ein Stichwort, das die Eingabezeile versteht. */
+export interface Command {
+  id: string;
+  label: string;
+  /** Weitere Wörter, unter denen es gefunden wird. */
+  words?: string;
+  /** Kleiner Zusatz rechts, etwa das Tastenkürzel. */
+  note?: string;
+  icon: IconName;
+  group: 'Als Nächstes' | 'Werkzeuge' | 'Gelände' | 'Plan' | 'Ansicht' | 'Orte auf dem Plan' | 'Echte Karte';
+  run: () => void;
+}
+
+const plain = (text: string): string =>
+  text
+    .toLowerCase()
+    .replaceAll('ß', 'ss')
+    .normalize('NFD')
+    .replaceAll(/\p{Mark}/gu, '');
+
+/** Alles, was sich mit einem Stichwort auslösen lässt. */
+export function allCommands(shell: Shell): Command[] {
+  const { editor, actions, fileEntries } = shell;
+  const list: Command[] = [];
+  if (!shell.starting) {
+    for (const tool of TOOLS) {
+      list.push({
+        id: `werkzeug-${tool.id}`,
+        label: tool.name,
+        words: tool.title,
+        note: tool.key,
+        icon: tool.id,
+        group: 'Werkzeuge',
+        run: () => editor.setTool(tool.id),
+      });
+    }
+    for (const { terrain, key } of TERRAIN_KEYS) {
+      list.push({
+        id: `gelaende-${terrain}`,
+        label: `${TERRAIN_NAMES[terrain]} malen`,
+        note: key,
+        icon: 'brush',
+        group: 'Gelände',
+        run: () => pickTerrain(editor, terrain),
+      });
+    }
+    for (const { size, name } of BRUSH_SIZES) {
+      list.push({
+        id: `pinsel-${size}`,
+        label: `Pinsel ${name.toLowerCase()}`,
+        words: 'Breite Größe',
+        note: '#',
+        icon: 'brush',
+        group: 'Gelände',
+        run: () => pickBrushSize(editor, size),
+      });
+    }
+  }
+  const words: Partial<Record<keyof typeof actions, string>> = {
+    print: 'PDF PNG SVG exportieren Export',
+    save: 'Datei sichern herunterladen',
+    generate: 'Landschaft Karte erzeugen',
+    help: 'Hilfe Kürzel Tasten',
+    check: 'Fehler Warnung spielbar',
+    places: 'Orte Nummern Städte',
+  };
+  for (const id of ['generate', 'places', 'check', 'save', 'print', 'undo', 'redo', 'help'] as const) {
+    const action = actions[id];
+    if (action.disabled) continue;
+    list.push({
+      id: `aktion-${id}`,
+      label: action.name,
+      ...(words[id] && { words: words[id] }),
+      ...(action.count && { note: String(action.count) }),
+      icon: action.icon,
+      group: 'Plan',
+      run: action.run,
+    });
+  }
+  for (const { label, run } of fileEntries) {
+    list.push({ id: `datei-${label}`, label, words: 'Datei', icon: 'file', group: 'Plan', run });
+  }
+  if (shell.starting) return list;
+  list.push(
+    { id: 'zoom-in', label: 'Vergrößern', words: 'Zoom', note: '+', icon: 'plus', group: 'Ansicht', run: () => shell.zoomBy(1.25) },
+    { id: 'zoom-out', label: 'Verkleinern', words: 'Zoom', note: '−', icon: 'minus', group: 'Ansicht', run: () => shell.zoomBy(0.8) },
+    { id: 'zoom-fit', label: 'Ganzen Plan zeigen', words: 'Zoom einpassen', note: '0', icon: 'fit', group: 'Ansicht', run: () => shell.fit() },
+  );
+  for (const place of editor.plan.places) {
+    list.push({
+      id: `ort-${place.id}`,
+      label: place.name || `${PLACE_NAMES[place.kind]} ohne Namen (${describeField(place.field)})`,
+      words: `${PLACE_NAMES[place.kind]} ${placeLabel(place)}`,
+      note: placeLabel(place),
+      icon: place.kind,
+      group: 'Orte auf dem Plan',
+      run: () => editor.jumpTo({ type: 'place', id: place.id, field: place.field }),
+    });
+  }
+  return list;
+}
+
+/** Passende Stichwörter, beste zuerst; zuletzt immer die Suche auf der echten Karte. */
+export function findCommands(shell: Shell, query: string): Command[] {
+  const wanted = plain(query.trim());
+  const list = allCommands(shell);
+  if (!wanted) {
+    const next = shell.starting ? [] : suggest(shell);
+    return [
+      ...next.map((idea, i): Command => ({ ...idea, id: `naechstes-${i}`, group: 'Als Nächstes' })),
+      ...list.filter((c) => c.group !== 'Orte auf dem Plan'),
+    ];
+  }
+  const terms = wanted.split(/\s+/);
+  const rank = (command: Command): number => {
+    const label = plain(command.label);
+    if (label === wanted) return 0;
+    if (label.startsWith(wanted)) return 1;
+    const text = ` ${label} ${plain(command.words ?? '')} ${plain(command.group)}`;
+    if (terms.every((t) => text.includes(` ${t}`))) return 2;
+    return terms.every((t) => t.length > 2 && text.includes(t)) ? 3 : 9;
+  };
+  return [
+    ...list
+      .map((command) => ({ command, at: rank(command) }))
+      .filter(({ at }) => at < 9)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 12)
+      .map(({ command }) => command),
+    {
+      id: 'suche',
+      label: `„${query.trim()}“ auf der echten Karte suchen`,
+      icon: 'search',
+      group: 'Echte Karte',
+      run: () => shell.generate(query.trim()),
+    },
+  ];
+}
+
+export interface Suggestion {
+  label: string;
+  icon: IconName;
+  run: () => void;
+}
+
+/** Was beim Stand dieses Plans als Nächstes naheliegt, höchstens drei. */
+export function suggest(shell: Shell): Suggestion[] {
+  const { editor, actions, findings } = shell;
+  const { plan } = editor;
+  const list: Suggestion[] = [];
+  const towns = plan.places.filter((p) => p.kind === 'town');
+  const drawn = plan.terrain.some((t) => t !== 'land') || plan.rivers.size > 0;
+  if (!drawn && towns.length === 0) {
+    list.push(
+      { label: 'Meer malen', icon: 'brush', run: () => pickTerrain(editor, 'sea') },
+      { label: 'Aus echter Landschaft', icon: 'generate', run: actions.generate.run },
+    );
+  }
+  if (towns.length > 0 && findings.length > 0 && editor.panel !== 'check') {
+    list.push({
+      label: findings.length === 1 ? '1 Hinweis ansehen' : `${findings.length} Hinweise ansehen`,
+      icon: actions.check.icon,
+      run: actions.check.run,
+    });
+  }
+  if (towns.length < 6 && editor.tool !== 'town') {
+    list.push({ label: 'Ort setzen', icon: 'town', run: () => editor.setTool('town') });
+  }
+  if (plan.geo) {
+    list.push(
+      editor.mapOpacity > 0
+        ? { label: 'Nur den Plan zeigen', icon: 'close', run: () => (editor.mapOpacity = 0) }
+        : { label: 'Echte Karte durchscheinen lassen', icon: 'generate', run: () => (editor.mapOpacity = 0.5) },
+    );
+  }
+  if (towns.length > 0 && editor.panel !== 'places') {
+    list.push({ label: 'Ortsliste zeigen', icon: 'list', run: actions.places.run });
+  }
+  if (towns.length > 0 && findings.length === 0) {
+    list.push({ label: 'Plan drucken', icon: 'print', run: actions.print.run });
+  }
+  return list.slice(0, 3);
+}

@@ -7,6 +7,7 @@
     fieldCenter,
     fieldKey,
     fieldVertices,
+    HEX_RADIUS,
     parseField,
     vertexPoint,
     type FieldKey,
@@ -20,29 +21,37 @@
   import type { Editor } from './editor.svelte.ts';
   import { startDrag } from './pointer.ts';
   import { aimsAtPoint, previewField, previewPoint, type Preview } from './preview.ts';
+  import type { Anchor, Insets } from './shell.ts';
 
   interface Props {
     editor: Editor;
-    /** Breite rechts, die der Eigenschaftenbereich verdecken kann. Beim Einpassen bleibt sie frei. */
-    inset: number;
+    /** Was Leisten und Eigenschaftenbereich je Seite verdecken können. Beim Einpassen bleibt es frei. */
+    inset: Insets;
+    /** Freier Tisch um das Papier in Bildpunkten. */
+    margin?: number | undefined;
+    /** Was eine offene Liste rechts zusätzlich verdeckt. Ein Sprung zu einem Ort weicht ihr aus. */
+    cover?: number | undefined;
     /** Feld unter dem Zeiger, für die Statuszeile. */
     hoverField: FieldKey | null;
     /** Was ein Klick treffen würde. */
     preview: Preview | null;
     zoom: number;
+    /** Wo die Auswahl auf dem Bildschirm steht, für Eigenschaften direkt daneben. */
+    anchor?: Anchor | null;
   }
   let {
     editor,
     inset,
+    margin = 16,
+    cover = 0,
     hoverField = $bindable(),
     preview = $bindable(),
     zoom = $bindable(),
+    anchor = $bindable(null),
   }: Props = $props();
 
   /** Bildpunkte je Millimeter in CSS (96 dpi). */
   const CSS_MM = 96 / 25.4;
-  /** Freier Tisch um das Papier in Bildpunkten. */
-  const MARGIN = 16;
   /** Weißer Papierrand um den Plan in Millimetern. */
   const PAPER = 5;
 
@@ -72,8 +81,8 @@
     Math.max(
       0.2,
       Math.min(
-        (width - inset - 2 * MARGIN) / (board.width + 2 * PAPER),
-        (height - 2 * MARGIN) / (board.height + 2 * PAPER),
+        (width - inset.left - inset.right - 2 * margin) / (board.width + 2 * PAPER),
+        (height - inset.top - inset.bottom - 2 * margin) / (board.height + 2 * PAPER),
       ),
     );
 
@@ -92,12 +101,15 @@
   /** Der eingepasste Ausschnitt, solange ihn niemand verändert hat. */
   let fittedView: typeof view | null = null;
 
-  /** Mittig, aber nur so weit rechts, dass der Eigenschaftenbereich nichts verdeckt. */
+  /** Mittig, aber nur so weit am Rand, dass Leisten und Eigenschaften nichts verdecken. */
+  const settle = (space: number, paper: number, before: number, after: number): number =>
+    Math.max(before + margin, Math.min((space - paper) / 2, space - after - margin - paper));
+
   export function fit(): void {
     const scale = fitScale();
-    const paper = (board.width + 2 * PAPER) * scale;
-    const left = Math.max(MARGIN, Math.min((width - paper) / 2, width - inset - MARGIN - paper));
-    setView(-PAPER - left / scale, (board.height - height / scale) / 2, scale);
+    const left = settle(width, (board.width + 2 * PAPER) * scale, inset.left, inset.right);
+    const top = settle(height, (board.height + 2 * PAPER) * scale, inset.top, inset.bottom);
+    setView(-PAPER - left / scale, -PAPER - top / scale, scale);
     fittedView = view;
   }
 
@@ -114,11 +126,12 @@
     setView(view.x + dx / view.scale, view.y + dy / view.scale, view.scale);
   }
 
-  // Einpassen beim Start, auf Wunsch und wenn sich das Fenster ändert, solange der Ausschnitt noch passt.
+  // Einpassen beim Start, auf Wunsch und wenn sich Fenster oder Leisten ändern, solange der Ausschnitt noch passt.
   let fitSeen = 0;
   $effect(() => {
     if (width === 0 || height === 0) return;
     const wanted = editor.fitRequest;
+    void inset;
     untrack(() => {
       if (fittedView !== null && fittedView !== view && fitSeen === wanted) return;
       fitSeen = wanted;
@@ -132,9 +145,13 @@
     const { col, row } = parseField(target.field);
     const c = fieldCenter(col, row);
     const [px, py] = [(c.x - view.x) * view.scale, (c.y - view.y) * view.scale];
-    const free = width - inset;
-    if (px < 40 || py < 40 || px > free - 40 || py > height - 40) {
-      setView(c.x - free / view.scale / 2, c.y - height / view.scale / 2, view.scale);
+    const [right, bottom] = [width - Math.max(inset.right, cover), height - inset.bottom];
+    if (px < inset.left + 40 || py < inset.top + 40 || px > right - 40 || py > bottom - 40) {
+      setView(
+        c.x - (inset.left + right) / view.scale / 2,
+        c.y - (inset.top + bottom) / view.scale / 2,
+        view.scale,
+      );
     }
     editor.reveal = null;
   });
@@ -295,6 +312,19 @@
   });
   const handleSize = $derived(7 / view.scale);
 
+  $effect(() => {
+    const at = selectedRoute
+      ? selectedRoute[Math.floor(selectedRoute.length / 2)]!
+      : editor.selectedPlace && center(editor.selectedPlace.field);
+    anchor = at
+      ? {
+          x: (at.x - view.x) * view.scale,
+          y: (at.y - view.y) * view.scale,
+          reach: HEX_RADIUS * view.scale,
+        }
+      : null;
+  });
+
   const cursor = $derived(
     panning
       ? 'grabbing'
@@ -312,7 +342,20 @@
 
 <svelte:window {onkeydown} {onkeyup} onblur={() => (spaceHeld = false)} />
 
-<div class="canvas" bind:clientWidth={width} bind:clientHeight={height}>
+<div
+  class="canvas"
+  style:--free-left="{inset.left}px"
+  style:--free-bottom="{inset.bottom}px"
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+>
+  <!-- Schatten des Papiers; als Schatten im SVG würde er beim Schieben bremsen. -->
+  <div
+    class="cast"
+    style:width="{(board.width + 2 * PAPER) * view.scale}px"
+    style:height="{(board.height + 2 * PAPER) * view.scale}px"
+    style:translate="{(-PAPER - view.x) * view.scale}px {(-PAPER - view.y) * view.scale}px"
+  ></div>
   {#if editor.plan.geo && editor.mapOpacity > 0}
     <Basemap
       frame={{ ...editor.plan.geo, cols: editor.plan.cols, rows: editor.plan.rows }}
@@ -397,12 +440,20 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: var(--desk);
+  }
+  /* Die Quellenangabe der echten Karte darf unter keiner Leiste verschwinden. */
+  .canvas :global(.maplibregl-ctrl-bottom-left) {
+    bottom: var(--free-bottom);
+    left: var(--free-left);
+  }
+  .cast {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-shadow: var(--sheet-shadow);
   }
   .paper {
     fill: var(--paper);
-    stroke: var(--line);
-    vector-effect: non-scaling-stroke;
   }
   svg {
     position: relative;
@@ -467,12 +518,12 @@
     stroke: var(--muted);
   }
   .selected {
-    stroke: var(--accent);
+    stroke: var(--select);
     stroke-width: 2.5;
   }
   .handle {
     fill: var(--paper);
-    stroke: var(--accent);
+    stroke: var(--select);
     stroke-width: 1.5;
   }
 </style>
