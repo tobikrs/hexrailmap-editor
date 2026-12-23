@@ -1,0 +1,23 @@
+/**
+ * Spielwerte nach den englischen Railway-Rivals-Regeln.
+ * Einzige Stelle im Code mit Baukosten: Weicht das eigene Regelheft ab, hier ändern.
+ */
+export const BUILD_COSTS = {
+  land: 1,
+  place: 1,
+  hill: 3,
+  hillToHill: 5,
+  river: 3,
+  hillWithRiver: 5,
+} as const;
+
+export const FERRY_PURCHASE = 6;
+/** Was Mitspieler je Nutzung einer fremden Fähre zahlen. */
+export const FERRY_USE = 5;
+
+/** Würfelnummern 11–66: Zehner- und Einerstelle je ein Würfel. */
+export const TOWN_NUMBERS: readonly number[] = [1, 2, 3, 4, 5, 6].flatMap((tens) =>
+  [1, 2, 3, 4, 5, 6].map((ones) => tens * 10 + ones),
+);
+/** Sonderziele, auf dem Plan als S1–S6. */
+export const SPECIAL_NUMBERS: readonly number[] = [1, 2, 3, 4, 5, 6];

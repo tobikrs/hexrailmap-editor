@@ -1,0 +1,275 @@
+import {
+  addFerry,
+  addPlace,
+  brushFields,
+  fillTerrain,
+  movePlace,
+  paintTerrain,
+  removeFerries,
+  removePlaces,
+  setRivers,
+} from '../core/commands.ts';
+import { isShore } from '../core/ferries.ts';
+import {
+  distance,
+  distanceToSegment,
+  edgeAt,
+  edgeBetween,
+  edgeNet,
+  fieldAt,
+  fieldCenter,
+  fieldKey,
+  fieldLine,
+  HEX_RADIUS,
+  netPath,
+  parseField,
+  vertexAt,
+  type EdgeKey,
+  type EdgeNet,
+  type Point,
+  type VertexKey,
+} from '../core/hex.ts';
+import {
+  canBuildOn,
+  canCarryRiver,
+  isWater,
+  placeAt,
+  terrainAt,
+  terrainOf,
+  type Ferry,
+  type Place,
+  type PlaceKind,
+  type Plan,
+} from '../core/plan.ts';
+import { ferryPoints } from '../render/scene.ts';
+import type { Editor } from './editor.svelte.ts';
+
+/** Ein laufender Zug mit gedrückter Taste. */
+interface Drag {
+  move(point: Point): void;
+  end(): void;
+}
+
+const PLACE_REACH = 4.2;
+const LINE_REACH = 2.4;
+/** So nah muss der Zeiger einer Ecke kommen, damit der Fluss dorthin läuft. */
+const VERTEX_REACH = HEX_RADIUS * 0.45;
+
+const centerOf = (field: string): Point => {
+  const { col, row } = parseField(field);
+  return fieldCenter(col, row);
+};
+
+export const placeNear = (plan: Plan, point: Point): Place | undefined =>
+  plan.places.find((p) => distance(centerOf(p.field), point) <= PLACE_REACH);
+
+export function ferryNear(plan: Plan, point: Point): Ferry | undefined {
+  return plan.ferries.find((ferry) => {
+    const points = ferryPoints(plan, ferry);
+    return points.some((p, i) => i > 0 && distanceToSegment(point, points[i - 1]!, p) <= LINE_REACH);
+  });
+}
+
+/**
+ * Beginnt die Aktion des aktiven Werkzeugs an einem Punkt (Millimeter im Plan).
+ * `null`: Es gibt nichts zu tun, die Karte darf verschoben werden.
+ */
+export function startDrag(editor: Editor, point: Point, remove: boolean): Drag | null {
+  const { col, row } = fieldAt(point);
+  const inside = terrainAt(editor.plan, col, row) !== undefined;
+  switch (editor.tool) {
+    case 'hand':
+      return null;
+    case 'select':
+      return select(editor, point);
+    case 'brush':
+      return brush(editor, point);
+    case 'fill':
+      if (inside) editor.run(fillTerrain({ col, row }, editor.terrain));
+      return still;
+    case 'river':
+      return river(editor, point, remove);
+    case 'town':
+    case 'special':
+      if (inside) return setPlace(editor, point, editor.tool);
+      return still;
+    case 'ferry':
+      if (inside) ferry(editor, fieldKey(col, row));
+      return still;
+    case 'eraser':
+      return erase(editor, point);
+  }
+}
+
+const still: Drag = { move() {}, end() {} };
+
+function select(editor: Editor, point: Point): Drag | null {
+  const place = placeNear(editor.plan, point);
+  if (place) return dragPlace(editor, place);
+  const line = ferryNear(editor.plan, point);
+  editor.selection = line ? { type: 'ferry', id: line.id } : null;
+  return line ? still : null;
+}
+
+function dragPlace(editor: Editor, place: Place): Drag {
+  editor.selection = { type: 'place', id: place.id };
+  editor.beginStroke('Ort verschieben');
+  let target = place.field;
+  return {
+    move(point) {
+      const { col, row } = fieldAt(point);
+      const field = fieldKey(col, row);
+      if (field === target) return;
+      target = field;
+      editor.redrawStroke(movePlace(place.id, field));
+    },
+    end() {
+      editor.endStroke();
+      if (target !== place.field && !canBuildOn(terrainOf(editor.plan, target))) {
+        editor.notify('Orte können nur auf Flachland oder Hügeln liegen.');
+      }
+    },
+  };
+}
+
+function brush(editor: Editor, start: Point): Drag {
+  editor.beginStroke('Gelände malen');
+  let last = start;
+  const paint = (point: Point) => {
+    const fields = fieldLine(last, point).flatMap((f) =>
+      brushFields(editor.plan, f, editor.brushSize),
+    );
+    editor.run(paintTerrain(fields, editor.terrain));
+    last = point;
+  };
+  paint(start);
+  return { move: paint, end: () => editor.endStroke() };
+}
+
+function river(editor: Editor, start: Point, remove: boolean): Drag {
+  const base = editor.plan;
+  const net: EdgeNet = edgeNet(base.cols, base.rows, (a, b) =>
+    [a, b].every((f) => !isWater(terrainAt(base, f.col, f.row))),
+  );
+  const trail: VertexKey[] = [];
+  let last = start;
+  editor.beginStroke(remove ? 'Fluss löschen' : 'Fluss zeichnen');
+
+  const visit = (point: Point) => {
+    const near = vertexAt(point);
+    const from = trail.at(-1);
+    if (near.distance > VERTEX_REACH || near.key === from || !net.has(near.key)) return;
+    if (from === undefined) {
+      trail.push(near.key);
+      return;
+    }
+    // Zurückziehen nimmt das letzte Stück wieder weg.
+    if (near.key === trail.at(-2)) {
+      trail.pop();
+      return;
+    }
+    const path = netPath(net, from, near.key);
+    if (path && path.length <= 9) trail.push(...path.slice(1));
+  };
+  const edges = (): EdgeKey[] => trail.slice(1).map((v, i) => edgeBetween(trail[i]!, v));
+  visit(start);
+  return {
+    move(point) {
+      const steps = Math.ceil(distance(last, point) / 1.5);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        visit({ x: last.x + (point.x - last.x) * t, y: last.y + (point.y - last.y) * t });
+      }
+      last = point;
+      editor.redrawStroke(setRivers(edges(), !remove));
+    },
+    end() {
+      editor.endStroke();
+      if (distance(start, last) > 2.5) return;
+      // Kein Zug, sondern ein Klick: einzelne Kante umschalten.
+      const { key, distance: away } = edgeAt(start);
+      if (away > LINE_REACH) return;
+      if (!canCarryRiver(base, key)) {
+        editor.notify('Flüsse liegen nur zwischen zwei Landfeldern.');
+        return;
+      }
+      editor.run(setRivers([key], !remove && !base.rivers.has(key)));
+    },
+  };
+}
+
+function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
+  const existing = placeNear(editor.plan, point);
+  if (existing) return dragPlace(editor, existing);
+  const { col, row } = fieldAt(point);
+  const field = fieldKey(col, row);
+  if (!canBuildOn(terrainOf(editor.plan, field))) {
+    editor.notify('Orte können nur auf Flachland oder Hügeln liegen.');
+    return still;
+  }
+  if (!editor.run(addPlace(field, kind))) return still;
+  const place = placeAt(editor.plan, field)!;
+  editor.selection = { type: 'place', id: place.id };
+  if (place.number === null) {
+    editor.notify(
+      kind === 'town'
+        ? 'Alle Nummern von 11 bis 66 sind vergeben. Der Ort bleibt ohne Nummer.'
+        : 'S1 bis S6 sind vergeben. Das Sonderziel bleibt ohne Nummer.',
+    );
+  }
+  // Erst nach dem Loslassen, sonst nimmt der Klick dem Namensfeld den Fokus.
+  return { move() {}, end: () => editor.nameRequest++ };
+}
+
+function ferry(editor: Editor, field: string): void {
+  if (!isShore(editor.plan, field)) {
+    editor.notify('Fähren beginnen und enden auf einem Landfeld am Wasser.');
+    return;
+  }
+  const from = editor.ferryStart;
+  if (from === null || from === field) {
+    editor.ferryStart = from === field ? null : field;
+    return;
+  }
+  editor.ferryStart = null;
+  const known = editor.plan.ferries.some((f) => [f.from, f.to].sort().join() === [from, field].sort().join());
+  if (known) {
+    editor.notify('Diese Fähre gibt es schon.');
+  } else if (editor.run(addFerry(from, field))) {
+    const added = editor.plan.ferries.at(-1)!;
+    editor.selection = { type: 'ferry', id: added.id };
+  } else {
+    editor.notify('Zwischen diesen Feldern gibt es keine Verbindung über Wasser.', 'error');
+  }
+}
+
+function erase(editor: Editor, start: Point): Drag {
+  editor.beginStroke('Radieren');
+  let last = start;
+  const at = (point: Point) => {
+    const place = placeNear(editor.plan, point);
+    if (place) {
+      editor.run(removePlaces([place.id]));
+      return;
+    }
+    const edge = edgeAt(point);
+    if (edge.distance <= LINE_REACH && editor.plan.rivers.has(edge.key)) {
+      editor.run(setRivers([edge.key], false));
+      return;
+    }
+    const line = ferryNear(editor.plan, point);
+    if (line) editor.run(removeFerries([line.id]));
+  };
+  at(start);
+  return {
+    move(point) {
+      const steps = Math.max(1, Math.ceil(distance(last, point) / 1.5));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        at({ x: last.x + (point.x - last.x) * t, y: last.y + (point.y - last.y) * t });
+      }
+      last = point;
+    },
+    end: () => editor.endStroke(),
+  };
+}

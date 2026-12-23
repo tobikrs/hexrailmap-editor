@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { fieldCenter } from '../../src/core/hex.ts';
+import { startApp, type App } from './helper.ts';
+import { FIXTURE, newPlan, savedPlan, toScreen } from './map.ts';
+
+let app: App;
+beforeAll(async () => {
+  app = await startApp({ width: 1440, height: 900 });
+});
+afterAll(async () => {
+  expect(app.errors).toEqual([]);
+  await app?.close();
+});
+beforeEach(() => newPlan(app.page));
+
+const press = (key: string) => app.page.keyboard.press(key);
+
+test('Datei öffnen, automatisch sichern, neu laden', async () => {
+  const { page } = app;
+  await page.getByTestId('datei').setInputFiles(FIXTURE);
+  await page.getByText('„beispiel.dampfross.json“ geöffnet.').waitFor();
+  await page.getByText('Orte (36 von 36)').waitFor();
+  await page.getByTestId('sicherung').getByText('Im Browser gesichert').waitFor();
+  const before = await savedPlan(page);
+  await app.screenshot('editor-beispiel');
+  await page.reload();
+  await page.getByText('Orte (36 von 36)').waitFor();
+  expect(await savedPlan(page)).toEqual(before);
+});
+
+test('beschädigte Datei: verständliche Meldung, Plan bleibt', async () => {
+  const { page } = app;
+  await page.getByTestId('datei').setInputFiles({
+    name: 'kaputt.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"format":"dampfross-plan","version":7}'),
+  });
+  await page.getByRole('alert').getByText('neueren Programmversion').waitFor();
+  expect((await savedPlan(page)).cols).toBe(12);
+});
+
+test('Mausrad zoomt zum Zeiger, Leertaste schiebt, 0 passt ein', async () => {
+  const { page } = app;
+  const p = fieldCenter(9, 6);
+  const before = await toScreen(page, p);
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(50);
+  const near = await toScreen(page, p);
+  expect(Math.hypot(near.x - before.x, near.y - before.y)).toBeLessThan(1);
+  await page.keyboard.down(' ');
+  await page.mouse.down();
+  await page.mouse.move(before.x + 60, before.y + 20, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up(' ');
+  const moved = await toScreen(page, p);
+  expect(moved.x - near.x).toBeCloseTo(60, 0);
+  await press('0');
+  await page.waitForTimeout(50);
+  const fitted = await toScreen(page, p);
+  expect(Math.hypot(fitted.x - before.x, fitted.y - before.y)).toBeLessThan(1);
+  expect((await savedPlan(page)).terrain.every((t) => t === 'land')).toBe(true);
+});
+
+test('Übersicht der Tastenkürzel, keine Konsolenfehler', async () => {
+  const { page } = app;
+  await press('?');
+  await page.getByRole('heading', { name: 'Tastenkürzel' }).waitFor();
+  await app.screenshot('tastenkuerzel');
+  await press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  expect(app.errors).toEqual([]);
+});

@@ -44,6 +44,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
+    // Fehlende Elemente schnell melden, nicht erst am Testende.
+    page.setDefaultTimeout(6_000);
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());

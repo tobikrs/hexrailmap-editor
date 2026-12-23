@@ -1,0 +1,314 @@
+import {
+  edgeFields,
+  edgeVertices,
+  fieldCenter,
+  fieldEdge,
+  fieldKey,
+  fieldLine,
+  fieldVertices,
+  HEX_MM,
+  neighbor,
+  parseField,
+  vertexPoint,
+  type EdgeKey,
+  type FieldKey,
+  type Point,
+} from '../core/hex.ts';
+import {
+  allFields,
+  fieldName,
+  isWater,
+  placeLabel,
+  planSize,
+  terrainAt,
+  type Ferry,
+  type Place,
+  type Plan,
+  type Terrain,
+} from '../core/plan.ts';
+import { overlap, placeLabels, SYMBOL_RADIUS, type PlacedLabel } from './labels.ts';
+import { chains, outline } from './outline.ts';
+import { circle, line, middle, polygon, rect, type Path, type Segment, type Shape } from './shapes.ts';
+import { COLOR_STYLE, type MapStyle } from './style.ts';
+
+export interface SceneOptions {
+  style?: MapStyle;
+  /** Unterbrochene Fähren rot andeuten (Editor); auf Papier entfallen sie. */
+  showBroken?: boolean;
+}
+
+const centerOf = (field: FieldKey): Point => {
+  const { col, row } = parseField(field);
+  return fieldCenter(col, row);
+};
+
+/**
+ * Zeichnet den ganzen Plan im Stil des Originals: alles läuft gerade entlang der Feldkanten.
+ * Nullpunkt ist die linke obere Ecke des Plans.
+ */
+export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
+  const style = options.style ?? COLOR_STYLE;
+  const loops = (inside: (t: Terrain) => boolean): Path =>
+    outline(plan, inside).flatMap((loop) => polygon(loop.map(vertexPoint)));
+  const board = loops(() => true);
+  const hill = loops((t) => t === 'hill');
+  const lines = classifyEdges(plan);
+
+  const shared = new Set(lines.border.filter((edge) => plan.rivers.has(edge)));
+  const names = placeLabels(plan);
+  const { width, height } = planSize(plan);
+
+  const shapes: Shape[] = [
+    { type: 'path', path: rect(0, 0, width, height), fill: style.land },
+    ...filled(loops((t) => t === 'abroad'), style.abroad),
+    ...filled(hill, style.hill),
+    ...filled(loops((t) => t === 'lake'), style.lake),
+    ...filled(loops((t) => t === 'sea'), style.sea),
+    ...stroked(waves(plan), style.waves, 0.18),
+    ...stroked(straight(lines.land), style.gridLand, 0.18),
+    ...stroked(board, style.gridLand, 0.18),
+    ...stroked(straight(lines.hill), style.gridHill, 0.18),
+    ...stroked(straight(lines.water), style.gridWater, 0.18),
+    ...stroked(hachures(plan), style.hachure, 0.28),
+    ...stroked(hill, style.outline, 0.5),
+    ...stroked(loops(isWater), style.outline, 0.5),
+    ...stroked(straight(lines.border.filter((e) => !shared.has(e))), style.border, 0.95),
+    ...stroked(straight([...plan.rivers].filter((e) => !shared.has(e))), style.river, 1.3),
+    ...stroked(beside(plan, shared, true), style.border, 0.95),
+    ...stroked(beside(plan, shared, false), style.river, 1.3),
+    ...stroked(rect(-0.4, -0.4, width + 0.8, height + 0.8), style.frame, 0.8),
+    ...coordinates(plan, names, style),
+    ...ferries(plan, style, options.showBroken ?? false),
+  ];
+  for (const harbour of plan.harbours) shapes.push(...ship(centerOf(harbour.field), style));
+  for (const place of plan.places) shapes.push(...placeSymbol(place, centerOf(place.field), style));
+  shapes.push(...labels(names, style));
+  return shapes;
+}
+
+const filled = (path: Path, fill: string): Shape[] =>
+  path.length ? [{ type: 'path', path, fill }] : [];
+const stroked = (path: Path, stroke: string, width: number): Shape[] =>
+  path.length ? [{ type: 'path', path, stroke, width }] : [];
+
+/** Kanten als zusammenhängende gerade Linienzüge. */
+const straight = (edges: Iterable<EdgeKey>): Path =>
+  chains(edges).flatMap((chain) => line(...chain.map(vertexPoint)));
+
+/** Grenze und Fluss auf derselben Kante: beide rücken auseinander, die Grenze zum Ausland hin. */
+function beside(plan: Plan, edges: Iterable<EdgeKey>, towardsAbroad: boolean): Path {
+  const shift = 0.62;
+  return [...edges].flatMap((edge) => {
+    const [first, second] = edgeFields(edge);
+    const foreignFirst = terrainAt(plan, first.col, first.row) === 'abroad';
+    const target = foreignFirst === towardsAbroad ? first : second;
+    const c = fieldCenter(target.col, target.row);
+    const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
+    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * shift;
+    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * shift;
+    return line({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy });
+  });
+}
+
+/** Feldkoordinaten auf freien Landfeldern, wo kein Name und kein Zeichen steht. */
+function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle): Shape[] {
+  const taken = new Set([...plan.places, ...plan.harbours].map((p) => p.field));
+  const size = 1.7;
+  return allFields(plan).flatMap(({ col, row }): Shape[] => {
+    const terrain = terrainAt(plan, col, row);
+    const field = fieldKey(col, row);
+    if ((terrain !== 'land' && terrain !== 'abroad') || taken.has(field)) return [];
+    const { x, y } = fieldCenter(col, row);
+    const box = { x1: x - 2.2, y1: y - 1, x2: x + 2.2, y2: y + 1 };
+    if (names.some((name) => overlap(name.box, box) > 0)) return [];
+    return [
+      {
+        type: 'text',
+        x,
+        y: y + middle(size),
+        text: fieldName(field),
+        size,
+        font: 'medium',
+        fill: style.coordinates,
+        anchor: 'middle',
+      },
+    ];
+  });
+}
+
+/** Sortiert die inneren Kanten nach dem Gelände auf beiden Seiten. Umrisse kommen gesondert. */
+function classifyEdges(plan: Plan) {
+  const lines = { land: [], hill: [], water: [], border: [] } as Record<
+    'land' | 'hill' | 'water' | 'border',
+    EdgeKey[]
+  >;
+  for (const { col, row } of allFields(plan)) {
+    for (const direction of [1, 2, 3]) {
+      const edge = fieldEdge(col, row, direction);
+      const [a, b] = edgeFields(edge).map((f) => terrainAt(plan, f.col, f.row));
+      if (a === undefined || b === undefined) continue;
+      if (isWater(a) !== isWater(b)) continue;
+      if (isWater(a)) lines.water.push(edge);
+      else if ((a === 'abroad') !== (b === 'abroad')) lines.border.push(edge);
+      else if (a === 'hill' && b === 'hill') lines.hill.push(edge);
+      else if (a !== 'hill' && b !== 'hill') lines.land.push(edge);
+    }
+  }
+  return lines;
+}
+
+/** Schraffen: kurze Striche vom Hügelrand nach innen, wie auf dem Original. */
+function hachures(plan: Plan): Path {
+  const path: Segment[] = [];
+  for (const { col, row } of allFields(plan)) {
+    if (terrainAt(plan, col, row) !== 'hill') continue;
+    const c = fieldCenter(col, row);
+    const v = fieldVertices(col, row).map(vertexPoint);
+    for (let d = 0; d < 6; d++) {
+      const n = neighbor(col, row, d);
+      const other = terrainAt(plan, n.col, n.row);
+      if (other === undefined || other === 'hill') continue;
+      const [a, b] = [v[d]!, v[(d + 1) % 6]!];
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // Einheitsvektor vom Rand zur Feldmitte; der Abstand Rand–Mitte ist 6 mm.
+      const [nx, ny] = [(c.x - m.x) / 6, (c.y - m.y) / 6];
+      for (let i = 0; i < 6; i++) {
+        const t = (i + 0.5) / 6;
+        const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+        path.push(['M', p.x, p.y], ['L', p.x + nx * 1.25, p.y + ny * 1.25]);
+      }
+    }
+  }
+  return path;
+}
+
+/** Vier flache Wellenlinien je Wasserfeld. */
+function waves(plan: Plan): Path {
+  return allFields(plan)
+    .filter(({ col, row }) => isWater(terrainAt(plan, col, row)))
+    .flatMap(({ col, row }) => {
+      const { x, y } = fieldCenter(col, row);
+      return [-4.8, -1.6, 1.6, 4.8].flatMap((dy): Segment[] => {
+        const count = Math.abs(dy) > 3 ? 2 : 4;
+        const step = 2.7;
+        const left = x - (count * step) / 2;
+        const segments: Segment[] = [['M', left, y + dy]];
+        for (let i = 0; i < count; i++) {
+          const from = left + i * step;
+          segments.push([
+            'C', from + step / 3, y + dy - 1.1, from + (2 * step) / 3, y + dy + 1.1, from + step, y + dy,
+          ]);
+        }
+        return segments;
+      });
+    });
+}
+
+const BROKEN = '#d8232a';
+
+/**
+ * Linie einer Fähre von Landmitte zu Landmitte: gerade Stücke, die nur über Wasser führen.
+ * Ohne Verbindung die direkte Strecke.
+ */
+export function ferryPoints(plan: Plan, { from, to, path }: Ferry): Point[] {
+  const points = [from, ...path, to].map(centerOf);
+  if (path.length === 0) return points;
+  const clear = (i: number, j: number) =>
+    fieldLine(points[i]!, points[j]!).every(({ col, row }) => {
+      const key = fieldKey(col, row);
+      return key === from || key === to || isWater(terrainAt(plan, col, row));
+    });
+  const result = [points[0]!];
+  for (let i = 0; i < points.length - 1; ) {
+    let next = points.length - 1;
+    while (next > i + 1 && !clear(i, next)) next--;
+    result.push(points[next]!);
+    i = next;
+  }
+  return result;
+}
+
+function ferries(plan: Plan, style: MapStyle, showBroken: boolean): Shape[] {
+  return plan.ferries.flatMap((ferry): Shape[] => {
+    const path = line(...ferryPoints(plan, ferry));
+    if (ferry.path.length === 0) {
+      return showBroken ? [{ type: 'path', path, stroke: BROKEN, width: 0.6, dash: [1, 1.6] }] : [];
+    }
+    return [
+      // Dunkler Saum, damit die weiße Linie auch über weißem Land zu sehen ist.
+      { type: 'path', path, stroke: style.ferry, width: 1.7 },
+      { type: 'path', path, stroke: '#ffffff', width: 1.05 },
+    ];
+  });
+}
+
+/** Hafenzeichen: kleines Dampfschiff. */
+export function ship({ x, y }: Point, style: MapStyle): Shape[] {
+  const at = (points: [number, number][]) => points.map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+  const hull = polygon(at([[-3.1, 0.5], [3.3, 0.5], [2.3, 2.2], [-2.4, 2.2]]));
+  const cabin = polygon(at([[-1.9, 0.5], [-1.9, -0.7], [1.6, -0.7], [1.6, 0.5]]));
+  const funnel = polygon(at([[-0.6, -0.7], [-0.6, -2.3], [0.5, -2.3], [0.5, -0.7]]));
+  const outlineOf = [...hull, ...cabin, ...funnel];
+  return [
+    { type: 'path', path: outlineOf, fill: '#ffffff', stroke: '#ffffff', width: 1.6 },
+    { type: 'path', path: outlineOf, fill: style.ink },
+    { type: 'path', path: line(...at([[-1.3, -0.1], [1, -0.1]])), stroke: '#ffffff', width: 0.35, dash: [0.01, 0.75] },
+  ];
+}
+
+/** Sechseck wie ein Feld, nur kleiner. */
+const hexagon = ({ x, y }: Point, r: number): Path =>
+  polygon(
+    [-2, -1, 1, 2, 1, -1].map((dy, i) => ({
+      x: x + ([0, 1, 1, 0, -1, -1][i]! * r * Math.sqrt(3)) / 2,
+      y: y + (dy * r) / 2,
+    })),
+  );
+
+export function placeSymbol(
+  place: Pick<Place, 'kind' | 'number'>,
+  at: Point,
+  style: MapStyle,
+): Shape[] {
+  const special = place.kind === 'special';
+  const solid = special && style.specialFilled;
+  const shapes: Shape[] = [
+    { type: 'path', path: hexagon(at, SYMBOL_RADIUS), fill: '#ffffff' },
+    {
+      type: 'path',
+      path: hexagon(at, SYMBOL_RADIUS - 0.6),
+      fill: solid ? style.town : '#ffffff',
+      stroke: style.town,
+      width: 0.95,
+    },
+  ];
+  if (special && !solid) {
+    shapes.push({ type: 'path', path: hexagon(at, SYMBOL_RADIUS - 1.5), stroke: style.town, width: 0.25 });
+  }
+  const text = placeLabel(place);
+  const fill = solid ? '#ffffff' : style.ink;
+  if (text) {
+    const size = special ? 3.7 : 4;
+    const y = at.y + middle(size);
+    shapes.push({ type: 'text', x: at.x, y, text, size, font: 'bold', fill, anchor: 'middle' });
+  } else {
+    shapes.push({ type: 'path', path: circle(at.x, at.y, 0.8), fill });
+  }
+  return shapes;
+}
+
+const labels = (names: readonly PlacedLabel[], style: MapStyle): Shape[] =>
+  names.flatMap((label) =>
+    label.lines.map((text, i): Shape => ({
+      type: 'text',
+      x: label.x,
+      y: label.y + i * label.size * 1.02,
+      text,
+      size: label.size,
+      font: label.font,
+      fill: style.ink,
+      anchor: 'middle',
+      halo: { color: style.halo, width: 0.55 },
+    })),
+  );
+

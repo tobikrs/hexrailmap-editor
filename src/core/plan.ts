@@ -1,0 +1,140 @@
+import {
+  boardSize,
+  edgeFields,
+  inBoard,
+  parseField,
+  type EdgeKey,
+  type Field,
+  type FieldKey,
+} from './hex.ts';
+import { SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
+
+export const TERRAINS = ['land', 'hill', 'sea', 'lake', 'abroad'] as const;
+export type Terrain = (typeof TERRAINS)[number];
+
+export const TERRAIN_NAMES: Record<Terrain, string> = {
+  land: 'Flachland',
+  hill: 'Hügel',
+  sea: 'Meer',
+  lake: 'See',
+  abroad: 'Ausland',
+};
+
+export type PlaceKind = 'town' | 'special';
+
+export interface Place {
+  id: string;
+  kind: PlaceKind;
+  name: string;
+  /** Ort: 11–66, Sonderziel: 1–6 (S1–S6). `null`, wenn keine Nummer mehr frei war. */
+  number: number | null;
+  field: FieldKey;
+}
+
+/** Fähranleger auf einem Feld ohne Ort. */
+export interface Harbour {
+  field: FieldKey;
+  name?: string;
+}
+
+export interface Ferry {
+  id: string;
+  from: FieldKey;
+  to: FieldKey;
+  /** Wasserfelder vom Anfang zum Ende. Leer heißt: keine Wasserverbindung, Fähre fehlerhaft. */
+  path: FieldKey[];
+}
+
+export interface GeoReference {
+  /** Mittelpunkt des Plans in Grad. */
+  lat: number;
+  lon: number;
+  /** Kante-zu-Kante-Maß eines Feldes in der Natur. */
+  metersPerField: number;
+}
+
+/** Ein Spielplan. Wird nie verändert; Befehle liefern einen neuen Plan. */
+export interface Plan {
+  readonly title: string;
+  readonly cols: number;
+  readonly rows: number;
+  /** Zeilenweise, Index = `row * cols + col`. */
+  readonly terrain: readonly Terrain[];
+  readonly rivers: ReadonlySet<EdgeKey>;
+  readonly places: readonly Place[];
+  readonly harbours: readonly Harbour[];
+  readonly ferries: readonly Ferry[];
+  readonly geo?: GeoReference;
+  /** Quellenangaben für Karte und Ausdruck, z. B. „© OpenStreetMap-Mitwirkende“. */
+  readonly sources?: readonly string[];
+}
+
+export const MIN_SIZE = 3;
+export const MAX_COLS = 120;
+export const MAX_ROWS = 80;
+
+export function createPlan(
+  cols: number,
+  rows: number,
+  options: { title?: string; terrain?: Terrain } = {},
+): Plan {
+  return {
+    title: options.title ?? '',
+    cols,
+    rows,
+    terrain: new Array<Terrain>(cols * rows).fill(options.terrain ?? 'land'),
+    rivers: new Set(),
+    places: [],
+    harbours: [],
+    ferries: [],
+  };
+}
+
+export const isWater = (terrain: Terrain | undefined): boolean =>
+  terrain === 'sea' || terrain === 'lake';
+
+/** Gelände eines Feldes, `undefined` außerhalb des Plans. */
+export function terrainAt(plan: Plan, col: number, row: number): Terrain | undefined {
+  return inBoard(plan.cols, plan.rows, col, row) ? plan.terrain[row * plan.cols + col] : undefined;
+}
+
+export function terrainOf(plan: Plan, field: FieldKey): Terrain | undefined {
+  const { col, row } = parseField(field);
+  return terrainAt(plan, col, row);
+}
+
+export const planSize = (plan: Plan) => boardSize(plan.cols, plan.rows);
+
+export function allFields(plan: Plan): Field[] {
+  return plan.terrain.map((_, i) => ({ col: i % plan.cols, row: Math.floor(i / plan.cols) }));
+}
+
+/** Orte, Häfen und Fähranleger liegen auf Flachland oder Hügeln. */
+export const canBuildOn = (terrain: Terrain | undefined): boolean =>
+  terrain === 'land' || terrain === 'hill';
+
+/** Flüsse liegen zwischen zwei Feldern des Plans, die beide kein Wasser sind. */
+export function canCarryRiver(plan: Plan, edge: EdgeKey): boolean {
+  return edgeFields(edge).every((f) => {
+    const terrain = terrainAt(plan, f.col, f.row);
+    return terrain !== undefined && !isWater(terrain);
+  });
+}
+
+export const placeAt = (plan: Plan, field: FieldKey): Place | undefined =>
+  plan.places.find((p) => p.field === field);
+
+export const placeLabel = (place: Pick<Place, 'kind' | 'number'>): string =>
+  place.number === null ? '' : place.kind === 'special' ? `S${place.number}` : `${place.number}`;
+
+export const numbersFor = (kind: PlaceKind): readonly number[] =>
+  kind === 'special' ? SPECIAL_NUMBERS : TOWN_NUMBERS;
+
+/** Koordinate wie auf dem Original: Buchstabe der Zeile und Nummer der Spalte, z. B. „C5“. */
+export function fieldName(field: FieldKey): string {
+  const { col, row } = parseField(field);
+  const letter = (n: number) => String.fromCharCode(65 + n);
+  return `${row < 26 ? '' : letter(Math.floor(row / 26) - 1)}${letter(row % 26)}${col + 1}`;
+}
+
+export const describeField = (field: FieldKey): string => `Feld ${fieldName(field)}`;

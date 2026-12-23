@@ -8,7 +8,22 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Etappe 0 (Fundament) ist fertig: Web-App ohne Server mit Svelte 5, TypeScript und Vite, noch ohne Editor. Plan: [`docs/plan.md`](docs/plan.md), Stand: [`docs/fortschritt.md`](docs/fortschritt.md).
+Etappe 1 (Editor) ist fertig. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
+
+## Aufbau
+
+- `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Plandatei. Ohne Svelte und Browser.
+- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `svg.ts` gibt sie nur aus. Ohne Svelte und Browser.
+- `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
+- `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
+
+## Regeln
+
+- Der Plan ist unveränderlich. Änderungen laufen nur als `Command` über `History` bzw. `Editor.run`.
+- Felder mit der Spitze nach oben, 12 mm von Kante zu Kante, nur diese Ausrichtung.
+- Kartenstil wie das Original: alles gerade entlang der Feldkanten, Flachland weiß, keine Glättung.
+- Baukosten stehen nur in `src/core/rules.ts`.
+- `src/render/font-metrics.json` entsteht mit `node scripts/font-metrics.mjs`, nicht von Hand ändern.
 
 ## Befehle
 

@@ -1,0 +1,248 @@
+import { edgeBetween, edgeVertices, fieldKey, inBoard, vertexNeighbors, type FieldKey } from './hex.ts';
+import {
+  canCarryRiver,
+  MAX_COLS,
+  MAX_ROWS,
+  MIN_SIZE,
+  numbersFor,
+  TERRAINS,
+  type Ferry,
+  type GeoReference,
+  type Harbour,
+  type Place,
+  type Plan,
+  type Terrain,
+} from './plan.ts';
+
+export const FILE_FORMAT = 'dampfross-plan';
+/** 2: Felder mit der Spitze nach oben. Version 1 hatte ein anderes Raster. */
+export const FILE_VERSION = 2;
+export const FILE_EXTENSION = '.dampfross.json';
+
+/** Meldung ist für den Nutzer bestimmt. */
+export class PlanFileError extends Error {
+  override name = 'PlanFileError';
+}
+
+const LETTERS: Record<Terrain, string> = { land: 'F', hill: 'H', sea: 'M', lake: 'S', abroad: 'A' };
+const TERRAIN_OF = new Map(TERRAINS.map((t) => [LETTERS[t], t]));
+
+/** Lesbares JSON; Gelände als eine Buchstabenzeile je Feldreihe. */
+export function serializePlan(plan: Plan): string {
+  const terrain = Array.from({ length: plan.rows }, (_, row) =>
+    plan.terrain
+      .slice(row * plan.cols, (row + 1) * plan.cols)
+      .map((t) => LETTERS[t])
+      .join(''),
+  );
+  const head = {
+    format: FILE_FORMAT,
+    version: FILE_VERSION,
+    title: plan.title,
+    cols: plan.cols,
+    rows: plan.rows,
+    ...(plan.geo && { geo: plan.geo }),
+    ...(plan.sources && { sources: plan.sources }),
+  };
+  const lists = {
+    terrain,
+    rivers: [...plan.rivers].sort(),
+    places: plan.places,
+    harbours: plan.harbours,
+    ferries: plan.ferries,
+  };
+  // Eine Zeile je Eintrag: gut lesbar und gut vergleichbar.
+  const headLines = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+  const listLines = Object.entries(lists).map(([k, items]) =>
+    items.length === 0
+      ? `  "${k}": []`
+      : `  "${k}": [\n${items.map((i) => `    ${JSON.stringify(i)}`).join(',\n')}\n  ]`,
+  );
+  return `{\n${[...headLines, ...listLines].join(',\n')}\n}\n`;
+}
+
+type Json = Record<string, unknown>;
+
+function fail(message: string): never {
+  throw new PlanFileError(message);
+}
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Liest und prüft eine Plandatei. Wirft `PlanFileError` mit deutscher Meldung. */
+export function parsePlan(text: string): Plan {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    fail('Die Datei ist kein gültiges JSON. Vielleicht ist sie beschädigt oder unvollständig.');
+  }
+  if (!isObject(data) || data['format'] !== FILE_FORMAT) {
+    fail('Das ist keine Dampfross-Plandatei.');
+  }
+  const version = data['version'];
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    fail('In der Plandatei fehlt eine gültige Versionsnummer.');
+  }
+  if (version > FILE_VERSION) {
+    fail(
+      `Die Datei stammt aus einer neueren Programmversion (Format ${version}, bekannt ist ${FILE_VERSION}).`,
+    );
+  }
+
+  if (version < FILE_VERSION) {
+    fail(
+      'Der Plan stammt aus einer älteren Programmversion mit anders ausgerichteten Feldern und lässt sich nicht mehr öffnen.',
+    );
+  }
+
+  const cols = size(data['cols'], 'Spalten', MAX_COLS);
+  const rows = size(data['rows'], 'Zeilen', MAX_ROWS);
+  const terrain = readTerrain(data['terrain'], cols, rows);
+  const field = (value: unknown, what: string): FieldKey => {
+    const match = typeof value === 'string' ? /^(\d+),(\d+)$/.exec(value) : null;
+    if (!match) fail(`${what}: Die Feldangabe ${JSON.stringify(value)} ist ungültig.`);
+    const [col, row] = [Number(match[1]), Number(match[2])];
+    if (!inBoard(cols, rows, col, row)) fail(`${what}: Das Feld ${value} liegt außerhalb des Plans.`);
+    return fieldKey(col, row);
+  };
+
+  const places = readPlaces(list(data, 'places', 'Orte'), field);
+  const base: Plan = {
+    title: optionalText(data['title'], 'Der Titel'),
+    cols,
+    rows,
+    terrain,
+    rivers: new Set(),
+    places,
+    harbours: list(data, 'harbours', 'Häfen').map((h, i): Harbour => {
+      const what = `Hafen ${i + 1}`;
+      if (!isObject(h)) fail(`${what} ist ungültig.`);
+      const name = optionalText(h['name'], `${what}: Der Name`);
+      return { field: field(h['field'], what), ...(name && { name }) };
+    }),
+    ferries: list(data, 'ferries', 'Fähren').map((f, i): Ferry => {
+      const what = `Fähre ${i + 1}`;
+      if (!isObject(f)) fail(`${what} ist ungültig.`);
+      const from = field(f['from'], what);
+      const to = field(f['to'], what);
+      if (from === to) fail(`${what}: Anfang und Ende sind dasselbe Feld.`);
+      return {
+        id: `f${i + 1}`,
+        from,
+        to,
+        path: list(f, 'path', what).map((p) => field(p, what)),
+      };
+    }),
+    ...readGeo(data['geo']),
+    ...readSources(data['sources']),
+  };
+  const rivers = list(data, 'rivers', 'Flüsse').map((r) => readEdge(r, base));
+  return { ...base, rivers: new Set(rivers) };
+}
+
+function size(value: unknown, what: string, max: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_SIZE || value > max) {
+    fail(`Die Anzahl der ${what} muss eine ganze Zahl von ${MIN_SIZE} bis ${max} sein.`);
+  }
+  return value;
+}
+
+function list(data: Json, key: string, what: string): unknown[] {
+  const value = data[key] ?? [];
+  if (!Array.isArray(value)) fail(`${what}: Der Eintrag „${key}“ muss eine Liste sein.`);
+  return value;
+}
+
+function optionalText(value: unknown, what: string): string {
+  if (value === undefined) return '';
+  if (typeof value !== 'string') fail(`${what} muss ein Text sein.`);
+  return value;
+}
+
+function readTerrain(value: unknown, cols: number, rows: number): Terrain[] {
+  if (!Array.isArray(value) || value.length !== rows) {
+    fail(`Das Gelände muss aus genau ${rows} Zeilen bestehen.`);
+  }
+  return value.flatMap((line: unknown, row) => {
+    if (typeof line !== 'string' || line.length !== cols) {
+      fail(`Geländezeile ${row + 1} muss genau ${cols} Buchstaben haben.`);
+    }
+    return [...line].map(
+      (letter) =>
+        TERRAIN_OF.get(letter) ??
+        fail(`Geländezeile ${row + 1} enthält das unbekannte Zeichen „${letter}“.`),
+    );
+  });
+}
+
+function readPlaces(items: unknown[], field: (v: unknown, what: string) => FieldKey): Place[] {
+  const fields = new Set<FieldKey>();
+  const numbers = new Set<string>();
+  return items.map((p, i): Place => {
+    const what = `Ort ${i + 1}`;
+    if (!isObject(p)) fail(`${what} ist ungültig.`);
+    const kind = p['kind'];
+    if (kind !== 'town' && kind !== 'special') fail(`${what} hat eine unbekannte Art.`);
+    const number = p['number'] ?? null;
+    if (number !== null && !(typeof number === 'number' && numbersFor(kind).includes(number))) {
+      fail(`${what} hat die ungültige Nummer ${JSON.stringify(number)}.`);
+    }
+    if (number !== null && numbers.size === numbers.add(`${kind}${number}`).size) {
+      fail(`Die Nummer ${kind === 'special' ? 'S' : ''}${number} ist doppelt vergeben.`);
+    }
+    const at = field(p['field'], what);
+    if (fields.has(at)) fail(`Auf dem Feld ${at} liegen zwei Orte.`);
+    fields.add(at);
+    return {
+      id: `o${i + 1}`,
+      kind,
+      name: optionalText(p['name'], `${what}: Der Name`),
+      number,
+      field: at,
+    };
+  });
+}
+
+function readEdge(value: unknown, plan: Plan): string {
+  if (typeof value === 'string' && /^-?\d+,-?\d+\|-?\d+,-?\d+$/.test(value)) {
+    const [a, b] = edgeVertices(value);
+    if (vertexNeighbors(a).includes(b)) {
+      const edge = edgeBetween(a, b);
+      if (canCarryRiver(plan, edge)) return edge;
+      fail(`Der Fluss auf der Kante ${value} liegt am Wasser oder am Rand des Plans.`);
+    }
+  }
+  return fail(`Die Flusskante ${JSON.stringify(value)} ist ungültig.`);
+}
+
+function readGeo(value: unknown): { geo?: GeoReference } {
+  if (value === undefined) return {};
+  if (isObject(value)) {
+    const { lat, lon, metersPerField } = value;
+    if (
+      typeof lat === 'number' &&
+      typeof lon === 'number' &&
+      typeof metersPerField === 'number' &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lon) <= 180 &&
+      metersPerField > 0
+    ) {
+      return { geo: { lat, lon, metersPerField } };
+    }
+  }
+  return fail('Der Geo-Bezug der Datei ist ungültig.');
+}
+
+function readSources(value: unknown): { sources?: string[] } {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || !value.every((s) => typeof s === 'string')) {
+    fail('Die Quellenangaben der Datei sind ungültig.');
+  }
+  return { sources: value };
+}
+
+/** Dateiname ohne Zeichen, die Windows ablehnt. */
+export function fileName(plan: Plan, extension: string): string {
+  const name = plan.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ');
+  return `${name.trim().replace(/\.+$/, '') || 'Spielplan'}${extension}`;
+}

@@ -6,6 +6,7 @@ export default defineConfig({
     include: ['tests/e2e/**/*.test.ts'],
     testTimeout: 30_000,
     hookTimeout: 60_000,
-    fileParallelism: false,
+    // Jede Datei startet eigenen Server und Browser; mehr als vier davon bremsen sich gegenseitig.
+    maxWorkers: 4,
   },
 });
