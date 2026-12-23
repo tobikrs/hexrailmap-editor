@@ -1,7 +1,7 @@
 /** Echte Fährlinien auf Küstenfelder abbilden: zuerst Inseln anbinden, dann lange Umwege sparen. */
 import { findFerryPath } from '../../core/ferries.ts';
 import { distance, HEX_MM, shortestPath, type FieldKey, type Point } from '../../core/hex.ts';
-import { canBuildOn, type Ferry, type Plan } from '../../core/plan.ts';
+import type { Ferry, Plan } from '../../core/plan.ts';
 import { fieldDistances, groupFields, indexAt, keyOf, type Board } from './board.ts';
 import { resample } from './courses.ts';
 import type { Coast } from './water.ts';
@@ -20,6 +20,8 @@ export interface FerryInput {
   coast: Coast;
   /** Plan mit fertigem Gelände. */
   plan: Plan;
+  /** Land, das zum Spiel gehört, also nicht im Ausland liegt. */
+  buildable: (field: number) => boolean;
   lines: readonly (readonly Point[])[];
   /** Wie wichtig der wichtigste Ort auf diesen Feldern ist, 0 ohne Ort. */
   worth: (fields: readonly number[]) => number;
@@ -33,11 +35,11 @@ interface Landing {
 }
 
 export function chooseFerries(input: FerryInput): Ferry[] {
-  const { board, plan, lines, worth } = input;
+  const { board, plan, buildable, lines, worth } = input;
   const ferries: Ferry[] = [];
   if (lines.length === 0) return ferries;
   const { nodes, links } = buildNetwork(lines);
-  const { of: massOf, groups } = groupFields(board, (f) => canBuildOn(plan.terrain[f]));
+  const { of: massOf, groups } = groupFields(board, buildable);
   const landings = findLandings(input, nodes, links);
 
   const mainland = groups.reduce((best, g, i) => (g.length > groups[best]!.length ? i : best), 0);
@@ -143,7 +145,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     }));
     let best: { a: number; b: number; saved: number } | null = null;
     for (const start of ends) {
-      const byLand = fieldDistances(board, [start.field], (f) => canBuildOn(plan.terrain[f]), existing);
+      const byLand = fieldDistances(board, [start.field], buildable, existing);
       // Hinter einem anderen Hafen endet die Fahrt: Von dort fährt eine eigene Linie weiter.
       const home = massOf[start.field]!;
       const reach = networkDistances(start.node, nodes, links, (node, next) => {
@@ -213,13 +215,13 @@ function buildNetwork(lines: readonly (readonly Point[])[]) {
 
 /** Stellen, an denen eine Linie an ein Küstenfeld des Plans anlegen kann. */
 function findLandings(
-  { board, coast, plan }: FerryInput,
+  { board, coast, plan, buildable }: FerryInput,
   nodes: readonly Point[],
   links: readonly Set<number>[],
 ): Landing[] {
   const landings: Landing[] = [];
   const isShoreField = (f: number) =>
-    canBuildOn(plan.terrain[f]) &&
+    buildable(f) &&
     board.near[f]!.some((n) => plan.terrain[n] === 'sea' || plan.terrain[n] === 'lake');
   nodes.forEach((p, node) => {
     if (indexAt(board, p) < 0) return;

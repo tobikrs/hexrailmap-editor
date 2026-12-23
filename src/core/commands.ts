@@ -9,8 +9,8 @@ import {
 } from './hex.ts';
 import { nextNumber, numberPlaces } from './numbering.ts';
 import {
+  canBuildOn,
   canCarryRiver,
-  canHold,
   maxNumbers,
   numberOwners,
   numbersFor,
@@ -23,7 +23,7 @@ import {
   type Plan,
   type Terrain,
 } from './plan.ts';
-import { surfaceAt, withRim } from './rim.ts';
+import { canCarryBorder, surfaceAt, withRim } from './rim.ts';
 
 /**
  * Ein Befehl: Beschriftung für „Rückgängig“ und eine Funktion von altem zu neuem Plan.
@@ -34,11 +34,13 @@ export interface Command {
   apply(plan: Plan): Plan;
 }
 
-/** Stellt nach jeder Änderung die Regeln des Plans her: Flüsse nur an Land, Fähren, Häfen. */
+/** Stellt nach jeder Änderung die Regeln des Plans her: Flüsse und Grenzen nur an Land, Fähren, Häfen. */
 function settle(plan: Plan): Plan {
   let next = plan;
   const rivers = [...plan.rivers].filter((edge) => canCarryRiver(plan, edge));
   if (rivers.length !== plan.rivers.size) next = { ...next, rivers: new Set(rivers) };
+  const borders = [...plan.borders].filter((edge) => canCarryBorder(plan, edge));
+  if (borders.length !== plan.borders.size) next = { ...next, borders: new Set(borders) };
   next = repairFerries(next);
   return syncHarbours(next);
 }
@@ -80,8 +82,11 @@ export const paintTerrain = (fields: Iterable<Field>, terrain: Terrain): Command
       cells ??= [...plan.terrain];
       cells[row * plan.cols + col] = terrain;
     }
-    const painted = cells ? settle({ ...plan, terrain: cells }) : plan;
-    return withRim(painted, wanted.map((field) => [field, terrain]));
+    const painted = withRim(
+      cells ? { ...plan, terrain: cells } : plan,
+      wanted.map((field) => [field, terrain]),
+    );
+    return painted === plan ? plan : settle(painted);
   },
 });
 
@@ -109,27 +114,39 @@ export const fillTerrain = (start: Field, terrain: Terrain): Command => ({
   apply: (plan) => paintTerrain(connectedArea(plan, start), terrain).apply(plan),
 });
 
-/** Kanten, die keinen Fluss tragen können, werden übergangen. */
-export const setRivers = (edges: Iterable<EdgeKey>, present: boolean): Command => ({
-  label: present ? 'Fluss zeichnen' : 'Fluss löschen',
+/** Fluss oder Grenze: je eine Menge von Kanten. Was eine Kante nicht tragen kann, wird übergangen. */
+const setEdges = (
+  layer: 'rivers' | 'borders',
+  canCarry: (plan: Plan, edge: EdgeKey) => boolean,
+  label: string,
+  edges: Iterable<EdgeKey>,
+  present: boolean,
+): Command => ({
+  label,
   apply(plan) {
-    const rivers = new Set(plan.rivers);
+    const next = new Set(plan[layer]);
     let changed = false;
     for (const edge of edges) {
-      if (rivers.has(edge) === present || (present && !canCarryRiver(plan, edge))) continue;
-      if (present) rivers.add(edge);
-      else rivers.delete(edge);
+      if (next.has(edge) === present || (present && !canCarry(plan, edge))) continue;
+      if (present) next.add(edge);
+      else next.delete(edge);
       changed = true;
     }
-    return changed ? { ...plan, rivers } : plan;
+    return changed ? { ...plan, [layer]: next } : plan;
   },
 });
+
+export const setRivers = (edges: Iterable<EdgeKey>, present: boolean): Command =>
+  setEdges('rivers', canCarryRiver, present ? 'Fluss zeichnen' : 'Fluss löschen', edges, present);
+
+export const setBorders = (edges: Iterable<EdgeKey>, present: boolean): Command =>
+  setEdges('borders', canCarryBorder, present ? 'Grenze zeichnen' : 'Grenze löschen', edges, present);
 
 /** Setzt einen Ort mit der nächsten freien Nummer, sofern das Feld frei und bebaubar ist. */
 export const addPlace = (field: FieldKey, kind: PlaceKind, name = ''): Command => ({
   label: `${PLACE_NAMES[kind]} setzen`,
   apply(plan) {
-    if (!canHold(kind, terrainOf(plan, field)) || placeAt(plan, field)) return plan;
+    if (!canBuildOn(terrainOf(plan, field)) || placeAt(plan, field)) return plan;
     const place: Place = {
       id: newId('o', plan.places),
       kind,
@@ -224,7 +241,7 @@ export const movePlace = (id: string, to: FieldKey): Command => ({
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place || place.field === to) return plan;
-    if (!canHold(place.kind, terrainOf(plan, to)) || placeAt(plan, to)) return plan;
+    if (!canBuildOn(terrainOf(plan, to)) || placeAt(plan, to)) return plan;
     const follow = (field: FieldKey) => (field === place.field ? to : field);
     return settle({
       ...plan,

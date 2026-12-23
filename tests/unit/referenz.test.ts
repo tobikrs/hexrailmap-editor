@@ -6,9 +6,9 @@ import { cacheName, offlineServices, readBundle } from '../../scripts/node-servi
 import { REGIONS } from '../../scripts/referenzgegenden.ts';
 import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
-import { brokenFerries } from '../../src/core/ferries.ts';
+import { brokenFerries, landAreas } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
-import { edgeVertices, fieldDistance, fieldKey, neighbors, parseField } from '../../src/core/hex.ts';
+import { edgeVertices, fieldDistance, fieldEdge, fieldKey, parseField, type FieldKey } from '../../src/core/hex.ts';
 import { createPlan, inGame, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
@@ -48,6 +48,14 @@ const generate = async (id: string, options: Partial<GenerateOptions> = {}): Pro
   generatePlan(await dataOf(id), { ...DEFAULT_OPTIONS, ...options });
 
 const names = (plan: Plan) => plan.places.filter(inGame).map((p) => p.name);
+
+/** Landfelder jenseits der Grenze: ohne Landverbindung zu einem Ort. */
+function beyond(plan: Plan): Set<FieldKey> {
+  const { masses } = landAreas(plan);
+  const towns = new Set(plan.places.filter(inGame).map((p) => p.field));
+  const keys = masses.map((mass) => mass.map((f) => fieldKey(f % plan.cols, Math.floor(f / plan.cols))));
+  return new Set(keys.filter((mass) => !mass.some((f) => towns.has(f))).flat());
+}
 
 /** Zahl der Kanten je zusammenhängendem Flussnetz. */
 function riverSizes(plan: Plan): number[] {
@@ -188,9 +196,15 @@ test('Weitere Städte sind Punkte ohne Nummer, abwählbar und ohne Einfluss auf 
       }
     }
     if ('home' in options) {
-      const abroad = dots.filter((d) => terrainOf(on.plan, d.field) === 'abroad');
+      const own = new Set(
+        domesticSettlements(await dataOf(id), (await dataOf(id)).settlements, home).map((s) => s.name),
+      );
+      const abroad = dots.filter((d) => !own.has(d.name));
       expect(abroad.length).toBeGreaterThan(0);
       expect(abroad.length).toBeLessThan(dots.length);
+      // Fremde Städte liegen jenseits der Grenze.
+      const outside = beyond(on.plan);
+      for (const { name, field } of abroad) expect(outside.has(field), name).toBe(true);
     }
   }
 });
@@ -213,12 +227,12 @@ test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
   const region = REGIONS.find((r) => r.id === 'schweiz')!;
   const home = countriesIn(atlas, region).find((c) => c.name === 'Schweiz')!.id;
   const { plan, stats } = await generate('schweiz', { home: [home] });
-  const abroad = plan.terrain.filter((t) => t === 'abroad').length;
-  expect(abroad).toBeGreaterThan(300);
+  const abroad = beyond(plan);
+  expect(abroad.size).toBeGreaterThan(300);
   expect(stats.unreachable).toBe(0);
   expect(names(plan)).toContain('Bern');
-  for (const p of plan.places.filter(inGame)) expect(terrainOf(plan, p.field)).not.toBe('abroad');
-  expect((await generate('schweiz')).plan.terrain).not.toContain('abroad');
+  for (const p of plan.places.filter(inGame)) expect(abroad.has(p.field)).toBe(false);
+  expect((await generate('schweiz')).plan.borders.size).toBe(0);
 });
 
 test('Ausland: Es zählt, in welchem Land eine Stadt liegt, nicht ihr Feld', async () => {
@@ -288,8 +302,8 @@ test('Mit Heimatland sind Nachbarländer Sonderziele, Städte der Heimat füllen
       continue;
     }
     const { col, row } = parseField(field);
-    const beside = neighbors(col, row).map((n) => terrainOf(plan, fieldKey(n.col, n.row)));
-    expect(beside, name).toContain('abroad');
+    const atBorder = [0, 1, 2, 3, 4, 5].some((d) => plan.borders.has(fieldEdge(col, row, d)));
+    expect(atBorder, name).toBe(true);
   }
   expect(checkPlan(plan)).toEqual([]);
 

@@ -9,7 +9,7 @@ import {
 } from './hex.ts';
 import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
 
-export const TERRAINS = ['land', 'hill', 'sea', 'lake', 'abroad'] as const;
+export const TERRAINS = ['land', 'hill', 'sea', 'lake'] as const;
 export type Terrain = (typeof TERRAINS)[number];
 
 export const TERRAIN_NAMES: Record<Terrain, string> = {
@@ -17,7 +17,6 @@ export const TERRAIN_NAMES: Record<Terrain, string> = {
   hill: 'Hügel',
   sea: 'Meer',
   lake: 'See',
-  abroad: 'Ausland',
 };
 
 /** `dot`: Stadtpunkt, eine Stadt nur zur Orientierung. Er spielt nicht mit und hat nie eine Nummer. */
@@ -73,6 +72,8 @@ export interface Plan {
   /** Von Hand oder vom Generator gesetztes Gelände am Kartenrand, siehe `rim.ts`. */
   readonly rim: ReadonlyMap<FieldKey, Terrain>;
   readonly rivers: ReadonlySet<EdgeKey>;
+  /** Grenzen auf Feldkanten, auch am Kartenrand. Das Netz führt nicht über sie, siehe `ferries.ts`. */
+  readonly borders: ReadonlySet<EdgeKey>;
   readonly places: readonly Place[];
   readonly harbours: readonly Harbour[];
   readonly ferries: readonly Ferry[];
@@ -97,6 +98,7 @@ export function createPlan(
     terrain: new Array<Terrain>(cols * rows).fill(options.terrain ?? 'land'),
     rim: new Map(),
     rivers: new Set(),
+    borders: new Set(),
     places: [],
     harbours: [],
     ferries: [],
@@ -122,13 +124,9 @@ export function allFields(plan: Plan): Field[] {
   return plan.terrain.map((_, i) => ({ col: i % plan.cols, row: Math.floor(i / plan.cols) }));
 }
 
-/** Orte, Häfen und Fähranleger liegen auf Flachland oder Hügeln. */
+/** Orte, Stadtpunkte, Häfen und Fähranleger liegen auf Flachland oder Hügeln. */
 export const canBuildOn = (terrain: Terrain | undefined): boolean =>
   terrain === 'land' || terrain === 'hill';
-
-/** Ob diese Art hier liegen darf. Stadtpunkte spielen nicht mit und dürfen auch ins Ausland. */
-export const canHold = (kind: PlaceKind, terrain: Terrain | undefined): boolean =>
-  canBuildOn(terrain) || (kind === 'dot' && terrain === 'abroad');
 
 /** Orte und Sonderziele, ohne Stadtpunkte. */
 export const inGame = (place: Pick<Place, 'kind'>): boolean => place.kind !== 'dot';

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter, fieldEdge, fieldVertices, vertexPoint } from '../../src/core/hex.ts';
 import { terrainOf } from '../../src/core/plan.ts';
 import { startApp, type App } from './helper.ts';
-import { clickField, dragMap, newPlan, savedPlan, showPlaces } from './map.ts';
+import { clickField, clickMap, dragMap, newPlan, savedPlan, showPlaces } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
@@ -54,6 +54,30 @@ test('Wer auf einem Fluss ansetzt, behält die Hügel daneben', async () => {
   plan = await savedPlan(page);
   expect(terrainOf(plan, '5,4')).toBe('land');
   expect(plan.rivers.has(fieldEdge(5, 4, 2))).toBe(false);
+});
+
+test('Auf einer Kante mit Fluss und Grenze nimmt ein Zug nur eine Linie, das Gelände bleibt', async () => {
+  const { page } = app;
+  await press('2');
+  await clickField(page, 5, 4);
+  const [a, b] = [vertexPoint(fieldVertices(5, 4)[1]!), vertexPoint(fieldVertices(5, 4)[2]!)];
+  const middle = { x: a.x, y: (a.y + b.y) / 2 };
+  await press('r');
+  await clickMap(page, middle);
+  await press('l');
+  await clickMap(page, middle);
+  await press('e');
+  const state = async () => {
+    const plan = await savedPlan(page);
+    return [plan.rivers.size, plan.borders.size, terrainOf(plan, '5,4')];
+  };
+  expect(await state()).toEqual([1, 1, 'hill']);
+  await dragMap(page, [middle, fieldCenter(5, 4)]);
+  expect(await state()).toEqual([0, 1, 'hill']);
+  await dragMap(page, [middle, fieldCenter(5, 4)]);
+  expect(await state()).toEqual([0, 0, 'hill']);
+  await clickField(page, 5, 4);
+  expect(await state()).toEqual([0, 0, 'land']);
 });
 
 test('Übernommene Nummern werden frei und lassen sich gleich wieder vergeben', async () => {

@@ -139,3 +139,57 @@ test('Fähre anlegen, Hafen erscheint, Hinweis ohne Wasserverbindung', async () 
   expect(plan.ferries).toEqual([]);
   expect(plan.harbours).toEqual([]);
 });
+
+test('Grenze ziehen, Kante umschalten, mit Umschalt und Radierer löschen, rückgängig', async () => {
+  const { page } = app;
+  const edges = async () => [...(await savedPlan(page)).borders].sort();
+  const sides = (...directions: number[]) => directions.map((d) => fieldEdge(5, 4, d)).sort();
+  await press('l');
+  const corners = fieldVertices(5, 4).map(vertexPoint);
+  await dragMap(page, corners.slice(0, 4));
+  expect(await edges()).toEqual(sides(0, 1, 2));
+  await app.screenshot('grenze');
+
+  // Klick auf eine Kante schaltet um, ein Zug mit Umschalt löscht.
+  const mid = { x: fieldCenter(5, 4).x + 6, y: fieldCenter(5, 4).y };
+  await clickMap(page, mid);
+  expect(await edges()).toEqual(sides(0, 2));
+  await clickMap(page, mid);
+  await page.keyboard.down('Shift');
+  await dragMap(page, corners.slice(0, 3));
+  await page.keyboard.up('Shift');
+  expect(await edges()).toEqual(sides(2));
+
+  await press('Control+z');
+  expect(await edges()).toEqual(sides(0, 1, 2));
+
+  // Auf derselben Kante wie ein Fluss: Ein Radierzug nimmt nur den Fluss.
+  await press('r');
+  await clickMap(page, mid);
+  await press('e');
+  await dragMap(page, [mid, { x: mid.x, y: mid.y + 2 }]);
+  expect((await savedPlan(page)).rivers.size).toBe(0);
+  expect(await edges()).toEqual(sides(0, 1, 2));
+  await clickMap(page, mid);
+  expect(await edges()).toEqual(sides(0, 2));
+  // Jeder Zug und jeder Klick ist ein Schritt: gezogen, zweimal umgeschaltet, Fluss, zweimal radiert.
+  for (let i = 0; i < 6; i++) await press('Control+z');
+  expect(await edges()).toEqual([]);
+});
+
+test('Grenze auch auf dem Kartenrand, nicht am Wasser', async () => {
+  const { page } = app;
+  await press('l');
+  // Die linke Kante von Feld A2 liegt zwischen Plan und Rand, seine Zeile ist eingerückt.
+  const outline = fieldEdge(0, 1, 4);
+  const at = { x: fieldCenter(0, 1).x - 6, y: fieldCenter(0, 1).y };
+  await clickMap(page, at);
+  expect([...(await savedPlan(page)).borders]).toEqual([outline]);
+  await press('3');
+  await press('b');
+  await clickField(page, 6, 4);
+  await press('l');
+  await clickMap(page, { x: fieldCenter(6, 4).x + 6, y: fieldCenter(6, 4).y });
+  await page.getByText('Grenzen liegen nur an Land, nicht am Wasser.').first().waitFor();
+  expect([...(await savedPlan(page)).borders]).toEqual([outline]);
+});

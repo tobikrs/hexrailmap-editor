@@ -154,7 +154,7 @@ export function suggest(shell: Shell): Suggestion[] {
   const { plan } = editor;
   const list: Suggestion[] = [];
   const towns = plan.places.filter((p) => p.kind === 'town');
-  const drawn = plan.terrain.some((t) => t !== 'land') || plan.rivers.size > 0;
+  const drawn = plan.terrain.some((t) => t !== 'land') || plan.rivers.size + plan.borders.size > 0;
   if (!drawn && towns.length === 0) {
     list.push(
       { label: 'Meer malen', icon: 'brush', run: () => pickTerrain(editor, 'sea') },

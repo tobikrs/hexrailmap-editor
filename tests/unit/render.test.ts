@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { addFerry, addPlace, paintTerrain, setRivers } from '../../src/core/commands.ts';
+import { addFerry, addPlace, paintTerrain, setBorders, setRivers } from '../../src/core/commands.ts';
 import { parsePlan } from '../../src/core/file.ts';
 import {
   distanceToSegment,
@@ -140,6 +140,22 @@ test('Neben Fluss und Grenze rückt der Ortsrand nach innen und bleibt gleich st
   expect(corners.every((p) => Math.abs(p.x - c.x) < RING.outer)).toBe(true);
 });
 
+test('Der Ortsrand weicht auch einer Grenze aus, im Feld und am blassen Kartenrand', () => {
+  const inner = (p: ReturnType<typeof createPlan>) => {
+    const ring = buildScene(p).find((s) => s.type === 'path' && s.stroke === COLOR_STYLE.town && s.width === RING.width);
+    if (ring?.type !== 'path') throw new Error('Kein Ortsrand');
+    return ring.path.flatMap((s) => (s[0] === 'M' || s[0] === 'L' ? [{ x: s[1], y: s[2] }] : []));
+  };
+  // 0,1 liegt am linken Kartenrand, Richtung 4 zeigt hinaus, Richtung 1 ins Spielfeld.
+  const town = addPlace('0,1', 'town', 'Aachen').apply(createPlan(9, 7));
+  for (const direction of [1, 4]) {
+    const edge = fieldEdge(0, 1, direction);
+    const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
+    const gap = (p: typeof town) => Math.min(...inner(p).map((c) => distanceToSegment(c, a, b))) - RING.width / 2;
+    expect(gap(setBorders([edge], true).apply(town))).toBeGreaterThan(gap(town) + 0.2);
+  }
+});
+
 test('Stadtpunkt: roter Punkt in der Feldmitte, der Name kleiner daneben, kein Rand', () => {
   const dotted = addPlace('3,3', 'dot', 'Prag').apply(createPlan(9, 7));
   const c = fieldCenter(3, 3);
@@ -165,9 +181,10 @@ test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => 
 });
 
 test('Fluss und Grenze auf derselben Kante laufen nebeneinander', () => {
-  const abroad = paintTerrain([{ col: 3, row: 3 }], 'abroad').apply(createPlan(7, 7));
+  // Die Grenze schließt das Feld ein; dorthin weicht sie dem Fluss aus.
+  const enclosed = setBorders([0, 1, 2, 3, 4, 5].map((d) => fieldEdge(3, 3, d)), true).apply(createPlan(7, 7));
   const edge = fieldEdge(3, 3, 1);
-  const scene = buildScene(setRivers([edge], true).apply(abroad));
+  const scene = buildScene(setRivers([edge], true).apply(enclosed));
   const positions = (color: string) =>
     scene.flatMap((s) => (s.type === 'path' && s.stroke === color ? s.path.map((p) => Number(p[1])) : []));
   const x = fieldCenter(3, 3).x + 6;
@@ -182,7 +199,7 @@ test('SVG enthält Orte, maskiert Sonderzeichen und keine ungültigen Zahlen', (
 });
 
 test('jedes einheitliche Gelände und winzige Pläne lassen sich zeichnen', () => {
-  for (const terrain of ['land', 'hill', 'sea', 'lake', 'abroad'] as const) {
+  for (const terrain of ['land', 'hill', 'sea', 'lake'] as const) {
     expect(shapesToSvg(buildScene(createPlan(3, 3, { terrain })))).not.toMatch(/NaN|undefined/);
   }
 });

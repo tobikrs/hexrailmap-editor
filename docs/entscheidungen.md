@@ -24,7 +24,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Feldkoordinaten:** Buchstabe für die Reihe, Zahl für die Spalte (C5).
 - **Vergebene Nummer wählen entzieht sie dem anderen Ort** (vom Nutzer geändert, 23.12.2026). Ein Tausch risse Nummern einer Gegend auseinander. Die frühere Nummer wird frei: Eine Meldung nennt sie, Eigenschaften und Ortsliste zeigen bis zu zwölf freie Nummern, Orte ohne Nummer sind in der Liste markiert. „Neu nummerieren“ ordnet auf Wunsch alles.
 - **Neuer Plan und Datei öffnen sind rückgängig zu machen**, deshalb gibt es keine Warnabfrage.
-- **Der Radierer macht auch Gelände zu Flachland** (vom Nutzer geändert, 23.12.2026). Setzt der Zug auf einem Ort, einem Fluss oder einer Fähre an, verschont er das Gelände; sonst verschwänden mit dem Fluss auch die Hügel daneben. Im Gelände angesetzt, radiert er alles auf seinem Weg.
+- **Der Radierer macht auch Gelände zu Flachland** (vom Nutzer geändert, 23.12.2026). Setzt der Zug auf einem Ort, einem Fluss, einer Grenze oder einer Fähre an, verschont er das Gelände; sonst verschwänden mit dem Fluss auch die Hügel daneben. Im Gelände angesetzt, radiert er alles auf seinem Weg.
 - **Mausrad zoomt, Trackpad verschiebt**, Spreizen zoomt.
 - **Schrift Fira Sans** (OFL) aus `@expo-google-fonts/fira-sans`, weil das Paket TTF-Dateien enthält.
 
@@ -149,6 +149,27 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 
 - **Im Rand ist das Feld weiß**, auch auf Hügeln: Das Bauen in einen Ort kostet immer dasselbe. Das Gelände schaut nur als schmaler Streifen an der Feldkante hervor, die Statuszeile nennt es.
 - **Sonderziele füllen das ganze Feld rot**, tintensparend als doppelter Rand.
-- **Neben Flüssen und Grenzen rückt der Rand nach innen** und bleibt rundum gleich stark, mit einem schmalen Abstand; sonst verschmölze die rote Grenze mit ihm. Die Nummer steht in der Mitte des Rands. Fähren enden am Rand.
+- **Neben Flüssen und Grenzen rückt der Rand nach innen,** auch neben den blassen am Kartenrand, und bleibt rundum gleich stark, mit einem schmalen Abstand; sonst verschmölze die rote Grenze mit ihm. Die Nummer steht in der Mitte des Rands. Fähren enden am Rand.
 - **Ein Stadtpunkt ist eine dritte Ortsart** (`dot`) ohne Nummer. Prüfung, Nummerierung und Beiblatt übergehen ihn. Er darf auch im Ausland liegen, nur nicht im Wasser. In der Ortsliste steht er in einer eigenen Gruppe.
 - **Generator, Vorgabe an:** höchstens ein Punkt je 48 Felder (16 auf dem Standardplan), mindestens zwei Felder neben Orten und drei neben anderen Punkten. Mit Heimatland abwechselnd heimische und fremde Städte, sonst lägen auf der Deutschlandkarte alle im Ausland. Orte und Nummern bleiben mit und ohne Punkte gleich.
+
+## Grenze als Linie
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Die Grenze zum Ausland wird wie ein Fluss behandelt und dargestellt.** Das Gelände „Ausland“ sah in der Auswahl aus wie ein Ort, dabei ist es eine Linie, die gezogen wird.
+
+### Selbst entschieden
+
+Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
+
+- **Werkzeug „Grenze“, Taste L,** gleich nach „Fluss“ und genauso bedient. „Ausland“ entfällt als Gelände samt Taste 5.
+- **Keine Bedingungen beim Zeichnen:** Jedes Stück ist erlaubt, auch ein offenes. Nur am Wasser liegt wie bisher keine rote Linie; wird ein Nachbarfeld zu Wasser, verschwindet sie dort, wie ein Fluss.
+- **Bedeutung:** Eine Grenze lässt sich nicht überbauen, das Netz führt nicht über sie. Eine eigene Flächenlogik gibt es nicht: Abgeschnitten ist nur, was Grenze, Wasser und Kartenrand zusammen einschließen. Die Prüfung sagt dann „liegt hinter einer Grenze“, wenn der Ort ohne Grenzen erreichbar wäre. Eine Fähre führt an ihr vorbei.
+- **Stadtpunkte** dürfen überall an Land liegen.
+- **Am Kartenrand** lässt sich die Grenze zeichnen und radieren, anders als ein Fluss: Die Linien aus dem Generator und aus alten Plänen laufen dort weiter und müssen sich ändern lassen. Von Hand bis an die Plankante gezogen, verlängert sie sich wie ein Fluss selbst bis zum Rahmen, sofern dort noch keine Fortsetzung gezeichnet ist.
+- **Fluss und Grenze auf derselben Kante** laufen nebeneinander. Die Grenze weicht zu der Seite aus, die sie abschneidet: zur Fläche mit weniger Orten, sonst zur kleineren.
+- **Der Radierer** nimmt auf einer solchen Kante je Zug nur eine Linie, zuerst den Fluss.
+- **Füllen** hält an einer Grenze nicht an, wie auch nicht an einem Fluss. Wer das Ausland anders färben will, malt es.
+- **Dateiformat 4** mit `borders`. Ältere Pläne werden beim Öffnen umgewandelt, auch die Sicherung im Browser und „Frühere Pläne“: Auslandsfelder werden Flachland, die sichtbaren roten Kanten werden Grenzen. Zeigte ein Randfeld sonst etwas anderes als vorher, wird sein Gelände gespeichert.
+- **Legende:** Linie „Grenze“, „nicht überbaubar“.

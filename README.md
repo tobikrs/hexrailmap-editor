@@ -28,7 +28,7 @@ Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echt
 
 1. „Generieren“ (Taste G) öffnet die echte Karte.
 2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
-3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen. Die Sonderziele an der Grenze heißen dann nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
+3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen; im Plan steht um sie eine rote Grenze. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
 4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
 5. „In den Editor übernehmen“.
 
@@ -36,8 +36,9 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 
 ### Bearbeiten
 
-- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen. Der Radierer entfernt Eingezeichnetes und macht Gelände wieder zu Flachland. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
-- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel, Füllen und Radierer lässt er sich ändern.
+- Links die Werkzeuge: Gelände malen und füllen, Flüsse und Grenzen entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen. Der Radierer entfernt Eingezeichnetes und macht Gelände wieder zu Flachland. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
+- Über eine Grenze (Werkzeug „Grenze“, Taste L) wird nicht gebaut. Riegelt sie zusammen mit Wasser und Kartenrand ein Gebiet ab, ist es unerreichbar, und die Prüfung nennt die Orte darin; eine offene Linie trennt nichts ab. Fluss und Grenze dürfen auf derselben Kante liegen.
+- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel, Füllen und Radierer lässt er sich ändern. Grenzen lassen sich auch dort ziehen und radieren.
 - Oben in der Mitte steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
 - Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
 - Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.

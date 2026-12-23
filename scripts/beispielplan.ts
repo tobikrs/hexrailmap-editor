@@ -9,6 +9,7 @@ import {
   setRivers,
   type Command,
 } from '../src/core/commands.ts';
+import { withAbroadAsBorders, type Ground } from '../src/core/abroad.ts';
 import { serializePlan } from '../src/core/file.ts';
 import {
   distance,
@@ -22,9 +23,9 @@ import {
   type VertexKey,
 } from '../src/core/hex.ts';
 import { nextNumber } from '../src/core/numbering.ts';
-import { canCarryRiver, createPlan, type Plan, type Terrain } from '../src/core/plan.ts';
+import { canCarryRiver, createPlan, type Plan } from '../src/core/plan.ts';
 
-// F Flachland, H Hügel, M Meer, S See, A Ausland
+// F Flachland, H Hügel, M Meer, S See, A Ausland (wird zur Grenze)
 const MAP = `
 MMMMMMMMMMMMMMMMMMMMMMMMMMMFFFFF
 MMMMMMMMMMMMMMMMMMMMMMMMMFFFFFFF
@@ -52,7 +53,7 @@ HHHHHHHHHHHHHHHHHHHHHHHHHHHHAAAA
 HHHHHHHHHHHHHHHHHHHHHHHHHHHHAAAA
 `.trim().split('\n');
 
-const LETTERS: Record<string, Terrain> = { F: 'land', H: 'hill', M: 'sea', S: 'lake', A: 'abroad' };
+const LETTERS: Record<string, Ground> = { F: 'land', H: 'hill', M: 'sea', S: 'lake', A: 'abroad' };
 
 const TOWNS: [number, number, string][] = [
   [5, 5, 'Süderoog'], [14, 4, 'Brünsbek'], [17, 6, 'Großenhude'], [23, 4, 'Warnitz'],
@@ -81,11 +82,13 @@ const RIVERS: [number, number, boolean?][][] = [
   [[17, 19], [15, 17, true]],
 ];
 
-let plan: Plan = replacePlan({
-  ...createPlan(32, 24, { title: 'Nordmark und Harzvorland' }),
-  terrain: MAP.flatMap((row) => [...row].map((c) => LETTERS[c]!)),
-  sources: ['Erfundene Beispielkarte'],
-}).apply(createPlan(3, 3));
+let plan: Plan = replacePlan(
+  withAbroadAsBorders(
+    { ...createPlan(32, 24, { title: 'Nordmark und Harzvorland' }), sources: ['Erfundene Beispielkarte'] },
+    MAP.flatMap((row) => [...row].map((c) => LETTERS[c]!)),
+    new Map(),
+  ),
+).apply(createPlan(3, 3));
 
 function run(command: Command): void {
   const next = command.apply(plan);

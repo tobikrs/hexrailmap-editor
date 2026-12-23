@@ -61,16 +61,6 @@ describe('Spielbarkeits-Check', () => {
     expect(unreachable()).toEqual([]);
   });
 
-  test('Ausland verbindet nicht und trägt keine Orte', () => {
-    let plan = createPlan(9, 6);
-    for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);
-    plan = paintTerrain(column(4, 6), 'abroad').apply(plan);
-    expect(texts(plan, 'error').join('\n')).toMatch(/8,0 \(13\) ist weder/);
-    plan = paintTerrain([{ col: 0, row: 0 }], 'abroad').apply(plan);
-    const outside = { ...plan, places: [...plan.places, place('4,2', [66])] };
-    expect(texts(outside, 'error').join('\n')).toMatch(/Ort 4,2 \(66\) liegt im Ausland/);
-  });
-
   test('Orte im Wasser, ohne Namen und zu dicht', () => {
     const plan = {
       ...strait(),

@@ -40,7 +40,7 @@ async function keep(texts: readonly string[], owner?: string): Promise<void> {
 
 /** Ein leerer Plan ist mit zwei Klicks wieder da und braucht keinen Platz in der Liste. */
 const isBlank = (plan: Plan): boolean =>
-  plan.places.length + plan.ferries.length + plan.rivers.size + plan.rim.size === 0 &&
+  plan.places.length + plan.ferries.length + plan.rivers.size + plan.borders.size + plan.rim.size === 0 &&
   plan.terrain.every((t) => t === plan.terrain[0]);
 
 export class Autosave {

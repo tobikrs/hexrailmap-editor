@@ -156,10 +156,8 @@ describe('Orte', () => {
     expect(history.plan).toBe(plan);
   });
 
-  test('Stadtpunkt: ohne Nummer, auch im Ausland, nicht im Wasser', () => {
-    const abroad = paintTerrain([{ col: 0, row: 0 }], 'abroad').apply(strait());
-    expect(addPlace('0,0', 'town').apply(abroad)).toBe(abroad);
-    let plan = addPlace('0,0', 'dot', 'Prag').apply(abroad);
+  test('Stadtpunkt: ohne Nummer, an Land, nicht im Wasser', () => {
+    let plan = addPlace('0,0', 'dot', 'Prag').apply(strait());
     expect(plan.places).toMatchObject([{ kind: 'dot', name: 'Prag', numbers: [] }]);
     expect(addPlace('3,0', 'dot').apply(plan)).toBe(plan);
     const { id } = plan.places[0]!;
@@ -321,10 +319,13 @@ describe('Plandatei', () => {
     const raw = JSON.parse(oldFixture) as Record<string, unknown> & { places: Record<string, unknown>[] };
     expect(raw['version']).toBe(2);
     const plan = parsePlan(oldFixture);
-    const { places, version, ...rest } = JSON.parse(serializePlan(plan)) as typeof raw;
-    expect(version).toBe(3);
-    const { places: oldPlaces, version: _, ...oldRest } = raw;
+    const { places, version, terrain, borders, ...rest } = JSON.parse(serializePlan(plan)) as typeof raw;
+    expect(version).toBe(4);
+    const { places: oldPlaces, version: _, terrain: oldTerrain, ...oldRest } = raw;
     expect(rest).toEqual(oldRest);
+    // Das Ausland von damals ist heute Land hinter einer Grenze, siehe `grenze.test.ts`.
+    expect(terrain).toEqual((oldTerrain as string[]).map((row) => row.replaceAll('A', 'F')));
+    expect(borders).toEqual((JSON.parse(fixture) as { borders: string[] }).borders);
     expect(places).toEqual(oldPlaces.map(({ number, ...place }) => ({ ...place, numbers: [number] })));
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
     // Ohne Nummer hieß `null`.

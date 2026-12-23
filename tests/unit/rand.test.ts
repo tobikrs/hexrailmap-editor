@@ -1,12 +1,12 @@
 /** Kartenrand: angeschnittene Felder, die nur zeigen, wie die Landschaft weitergeht. */
 import { describe, expect, test } from 'vitest';
 import { checkPlan } from '../../src/core/check.ts';
-import { addPlace, brushFields, fillTerrain, paintTerrain, setRivers } from '../../src/core/commands.ts';
+import { addPlace, brushFields, fillTerrain, paintTerrain, setBorders, setRivers } from '../../src/core/commands.ts';
 import { parsePlan, PlanFileError, serializePlan } from '../../src/core/file.ts';
 import { boardSize, edgeVertices, fieldEdge, neighbor, vertexPoint } from '../../src/core/hex.ts';
 import { History } from '../../src/core/history.ts';
 import { allFields, createPlan, terrainAt, type Plan, type Terrain } from '../../src/core/plan.ts';
-import { rimFields, riverTails, surfaceAt, visibleOutline } from '../../src/core/rim.ts';
+import { borderTails, rimFields, riverTails, surfaceAt, visibleOutline } from '../../src/core/rim.ts';
 import { buildScene } from '../../src/render/scene.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE } from '../../src/render/style.ts';
 
@@ -125,7 +125,7 @@ describe('Kartenbild', () => {
     for (const terrain of ['hill', 'sea', 'lake'] as const) {
       expect(light(COLOR_STYLE.rim[terrain])).toBeGreaterThan(light(COLOR_STYLE[terrain]));
     }
-    for (const terrain of ['land', 'abroad', 'hill', 'sea', 'lake'] as const) {
+    for (const terrain of ['land', 'hill', 'sea', 'lake'] as const) {
       expect(INK_SAVING_STYLE.rim[terrain]).not.toBe(INK_SAVING_STYLE[terrain]);
       expect(COLOR_STYLE.rim[terrain]).not.toBe(COLOR_STYLE[terrain]);
     }
@@ -162,9 +162,35 @@ describe('Kartenbild', () => {
     expect(riverTails(flooded)).toEqual([]);
   });
 
-  test('Ländergrenzen gehen am Rand blass weiter', () => {
-    const plan = paint(createPlan(COLS, ROWS), 'abroad', [-1, 1]);
-    expect(stroked(plan, COLOR_STYLE.rimBorder).length).toBeGreaterThan(0);
-    expect(stroked(plan, COLOR_STYLE.border)).toEqual([]);
+  test('Grenzen gehen am Rand blass bis zum Rahmen weiter', () => {
+    const { width, height } = boardSize(COLS, ROWS);
+    let tails = 0;
+    for (const { col, row } of allFields(createPlan(COLS, ROWS))) {
+      for (let d = 0; d < 6; d++) {
+        const plan = setBorders([fieldEdge(col, row, d)], true).apply(createPlan(COLS, ROWS));
+        for (const edge of borderTails(plan)) {
+          tails++;
+          const line = [...plan.borders].flatMap(edgeVertices);
+          const [end] = edgeVertices(edge).filter((v) => !line.includes(v));
+          const { x, y } = vertexPoint(end!);
+          expect(Math.min(x, y, width - x, height - y)).toBeCloseTo(0);
+          expect(stroked(plan, COLOR_STYLE.rimBorder).length).toBeGreaterThan(0);
+        }
+      }
+    }
+    expect(tails).toBeGreaterThan(0);
+  });
+
+  test('eine schon gezeichnete Fortsetzung am Rand bekommt keine zweite', () => {
+    const empty = createPlan(COLS, ROWS);
+    const [line, tail] = allFields(empty)
+      .flatMap(({ col, row }) => [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d)))
+      .map((edge) => [edge, borderTails(setBorders([edge], true).apply(empty))] as const)
+      .find(([, tails]) => tails.length === 1)!;
+    const drawn = setBorders([line, tail[0]!], true).apply(empty);
+    expect(drawn.borders.size).toBe(2);
+    expect(borderTails(drawn)).toEqual([]);
+    expect(stroked(drawn, COLOR_STYLE.rimBorder).length).toBeGreaterThan(0);
+    expect(parsePlan(serializePlan(drawn))).toEqual(drawn);
   });
 });

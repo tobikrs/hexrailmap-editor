@@ -6,6 +6,7 @@ export type ToolId =
   | 'brush'
   | 'fill'
   | 'river'
+  | 'border'
   | 'town'
   | 'special'
   | 'dot'
@@ -45,7 +46,7 @@ export const TOOLS: readonly Tool[] = [
     name: 'Gelände',
     title: 'Gelände malen',
     key: 'B',
-    hint: 'Über Felder ziehen. Gelände mit 1–5 wählen, Breite mit #.',
+    hint: 'Über Felder ziehen. Gelände mit 1–4 wählen, Breite mit #.',
     divided: true,
   },
   {
@@ -53,13 +54,20 @@ export const TOOLS: readonly Tool[] = [
     name: 'Füllen',
     title: 'Fläche füllen',
     key: 'F',
-    hint: 'Fläche anklicken, um sie ganz umzufärben. Gelände mit 1–5 wählen.',
+    hint: 'Fläche anklicken, um sie ganz umzufärben. Gelände mit 1–4 wählen.',
   },
   {
     id: 'river',
     name: 'Fluss',
     title: 'Fluss zeichnen',
     key: 'R',
+    hint: 'An den Kanten entlangziehen oder eine Kante anklicken. Umschalt löscht beim Ziehen.',
+  },
+  {
+    id: 'border',
+    name: 'Grenze',
+    title: 'Grenze zeichnen',
+    key: 'L',
     hint: 'An den Kanten entlangziehen oder eine Kante anklicken. Umschalt löscht beim Ziehen.',
   },
   {
@@ -94,9 +102,9 @@ export const TOOLS: readonly Tool[] = [
   {
     id: 'eraser',
     name: 'Radierer',
-    title: 'Orte, Flüsse, Fähren und Gelände radieren',
+    title: 'Orte, Flüsse, Grenzen, Fähren und Gelände radieren',
     key: 'E',
-    hint: 'Klicken oder ziehen. Orte, Flüsse und Fähren verschwinden, Gelände wird Flachland.',
+    hint: 'Klicken oder ziehen. Orte, Linien und Fähren verschwinden, Gelände wird Flachland.',
     divided: true,
   },
 ];
@@ -106,5 +114,4 @@ export const TERRAIN_KEYS: readonly { terrain: Terrain; key: string }[] = [
   { terrain: 'hill', key: '2' },
   { terrain: 'sea', key: '3' },
   { terrain: 'lake', key: '4' },
-  { terrain: 'abroad', key: '5' },
 ];
