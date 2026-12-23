@@ -95,15 +95,22 @@ export const fieldUnder = (corner: Field, col: number, row: number): Field => ({
   row: corner.row + row,
 });
 
-/** Ausschnitt der Erde, den ein Plan mit dem ersten Feld bei `corner` zeigt. */
-export function frameAt(lattice: Lattice, corner: Field, cols: number, rows: number): Frame {
+/** Mitte eines Plans mit dem ersten Feld bei `corner` in Weltkoordinaten. */
+export function middleOf(lattice: Lattice, corner: Field, cols: number, rows: number): Point {
   const size = boardSize(cols, rows);
   const first = fieldCenter(corner.col, corner.row);
-  const middle = {
+  return toWorld(lattice, {
     x: first.x - HEX_MM / 2 + size.width / 2,
     y: first.y - HEX_RADIUS + size.height / 2,
-  };
-  const { lat, lon } = worldToLonLat(toWorld(lattice, middle));
+  });
+}
+
+/** Ausschnitt der Erde, den ein Plan mit dem ersten Feld bei `corner` zeigt; `lon` liegt immer in [-180, 180). */
+export function frameAt(lattice: Lattice, corner: Field, cols: number, rows: number): Frame {
+  const { lat, lon: endless } = worldToLonLat(middleOf(lattice, corner, cols, rows));
+  const turned = endless - 360 * Math.floor((endless + 180) / 360);
+  // Direkt an der Datumsgrenze kann die Rundung knapp hinausführen.
+  const lon = turned < 180 ? Math.max(-180, turned) : -180;
   return { lat, lon, cols, rows, metersPerField: lattice.worldPerMm * HEX_MM * parallelLength(lat) };
 }
 
