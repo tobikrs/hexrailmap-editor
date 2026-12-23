@@ -71,6 +71,8 @@ export class MapSession {
   readonly #questions = new Map<number, (countries: CountryChoice[] | null) => void>();
   #questionCount = 0;
   #asked = '';
+  /** Nummer der gültigen Blöcke, siehe `View.version`. */
+  #version = 0;
   #job: { id: number; key: string; excerpt: Excerpt } | null = null;
   #jobs = 0;
   #previous: Settled | null = null;
@@ -113,10 +115,19 @@ export class MapSession {
   set home(home: readonly string[] | null) {
     if (String(home ?? '') === String(this.#home ?? '')) return;
     this.#home = home?.length ? [...home] : null;
-    // Auch verdeckte Blöcke gelten nicht mehr, sonst erschienen sie später mit der alten Grenze.
-    this.#layers.clear();
-    this.#under = null;
+    this.#discard();
     this.retry();
+  }
+
+  /**
+   * Alle Blöcke verwerfen, auch verdeckte, sonst erschienen sie später mit alten Einstellungen. Die
+   * neue Nummer sagt es dem Worker und sortiert aus, was noch unterwegs ist.
+   */
+  #discard(): void {
+    this.#layers.clear();
+    this.#version++;
+    this.#under = null;
+    this.#asked = '';
     this.#dirty = true;
   }
 
@@ -163,14 +174,12 @@ export class MapSession {
   /** Alles verwerfen und neu rechnen, für vergleichbare Messungen. */
   restart(): void {
     this.stop();
-    this.#layers.clear();
-    this.#asked = '';
-    this.#job = this.#under = this.#previous = null;
+    this.#discard();
+    this.#job = this.#previous = null;
     this.settled = null;
     this.#planError = null;
     this.#previewError = '';
     this.blockTimes = [];
-    this.#dirty = true;
     this.start();
   }
 
@@ -226,7 +235,7 @@ export class MapSession {
     this.#asked = asked;
     this.#missing = 1;
     this.#previewError = '';
-    this.#send({ type: 'show', view: { lattice, ...range, home: this.#home } });
+    this.#send({ type: 'show', view: { lattice, ...range, home: this.#home, version: this.#version } });
   }
 
   #preview(message: LiveMessage | CountriesMessage): void {
@@ -235,6 +244,7 @@ export class MapSession {
       this.#questions.delete(message.id);
       return;
     }
+    if (message.version !== this.#version) return;
     if (message.type === 'block') {
       this.#layers.add(message.lattice, message.block);
       if (message.ms !== null) this.blockTimes.push(message.ms);

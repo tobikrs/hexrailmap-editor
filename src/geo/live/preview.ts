@@ -20,6 +20,11 @@ export interface View extends BlockRange {
   lattice: Lattice;
   /** Heimatländer (`Country.id`), alles andere ist Ausland. Ohne Angabe gibt es keines. */
   home?: readonly string[] | null;
+  /**
+   * Zählt der Empfänger hoch, sooft er alle Blöcke verwirft, auch die anderer Zoomstufen. Erst damit
+   * gilt nichts mehr als gesendet, selbst wenn die Einstellungen wieder dieselben sind wie vorher.
+   */
+  version?: number;
 }
 
 /** Ein Plan auf dem Gitter, sein erstes Feld liegt bei `corner`. */
@@ -37,11 +42,15 @@ export interface CountryChoice {
 }
 
 export type LiveMessage =
-  /** `ms`: Rechenzeit des Blocks; `null`, wenn er aus dem Speicher kommt. */
-  | { type: 'block'; lattice: string; block: Block; ms: number | null }
+  /**
+   * `ms`: Rechenzeit des Blocks; `null`, wenn er aus dem Speicher kommt. Trägt `version` nicht die
+   * letzte Nummer des Empfängers, war der Block noch unterwegs und gilt nicht mehr.
+   */
+  | { type: 'block'; lattice: string; version: number; block: Block; ms: number | null }
   | {
       type: 'state';
       lattice: string;
+      version: number;
       /** Sichtbare Blöcke, die noch fehlen; bei 0 ist der Ausschnitt fertig. */
       missing: number;
       /** Warum es nicht weitergeht; ein neuer Ausschnitt versucht es noch einmal. */
@@ -61,9 +70,8 @@ interface Level {
   map: LiveMap;
   /** Erst mit Heimatland gebraucht. */
   countries: CountryMap | null;
-  /** Blöcke, die der Empfänger schon hat, und das Heimatland, mit dem er sie bekam. */
+  /** Blöcke, die der Empfänger schon hat, alle mit den Einstellungen von `Preview.#settings`. */
   sent: Set<string>;
-  home: string;
   /** Bisherige Rechenzeit je Block, auch über vergebliche Anläufe; `null`, sobald er fertig war. */
   spent: Map<string, number | null>;
 }
@@ -73,6 +81,7 @@ export class Preview {
   readonly #input: PreviewInput;
   readonly #levels = new Map<string, Level>();
   #view: View | null = null;
+  #settings = '';
   #working = false;
   #again = false;
 
@@ -84,6 +93,10 @@ export class Preview {
   /** Neuer Ausschnitt oder anderes Heimatland; der vorige gilt nicht mehr. */
   show(view: View): void {
     this.#view = view;
+    const settings = settingsOf(view);
+    // Gleich hier und für alle Stufen: Der Empfänger hat auch die verdeckten Blöcke nicht mehr.
+    if (settings !== this.#settings) for (const { sent } of this.#levels.values()) sent.clear();
+    this.#settings = settings;
     this.tiles.focus();
     this.#wake();
   }
@@ -129,11 +142,11 @@ export class Preview {
   }
 
   async #pass(view: View): Promise<void> {
-    const { id } = view.lattice;
+    const { lattice: { id }, version = 0 } = view;
     const middle = { x: (view.from.x + view.to.x) / 2, y: (view.from.y + view.to.y) / 2 };
     const away = ({ x, y }: { x: number; y: number }) => Math.hypot(x - middle.x, y - middle.y);
     const report = (missing: number, error: string | null) =>
-      this.#input.send({ type: 'state', lattice: id, missing, error, tiles: this.tiles.stats });
+      this.#input.send({ type: 'state', lattice: id, version, missing, error, tiles: this.tiles.stats });
     const all = [...blocksOf(view)].sort((a, b) => away(a) - away(b));
 
     let level: Level;
@@ -148,9 +161,6 @@ export class Preview {
       return report(all.length, 'Die mitgelieferten Karten ließen sich nicht laden.');
     }
     if (this.#view !== view) return;
-    const home = JSON.stringify(view.home ?? null);
-    if (level.home !== home) level.sent.clear();
-    level.home = home;
     const open = all.filter((block) => !level.sent.has(blockKey(block)));
     for (const block of open) level.map.request(block);
     let missing = open.length;
@@ -162,7 +172,7 @@ export class Preview {
       const ms = before === null ? null : (before ?? 0) + performance.now() - began;
       level.spent.set(key, block ? null : ms);
       if (!block) continue;
-      this.#input.send({ type: 'block', lattice: view.lattice.id, block, ms });
+      this.#input.send({ type: 'block', lattice: view.lattice.id, version, block, ms });
       level.sent.add(key);
       missing--;
       // Zwischen zwei Blöcken neue Nachrichten annehmen.
@@ -185,12 +195,15 @@ export class Preview {
       wanted.lands ? this.#input.lands() : null,
       wanted.rivers ? (this.#input.rivers ?? listedRivers)() : null,
     ]);
-    const level: Level = { map: new LiveMap(lattice, this.tiles, { lands, rivers }), countries: null, sent: new Set(), home: '', spent: new Map() };
+    const level: Level = { map: new LiveMap(lattice, this.tiles, { lands, rivers }), countries: null, sent: new Set(), spent: new Map() };
     this.#levels.set(lattice.id, level);
     if (this.#levels.size > KEEP_LEVELS) this.#levels.delete(this.#levels.keys().next().value!);
     return level;
   }
 }
+
+/** Alles, wovon Blöcke außer vom Ort abhängen. */
+const settingsOf = ({ home, version }: View): string => JSON.stringify([version ?? 0, home ?? null]);
 
 /** Kurze Pause ohne die 4 ms Mindestwartezeit von `setTimeout`. */
 const breathe = (): Promise<void> =>

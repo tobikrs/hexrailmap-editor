@@ -367,6 +367,32 @@ describe('Steuerung', () => {
     await vi.waitFor(() => expect(state()).toMatchObject({ missing: 0, error: null }));
   });
 
+  test('neue Nummer: Der Empfänger hat alles verworfen, auch auf anderen Zoomstufen', async () => {
+    const { post, messages, state } = start(flat);
+    const other = viewAt(latticeAt(stepFor(1.7)), 47.56, 7.6);
+    const count = () => messages.filter((m) => m.type === 'block').length;
+    const settled = (version: number) => vi.waitFor(() => expect(state()).toMatchObject({ version, missing: 0 }));
+    post({ type: 'show', view: { ...view(0), version: 1 } });
+    await settled(1);
+    post({ type: 'show', view: { ...other, version: 1 } });
+    await vi.waitFor(() => expect(count()).toBe(12));
+    // Auf der anderen Stufe verworfen: Zurück auf der ersten kommt alles neu, mit gleichen Einstellungen.
+    post({ type: 'show', view: { ...other, version: 2 } });
+    await vi.waitFor(() => expect(count()).toBe(18));
+    post({ type: 'show', view: { ...view(0), version: 2 } });
+    await vi.waitFor(() => expect(count()).toBe(24));
+    // Zwei Wechsel, bevor der Worker dazu kommt, zählen wie einer.
+    post({ type: 'show', view: { ...view(0), version: 3 } });
+    post({ type: 'show', view: { ...view(0), version: 4 } });
+    await settled(4);
+    expect(count()).toBe(30);
+    expect(messages.slice(-7).every((m) => m.type !== 'countries' && m.version === 4)).toBe(true);
+    // Dieselbe Nummer schickt nichts doppelt.
+    post({ type: 'show', view: { ...view(0), version: 4 } });
+    await settle();
+    expect(count()).toBe(30);
+  });
+
   test('ohne Länderflächen gibt es mit Heimatland eine Meldung statt falscher Blöcke', async () => {
     const { post, blocks, state } = start(flat);
     post({ type: 'show', view: { ...view(0), home: ['276'] } });
