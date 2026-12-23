@@ -6,6 +6,7 @@
  *   node scripts/vorschau.ts schweiz --zahlen      eine Gegend, nur Kennzahlen
  *   node scripts/vorschau.ts 51.2,10.3,38,22,34    Breite, Länge, km je Feld[, Spalten, Zeilen]
  *   node scripts/vorschau.ts schweiz --heimat=Schweiz    mit Ausland, mehrere Länder mit Komma
+ *   node scripts/vorschau.ts hamburg --huegel=50 --fluesse=200    Mengen in Prozent
  */
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,10 @@ const regions = [
 const services = cachedServices(`${output}kacheln/`);
 const homeNames = process.argv.find((a) => a.startsWith('--heimat='))?.slice('--heimat='.length).split(',');
 const home = homeNames?.map(countryId) ?? null;
+const percent = (name: string) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? 100) / 100;
+const settings = { home, hillDensity: percent('huegel'), riverDensity: percent('fluesse') };
+/** Gehört zum Namen des Bilds, damit sich die Fassungen nebeneinanderlegen lassen. */
+const variant = [...(homeNames ?? []), ...process.argv.filter((a) => /^--(huegel|fluesse)=/.test(a)).map((a) => a.slice(2).replace('=', ''))];
 const at = (list: readonly number[], q: number) => list.toSorted((a, b) => a - b)[Math.floor(q * (list.length - 1))]!;
 
 const missingIn = (known: ReadonlySet<string>, edges: ReadonlySet<string>) => [...edges].filter((e) => !known.has(e)).length;
@@ -59,10 +64,12 @@ async function timePerBlock({ lattice }: PreviewRegion, blocks: readonly Block[]
   const store = new TileStore(services, () => wake());
   const sources = { lands: needs(lattice).lands ? allLands() : null, rivers: await listedRivers() };
   const first = new LiveMap(lattice, store, sources);
+  first.setDensity(settings);
   while (blocks.filter((b) => !first.block(b)).length > 0) await new Promise<void>((resolve) => (wake = resolve));
   const times: number[] = [];
   for (let run = 0; run < 4; run++) {
     const map = new LiveMap(lattice, store, sources);
+    map.setDensity(settings);
     const homeland = home && { home, countries: new CountryMap(lattice, allLands()) };
     for (const b of blocks) {
       const start = performance.now();
@@ -78,9 +85,9 @@ const pages: { id: string; plans: [Plan, Plan] }[] = [];
 await mkdir(output, { recursive: true });
 for (const region of regions) {
   const { id, lattice, corner, cols, rows } = region;
-  const { part, blocks, state } = await partOf(lattice, corner, cols, rows, services, home);
+  const { part, blocks, state } = await partOf(lattice, corner, cols, rows, services, settings);
   const data = await loadPlanData(part.frame, services, { countries: countriesIn(allLands(), part.frame), home });
-  const { plan, stats, notes } = finishPlan(data, { ...DEFAULT_OPTIONS, home }, part, allLands());
+  const { plan, stats, notes } = finishPlan(data, { ...DEFAULT_OPTIONS, ...settings }, part, allLands());
   const live = previewPlan(region, part, blocks);
   const differ = (pick: (a: string, b: string) => boolean) => plan.terrain.filter((t, f) => t !== live.terrain[f] && pick(t, live.terrain[f]!)).length;
   const wet = (t: string) => isWater(t as Plan['terrain'][number]);
@@ -120,7 +127,7 @@ if (!process.argv.includes('--zahlen')) {
         `<style>${faces.join('')}body{margin:0;display:flex;gap:24px;background:#fff;font-family:'Fira Sans'}figure{margin:0}figcaption{font-weight:700;font-size:22px;padding:6px 4px}</style>${half('Vorschau', plans[0])}${half('Fertiger Plan', plans[1])}`,
       );
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `${output}vorschau-${[id, ...(homeNames ?? [])].join('-')}.png` });
+      await page.screenshot({ path: `${output}vorschau-${[id, ...variant].join('-')}.png` });
       await page.close();
     }
   } finally {

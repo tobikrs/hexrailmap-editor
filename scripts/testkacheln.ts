@@ -9,12 +9,13 @@ import { gzipSync } from 'node:zlib';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { loadGeoData, type Services } from '../src/geo/load.ts';
+import { blocksOf } from '../src/geo/live/grid.ts';
 import { needs } from '../src/geo/live/live-map.ts';
-import { loadPlanData } from '../src/geo/live/plan.ts';
+import { loadPlanData, planBlocks } from '../src/geo/live/plan.ts';
 import { NAME_FIELDS } from '../src/geo/names.ts';
 import { cachedServices, cacheName, readBundle } from './node-services.ts';
 import { PREVIEWS, REGIONS } from './referenzgegenden.ts';
-import { countryId, partOf } from './vorschau-daten.ts';
+import { countryId, partOf, previewBlocks } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LAYERS = ['water', 'waterway', 'place', 'transportation', 'boundary'];
@@ -141,7 +142,12 @@ for (const { id, lattice, corner, cols, rows, frame, homes } of PREVIEWS.filter(
   const preview = await record(
     async (services) => {
       // An Grenzen fragt ein Block auch nach dem Wasser nebenan.
-      for (const home of [null, ...homes]) await partOf(lattice, corner, cols, rows, services, home && [countryId(home)]);
+      for (const home of [null, ...homes]) await partOf(lattice, corner, cols, rows, services, { home: home && [countryId(home)] });
+      // Bei anderen Hügeln fragt die Regel manchmal in einem weiteren Umkreis.
+      for (const density of [0.5, 2]) await partOf(lattice, corner, cols, rows, services, { hillDensity: density, riverDensity: density });
+      // Bei weniger Flüssen zählt deren Länge auch außerhalb. Welche Kacheln das braucht, hängt davon ab,
+      // welcher Block zuerst kommt, deshalb jeder einmal für sich.
+      for (const b of blocksOf(planBlocks(corner, cols, rows))) await previewBlocks(lattice, { from: b, to: b }, services, { hillDensity: 0, riverDensity: 0.5 });
     },
     PREVIEW_LAYERS,
     known,

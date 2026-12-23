@@ -93,7 +93,7 @@ test.each([
   const home = [countryId(homes[0]!)];
   const bordered = await show({ lattice, ...range, home });
   expect(bordered.error).toBeNull();
-  const wanted = await previewBlocks(lattice, range, offlineServices(files), home);
+  const wanted = await previewBlocks(lattice, range, offlineServices(files), { home });
   expect(new Map(bordered.blocks.map((block) => [blockKey(block), block]))).toEqual(wanted.blocks);
   expect(bordered.blocks.some((block) => block.borders.length > 0)).toBe(true);
   // Zur Wahl steht, was der Plan zeigt.

@@ -88,6 +88,9 @@ export interface RiverInput {
   nearWater: (p: Point, reach: number) => boolean;
 }
 
+/** Rang der Flussliste zu einer Flussdichte: Halbe oder doppelte Dichte verschiebt ihn um zwei Stufen. */
+export const shiftedRank = (rank: number, density: number): number => rank + Math.round(2 * Math.log2(density));
+
 export function layRivers(input: RiverInput): RiverResult {
   const { board, terrain, courses, large, given, density } = input;
   const result: RiverResult = {
@@ -108,8 +111,7 @@ export function layRivers(input: RiverInput): RiverResult {
   const tried = new Set<Course>();
 
   if (large) {
-    // Halbe oder doppelte Dichte verschiebt den Rang um zwei Stufen.
-    const rank = large.rank + Math.round(2 * Math.log2(density));
+    const rank = shiftedRank(large.rank, density);
     const rivers = large.rivers.filter((r) => r.rank <= rank).map((r) => router.follow(r.name, r.points));
     router.reachWater();
     for (const course of courses) {

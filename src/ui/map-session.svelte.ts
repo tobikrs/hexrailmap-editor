@@ -6,6 +6,7 @@ import { boardSize, type Point } from '../core/hex.ts';
 import type { Plan } from '../core/plan.ts';
 import { blocksIn, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Stats } from '../geo/generate/index.ts';
+import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
 import { planPart } from '../geo/live/plan.ts';
 import type { PlanMessage, PlanRequest } from '../geo/live/plan-worker.ts';
 import type { CountryChoice, LiveMessage } from '../geo/live/preview.ts';
@@ -67,7 +68,7 @@ export class MapSession {
   #planner: Worker | null = null;
   #screen: Screen = { width: 0, height: 0, dpr: 1 };
   #box: FrameBox = { x: 0, y: 0, width: 0, height: 0 };
-  #home: readonly string[] | null = null;
+  #options: GenerateOptions = DEFAULT_OPTIONS;
   readonly #questions = new Map<number, (countries: CountryChoice[] | null) => void>();
   #questionCount = 0;
   #asked = '';
@@ -110,13 +111,32 @@ export class MapSession {
 
   /** Heimatländer (`CountryChoice.id`), alles andere Land ist Ausland; `null` oder leer: kein Ausland. */
   get home(): readonly string[] | null {
-    return this.#home;
+    return this.#options.home;
   }
   set home(home: readonly string[] | null) {
-    if (String(home ?? '') === String(this.#home ?? '')) return;
-    this.#home = home?.length ? [...home] : null;
-    this.#discard();
+    this.change({ home });
+  }
+
+  /** Einstellungen für Vorschau und fertigen Plan; geändert werden sie mit `change`. */
+  get options(): Readonly<GenerateOptions> {
+    return this.#options;
+  }
+
+  /**
+   * Ändert einzelne Einstellungen, auch beliebig schnell hintereinander: Gerechnet wird mit dem Stand
+   * beim nächsten Bildschirmbild, was dann noch läuft, verfällt.
+   */
+  change(changes: Partial<GenerateOptions>): void {
+    const old = this.#options;
+    const next = { ...old, ...changes };
+    next.home = next.home?.length ? [...next.home] : null;
+    const differs = (keys: readonly (keyof GenerateOptions)[]) => keys.some((key) => String(next[key]) !== String(old[key]));
+    if (!differs(Object.keys(DEFAULT_OPTIONS) as (keyof GenerateOptions)[])) return;
+    this.#options = next;
+    // Alles andere wirkt nur auf den fertigen Plan, die Umgebung bleibt stehen.
+    if (differs(['home', 'hillDensity', 'riverDensity'])) this.#discard();
     this.retry();
+    this.#dirty = true;
   }
 
   /**
@@ -212,9 +232,9 @@ export class MapSession {
     this.#draw(now, context, lattice, range);
   }
 
-  /** Kennung des Plans unter dem Rahmen: Ausschnitt und Heimatland. */
+  /** Kennung des Plans unter dem Rahmen: Ausschnitt und Einstellungen. */
   #key(): string {
-    return `${excerptKey(this.camera.excerpt)}|${this.#home ?? ''}`;
+    return `${excerptKey(this.camera.excerpt)}|${JSON.stringify(this.#options)}`;
   }
 
   #pxPerMm(): number {
@@ -235,7 +255,8 @@ export class MapSession {
     this.#asked = asked;
     this.#missing = 1;
     this.#previewError = '';
-    this.#send({ type: 'show', view: { lattice, ...range, home: this.#home, version: this.#version } });
+    const { home, hillDensity, riverDensity } = this.#options;
+    this.#send({ type: 'show', view: { lattice, ...range, home, hillDensity, riverDensity, version: this.#version } });
   }
 
   #preview(message: LiveMessage | CountriesMessage): void {
@@ -271,7 +292,7 @@ export class MapSession {
     );
     if (!part) return;
     this.#job = { id: ++this.#jobs, key, excerpt };
-    this.#order({ type: 'plan', id: this.#job.id, part, home: this.#home, pxPerMm: this.#pxPerMm() });
+    this.#order({ type: 'plan', id: this.#job.id, part, options: this.#options, pxPerMm: this.#pxPerMm() });
   }
 
   #plan(message: PlanMessage<PlanImages>): void {

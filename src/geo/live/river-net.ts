@@ -12,9 +12,11 @@
  * 4. Ringe um ein einzelnes Feld verlieren ihren unwichtigeren Bogen.
  * 5. Stummel: Sehr kurze Enden und Einzelstücke entfallen.
  *
+ * Was in `given` steht, bleibt in jedem Fall: So kommt bei mehr als 100 % nur etwas dazu.
+ *
  * Gerechnet wird je Block mit einem Ring aus Nachbarblöcken. Ecken am Fensterrand gelten als verbunden.
  */
-import { distance, edgeBetween, edgeFields, edgeVertices, fieldEdge, fieldVertices, HEX_MM, vertexFields, vertexNeighbors, vertexPoint, type EdgeKey, type VertexKey } from '../../core/hex.ts';
+import { distance, edgeBetween, edgeFields, edgeVertices, fieldEdge, HEX_MM, vertexFields, vertexNeighbors, vertexPoint, type EdgeKey, type VertexKey } from '../../core/hex.ts';
 import { cornersAlong } from '../generate/corners.ts';
 
 /** Größte Lücke im selben Fluss, in mm. */
@@ -69,7 +71,7 @@ function stepsFrom(start: VertexKey, steps: number): VertexKey[] {
   return [...seen];
 }
 
-export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolean, isInside: (f: Field) => boolean, shareOf: (f: Field) => number): Set<EdgeKey> {
+export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolean, isInside: (f: Field) => boolean, shareOf: (f: Field) => number, given: ReadonlySet<EdgeKey> = new Set()): Set<EdgeKey> {
   /** Kante → gehört zu einem Fluss, der für sich steht. */
   const kept = new Map<EdgeKey, boolean>();
   const graph = new Graph();
@@ -78,6 +80,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     graph.add(edge);
   };
   for (const { edges, main } of courses) for (const e of edges) add(e, main);
+  for (const e of given) add(e, true);
 
   const fixed = new Map<VertexKey, boolean>();
   /** Am Wasser oder am Fensterrand: Dort endet nichts. */
@@ -102,16 +105,19 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     for (let i = 1; i < path.length; i++) bridges.push([edgeBetween(path[i - 1]!, path[i]!), main]);
   };
   for (const { graph: own, main } of byName.values()) {
+    const corners = [...own.at.keys()].map((v) => ({ v, p: vertexPoint(v) }));
     const ends = [...own.at.keys()].filter((v) => own.degree(v) === 1 && graph.degree(v) === 1 && !isFixed(v)).sort();
     for (const end of ends) {
       const p = vertexPoint(end);
-      const near = [...own.at.keys()]
-        .map((v) => ({ v, d: distance(p, vertexPoint(v)) }))
-        .filter(({ v, d }) => v !== end && d <= GAP && !linked(own, end, v))
+      let reached: ReadonlySet<VertexKey> | undefined;
+      const near = corners
+        .map((c) => ({ v: c.v, d: distance(p, c.p) }))
+        .filter(({ v, d }) => v !== end && d <= GAP)
+        .filter(({ v }) => !(reached ??= around(own, end)).has(v))
         .sort((a, b) => a.d - b.d || (a.v < b.v ? -1 : 1))[0];
       if (near) join(end, near.v, main);
       else if (main) {
-        const shore = stepsFrom(end, 3).filter((v) => vertexFields(v).some(isWet)).map((v) => ({ v, d: distance(p, vertexPoint(v)) })).filter(({ d }) => d <= SHORE).sort((a, b) => a.d - b.d || (a.v < b.v ? -1 : 1))[0];
+        const shore = stepsFrom(end, 3).map((v) => ({ v, d: distance(p, vertexPoint(v)) })).filter(({ v, d }) => d <= SHORE && vertexFields(v).some(isWet)).sort((a, b) => a.d - b.d || (a.v < b.v ? -1 : 1))[0];
         if (shore) join(end, shore.v, main);
       }
     }
@@ -141,11 +147,17 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   }
 
   // 4. Ringe um ein Feld
-  const rings = new Map<string, Field>();
-  for (const v of graph.at.keys()) for (const f of vertexFields(v)) {
-    if (fieldVertices(f.col, f.row).every((c) => graph.degree(c) > 1)) rings.set(`${f.row},${f.col}`, f);
+  const rings = new Map<number, Field & { corners: number }>();
+  for (const v of graph.at.keys()) {
+    if (graph.degree(v) < 2) continue;
+    for (const { col, row } of vertexFields(v)) {
+      const key = row * 2 ** 26 + col;
+      const ring = rings.get(key);
+      if (ring) ring.corners++;
+      else rings.set(key, { col, row, corners: 1 });
+    }
   }
-  for (const { col, row } of [...rings.values()].sort((a, b) => a.row - b.row || a.col - b.col)) {
+  for (const { col, row } of [...rings.values()].filter(({ corners }) => corners === 6).sort((a, b) => a.row - b.row || a.col - b.col)) {
     const edges = [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d));
     if (!edges.every((e) => kept.has(e))) continue;
     // Bögen zwischen den Ecken, an denen weitere Flüsse abgehen.
@@ -160,8 +172,8 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
       else arcs.at(-1)!.push(e);
     }
     const weight = (arc: EdgeKey[]) => arc.filter((e) => kept.get(e)).length / arc.length;
-    const [least] = arcs.map((arc, i) => ({ arc, i })).sort((a, b) => weight(a.arc) - weight(b.arc) || b.arc.length - a.arc.length || a.i - b.i);
-    for (const e of least!.arc) {
+    const [least] = arcs.map((arc, i) => ({ arc, i })).filter(({ arc }) => !arc.some((e) => given.has(e))).sort((a, b) => weight(a.arc) - weight(b.arc) || b.arc.length - a.arc.length || a.i - b.i);
+    for (const e of least?.arc ?? []) {
       graph.remove(e);
       kept.delete(e);
     }
@@ -180,7 +192,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
       if (graph.degree(at) !== 2 || isFixed(at)) break;
     }
     if (spur.length < (graph.degree(at) === 1 && !isFixed(at) ? PIECE : STUB)) {
-      for (const e of spur) {
+      for (const e of spur.some((e) => given.has(e)) ? [] : spur) {
         graph.remove(e);
         kept.delete(e);
       }
@@ -190,13 +202,14 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
 
   /** Kürzester Weg über Kanten mit Wasser daneben zu einem anderen Fluss oder Gewässer. */
   function alongWater(end: VertexKey): EdgeKey[] | null {
+    let reached: ReadonlySet<VertexKey> | undefined;
     const best = new Map<VertexKey, { cost: number; path: EdgeKey[] }>([[end, { cost: 0, path: [] }]]);
     const open = new Set([end]);
     while (open.size) {
       const at = [...open].reduce((a, b) => (best.get(b)!.cost < best.get(a)!.cost || (best.get(b)!.cost === best.get(a)!.cost && b < a) ? b : a));
       open.delete(at);
       const { cost, path } = best.get(at)!;
-      if (path.length && (vertexFields(at).some(isWet) || (graph.degree(at) > 0 && !linked(graph, end, at)))) return path;
+      if (path.length && (vertexFields(at).some(isWet) || (graph.degree(at) > 0 && !(reached ??= around(graph, end)).has(at)))) return path;
       if (path.length === DETOUR || (path.length && graph.degree(at) > 0)) continue;
       for (const next of vertexNeighbors(at)) {
         const edge = edgeBetween(at, next);
@@ -211,13 +224,13 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     }
     return null;
   }
-  function linked(own: Graph, from: VertexKey, to: VertexKey): boolean {
+  /** Alle Ecken, mit denen diese schon auf kurzem Weg verbunden ist. */
+  function around(own: Graph, from: VertexKey): Set<VertexKey> {
     const seen = new Set([from]);
     let front = [from];
     for (let i = 0; i < LINKED && front.length; i++) {
       front = front.flatMap((v) => own.next(v)).filter((v) => !seen.has(v) && seen.add(v));
-      if (seen.has(to)) return true;
     }
-    return false;
+    return seen;
   }
 }

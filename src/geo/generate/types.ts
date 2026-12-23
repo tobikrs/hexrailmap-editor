@@ -115,6 +115,9 @@ export interface GenerateOptions {
   neighbours: 'cities' | 'countries';
 }
 
+/** Was davon schon Hügel und Flüsse der Vorschau bestimmt. */
+export type Density = Pick<GenerateOptions, 'hillDensity' | 'riverDensity'>;
+
 export const DEFAULT_OPTIONS: GenerateOptions = {
   hillDensity: 1,
   riverDensity: 1,

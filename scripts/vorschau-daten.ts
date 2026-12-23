@@ -8,7 +8,7 @@ import { blockKey, blockOf, fieldUnder, type BlockId, type BlockRange, type Latt
 import { readLands, type Lands } from '../src/geo/live/lands.ts';
 import type { Block } from '../src/geo/live/live-map.ts';
 import { planBlocks, planPart, type PlanPart } from '../src/geo/live/plan.ts';
-import { Preview, type LiveMessage } from '../src/geo/live/preview.ts';
+import { Preview, type LiveMessage, type View } from '../src/geo/live/preview.ts';
 
 const worldAtlas = JSON.parse(
   readFileSync(new URL('../node_modules/world-atlas/countries-10m.json', import.meta.url), 'utf8'),
@@ -17,6 +17,9 @@ const worldAtlas = JSON.parse(
 let lands: Lands | null = null;
 export const allLands = (): Lands => (lands ??= readLands(worldAtlas));
 
+/** Heimatland und Mengen; ohne Angabe wie im Kartenmodus beim Öffnen. */
+export type Settings = Pick<View, 'home' | 'hillDensity' | 'riverDensity'>;
+
 type State = Extract<LiveMessage, { type: 'state' }>;
 
 /** Rechnet alle Blöcke eines Ausschnitts über denselben Weg wie der Worker. Wirft, wenn Kacheln ausbleiben. */
@@ -24,7 +27,7 @@ export function previewBlocks(
   lattice: Lattice,
   range: BlockRange,
   services: Services,
-  home: readonly string[] | null = null,
+  settings: Settings = {},
 ): Promise<{ blocks: Map<string, Block>; state: State }> {
   return new Promise((resolve, reject) => {
     const blocks = new Map<string, Block>();
@@ -37,7 +40,7 @@ export function previewBlocks(
         else if (message.missing === 0) resolve({ blocks, state: message });
       },
     });
-    preview.show({ lattice, ...range, home });
+    preview.show({ lattice, ...range, ...settings });
   });
 }
 
@@ -48,9 +51,9 @@ export async function partOf(
   cols: number,
   rows: number,
   services: Services,
-  home: readonly string[] | null = null,
+  settings: Settings = {},
 ): Promise<{ part: PlanPart; blocks: Map<string, Block>; state: State }> {
-  const { blocks, state } = await previewBlocks(lattice, planBlocks(corner, cols, rows), services, home);
+  const { blocks, state } = await previewBlocks(lattice, planBlocks(corner, cols, rows), services, settings);
   const blockAt = (id: BlockId) => blocks.get(blockKey(id));
   return { part: planPart(lattice, corner, cols, rows, blockAt)!, blocks, state };
 }

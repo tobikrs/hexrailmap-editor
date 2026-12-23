@@ -217,6 +217,12 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Die Länderflächen bestimmen die Grenze, nicht die genaueren Linien der Kartenkacheln.** So gibt es je Feld genau ein Land, und die Grenze ist immer geschlossen.
 - **Die Regel gilt auch im Dialog „Generieren“.** Pläne ohne Heimatland bleiben unverändert, mit Heimatland ändern sich einzelne Kanten auf dem Kartenrand.
 - **Zur Wahl als Heimat stehen im Kartenmodus Länder mit mindestens einem Feld.** Im Dialog reicht wie bisher ein Zipfel im Ausschnitt.
+- **Weniger Flüsse unter 9 km je Feld: Die kürzesten fallen zuerst weg, immer als Ganzes.** Der Dialog verteilt ein Kontingent über den Plan, das spränge beim Verschieben. Die Länge eines Flusses hängt nur vom Ort ab, und kein Rest endet im Leeren.
+- **Kurze Verbindungen zwischen zwei bleibenden Flüssen oder Seen bleiben,** bis hinunter zu 50 % alle, damit das Netz zusammenhängt. Das Meer zählt nicht als Verbindung, sonst blieben gerade die kleinsten Küstenflüsse stehen.
+- **Mehr Flüsse unter 9 km je Feld: Auch kürzere benannte Flüsse zählen.** Was bei 100 % da ist, bleibt.
+- **Ab 9 km je Feld verschiebt der Regler nur den Rang der Flussliste.** Der Dialog ergänzt darüber hinaus Flüsse aus den Kacheln nach Kontingent, das hinge wieder vom Ausschnitt ab.
+- **Ortsnummern, rote Punkte und Sonderziele ändern nur den fertigen Plan,** die Vorschau bleibt dabei stehen.
+- **Eine Nummer sagt, welche Blöcke gelten.** Die Seite zählt sie beim Verwerfen hoch, der Worker schickt dann alles neu. Vorher führten beide getrennt Buch, und nach einem Wechsel des Heimatlands fehlten Blöcke.
 
 ## Kartenmodus
 

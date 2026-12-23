@@ -5,6 +5,7 @@
 import type { Field } from '../../core/hex.ts';
 import { countryName } from '../borders.ts';
 import { listedRivers, type ListedRiver } from '../large-rivers.ts';
+import { DEFAULT_OPTIONS, type Density } from '../generate/types.ts';
 import type { Services } from '../load.ts';
 import { CountryMap } from './countries.ts';
 import { blockKey, blocksOf, fieldUnder, type BlockRange, type Lattice } from './grid.ts';
@@ -16,7 +17,7 @@ import { TileStore, type TileStats } from './tile-store.ts';
 const KEEP_LEVELS = 6;
 
 /** Was gerade zu sehen ist. */
-export interface View extends BlockRange {
+export interface View extends BlockRange, Partial<Density> {
   lattice: Lattice;
   /** Heimatländer (`Country.id`), alles andere ist Ausland. Ohne Angabe gibt es keines. */
   home?: readonly string[] | null;
@@ -90,7 +91,7 @@ export class Preview {
     this.tiles = new TileStore(input.services, () => this.#wake());
   }
 
-  /** Neuer Ausschnitt oder anderes Heimatland; der vorige gilt nicht mehr. */
+  /** Neuer Ausschnitt oder andere Einstellungen; der vorige Auftrag gilt nicht mehr. */
   show(view: View): void {
     this.#view = view;
     const settings = settingsOf(view);
@@ -161,6 +162,7 @@ export class Preview {
       return report(all.length, 'Die mitgelieferten Karten ließen sich nicht laden.');
     }
     if (this.#view !== view) return;
+    if (level.map.setDensity(densityOf(view))) level.spent.clear();
     const open = all.filter((block) => !level.sent.has(blockKey(block)));
     for (const block of open) level.map.request(block);
     let missing = open.length;
@@ -203,7 +205,12 @@ export class Preview {
 }
 
 /** Alles, wovon Blöcke außer vom Ort abhängen. */
-const settingsOf = ({ home, version }: View): string => JSON.stringify([version ?? 0, home ?? null]);
+const settingsOf = (view: View): string => JSON.stringify([view.version ?? 0, view.home ?? null, densityOf(view)]);
+
+const densityOf = ({ hillDensity = DEFAULT_OPTIONS.hillDensity, riverDensity = DEFAULT_OPTIONS.riverDensity }: View): Density => ({
+  hillDensity,
+  riverDensity,
+});
 
 /** Kurze Pause ohne die 4 ms Mindestwartezeit von `setTimeout`. */
 const breathe = (): Promise<void> =>
