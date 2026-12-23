@@ -201,6 +201,7 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 
 - **Beim Verschieben darf nichts springen.** Neue Orte erscheinen erst im Stillstand.
 - **Küste „Land geht vor Meer“ und Städteflüsse** gelten so, wie sie im Spike abgenommen sind, samt bekannter Lücken.
+- **Grenzen erscheinen nur mit gewähltem Heimatland,** in der Vorschau wie im fertigen Plan. Anlass: Ohne Heimatland verschwänden die Linien beim Anhalten.
 
 ### Selbst entschieden
 
