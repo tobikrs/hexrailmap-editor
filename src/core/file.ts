@@ -208,7 +208,7 @@ function readPlaces(
     const name = optionalText(p['name'], `Ort ${i + 1}: Der Name`);
     const what = `Ort ${i + 1}${name && ` („${name}“)`}`;
     const kind = p['kind'];
-    if (kind !== 'town' && kind !== 'special') fail(`${what} hat eine unbekannte Art.`);
+    if (kind !== 'town' && kind !== 'special' && kind !== 'dot') fail(`${what} hat eine unbekannte Art.`);
     const numbers = readNumbers(p, kind, what, version);
     for (const number of numbers) {
       const label = numberLabel(kind, number);
@@ -229,6 +229,7 @@ function readNumbers(place: Json, kind: PlaceKind, what: string, version: number
   const single = place['number'] ?? null;
   const value = version === 2 ? (single === null ? [] : [single]) : place['numbers'];
   if (!Array.isArray(value)) fail(`${what}: Der Eintrag „numbers“ muss eine Liste sein.`);
+  if (kind === 'dot' && value.length) fail(`${what} ist ein Stadtpunkt und darf keine Nummer haben.`);
   const numbers = value.map((number: unknown): number => {
     if (typeof number === 'number' && numbersFor(kind).includes(number)) return number;
     return fail(

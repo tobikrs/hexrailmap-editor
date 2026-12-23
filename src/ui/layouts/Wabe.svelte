@@ -31,7 +31,8 @@
   let width = $state(0);
   let height = $state(0);
   let headHeight = $state(0);
-  let footHeight = $state(0);
+  /** Fußzeile: eine Zeile, auf schmalen Fenstern zwei. Fest, denn ihre Breite hängt an den Steinen. */
+  const footHeight = $derived(width > 1260 ? 34 : 56);
 
   /** Steine schrumpfen auf niedrigen Fenstern, damit die Spalten ohne Rollen passen. */
   const hex = $derived(Math.round(Math.max(44, Math.min(64, (height - headHeight - 24) / (TOOLS.length + 1) / 0.94))));
@@ -216,7 +217,7 @@
       </div>
     </div>
   {/if}
-  <footer bind:clientHeight={footHeight}>
+  <footer style:height="{footHeight}px">
     <span class="hint" data-testid="schritt">{shell.hint}</span>
     {#if !shell.starting}
       <span class="tabular" data-testid="feld">{shell.hoverText}</span>
@@ -429,7 +430,6 @@
     align-items: center;
     justify-content: center;
     gap: 0 var(--s5);
-    height: 2.1rem;
     padding: 0 var(--s4) 5px;
     font-size: var(--text-s);
     color: var(--muted);
@@ -639,7 +639,6 @@
     footer {
       flex-wrap: wrap;
       align-content: center;
-      height: 3.5rem;
     }
     .tools :global(.fold) {
       width: var(--control);

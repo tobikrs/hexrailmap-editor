@@ -1,6 +1,6 @@
 <script lang="ts">
   import { FILE_EXTENSION, parsePlan } from '../core/file.ts';
-  import type { Plan } from '../core/plan.ts';
+  import { inGame, type Plan } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
   import { download, loadEarlier, type EarlierPlan } from './storage.ts';
@@ -26,7 +26,7 @@
     new Date(at).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
   const describe = ({ plan, at }: Entry): string => {
     if (!plan) return `Nicht lesbar, als Datei sichern. ${when(at)}`;
-    const count = plan.places.length;
+    const count = plan.places.filter(inGame).length;
     return `${plan.cols} × ${plan.rows} Felder, ${count} ${count === 1 ? 'Ort' : 'Orte'}. ${when(at)}`;
   };
 

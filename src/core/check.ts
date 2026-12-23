@@ -6,6 +6,8 @@ import {
   describeField,
   numberLabel,
   numbersFor,
+  inGame,
+  PLACE_NAMES,
   placeAt,
   placeLabel,
   terrainOf,
@@ -38,7 +40,7 @@ const atPlace = (place: Place): Target => ({ type: 'place', id: place.id, field:
 const atFerry = (ferry: Ferry): Target => ({ type: 'ferry', id: ferry.id, field: ferry.from });
 
 const nameOf = (place: Place): string => {
-  const kind = place.kind === 'town' ? 'Ort' : 'Sonderziel';
+  const kind = PLACE_NAMES[place.kind];
   const label = placeLabel(place);
   const name = place.name || `${kind} ohne Namen (${describeField(place.field)})`;
   return label ? `${name} (${label})` : name;
@@ -91,10 +93,10 @@ function checkNumbers(plan: Plan, kind: PlaceKind, error: Report, warn: Report):
 
 function checkPositions(plan: Plan, error: Report, warn: Report): void {
   const reachable: Place[] = [];
-  for (const place of plan.places) {
+  const places = plan.places.filter(inGame);
+  for (const place of places) {
     if (!place.name) {
-      const kind = place.kind === 'town' ? 'Ort' : 'Sonderziel';
-      warn(`${kind} auf ${describeField(place.field)} hat keinen Namen.`, atPlace(place));
+      warn(`${PLACE_NAMES[place.kind]} auf ${describeField(place.field)} hat keinen Namen.`, atPlace(place));
     }
     const terrain = terrainOf(plan, place.field);
     if (canBuildOn(terrain)) reachable.push(place);
@@ -123,8 +125,8 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
     error(`${nameOf(place)} ist weder über Land noch per Fähre erreichbar.`, atPlace(place));
   }
 
-  plan.places.forEach((place, i) => {
-    for (const other of plan.places.slice(0, i)) {
+  places.forEach((place, i) => {
+    for (const other of places.slice(0, i)) {
       if (fieldDistance(parseField(place.field), parseField(other.field)) >= MIN_PLACE_DISTANCE) {
         continue;
       }

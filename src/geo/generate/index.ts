@@ -6,15 +6,16 @@ import { replacePlan } from '../../core/commands.ts';
 import { landAreas } from '../../core/ferries.ts';
 import type { Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
-import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../core/plan.ts';
+import { canBuildOn, createPlan, inGame, isWater, type Plan, type Terrain } from '../../core/plan.ts';
 import { SPECIAL_NUMBERS } from '../../core/rules.ts';
-import { createBoard, groupFields, indexAt } from './board.ts';
+import { createBoard, groupFields, indexAt, keyOf } from './board.ts';
 import { buildCourses } from './courses.ts';
 import { borderFields, domesticSettlements } from './countries.ts';
 import { chooseFerries } from './ferries.ts';
 import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
 import {
   addSpecials,
+  chooseDots,
   chooseSpecials,
   chooseTowns,
   findSpots,
@@ -49,6 +50,8 @@ export interface Stats {
   /** Vergebene Nummern 11–66; mehr als `towns`, wenn Städte mehrere haben. */
   numbers: number;
   specials: number;
+  /** Städte ohne Nummer. */
+  dots: number;
   ferries: number;
   /** Orte, die weder über Land noch per Fähre erreichbar sind. */
   unreachable: number;
@@ -193,7 +196,8 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     );
     towns = share(specials);
   }
-  const places = toPlaces(board, towns, specials);
+  const dots = options.dots ? pickDots() : [];
+  const places = toPlaces(board, towns, specials, dots);
   const counts = new Map(places.map((place, i) => [place, towns[i]?.count ?? 1]));
   plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!) };
   const numbers = total(towns);
@@ -233,13 +237,30 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
       towns: towns.length,
       numbers,
       specials: specials.length,
+      dots: dots.length,
       ferries: plan.ferries.length,
-      unreachable: plan.places.filter((p) => {
+      unreachable: plan.places.filter(inGame).filter((p) => {
         const [col, row] = p.field.split(',').map(Number) as [number, number];
         return !reachable.has(row * cols + col);
       }).length,
     },
   };
+
+  /** Städte neben den Orten. Fremde liegen im Ausland, heimische diesseits der Grenze. */
+  function pickDots(): Special[] {
+    const native = new Set(domestic);
+    const foreign = data.settlements.filter((s) => !native.has(s));
+    const taken = [...towns.map((t) => ({ name: t.settlement.name, field: t.field })), ...specials];
+    const stops = new Set(plan.ferries.flatMap((f) => [f.from, f.to]));
+    return chooseDots(
+      board,
+      allSpots,
+      findSpots(board, coast, foreign, (f) => terrain[f] === 'abroad', metersPerField),
+      taken,
+      metersPerField,
+      (f) => !stops.has(keyOf(board, f)),
+    );
+  }
 
   /** Alle Felder, die über Land und Fähren mit der größten Landmasse verbunden sind. */
   function reachableFields(p: Plan): Set<number> {

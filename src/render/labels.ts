@@ -3,15 +3,21 @@ import { allFields, planSize, terrainAt, type Place, type Plan } from '../core/p
 import { textWidth, type FontName } from './shapes.ts';
 
 export const LABEL_SIZE = 2.8;
+/** Städte außerhalb des Spiels treten zurück. */
+const DOT_LABEL_SIZE = 2.3;
 const LINE_HEIGHT = 1.02;
 /**
- * Außenradius des sechseckigen Ortszeichens, also seine halbe Höhe. Mit mehreren Nummern ist es
- * größer, damit sie lesbar bleiben.
+ * Ortszeichen: ein dicker Rand, der innen am ganzen Feld umläuft. Maße von der Feldmitte zur Kante,
+ * das Feld selbst misst 6 mm. Außen bleibt Platz für Umrisse, Flüsse und Grenzen auf der Kante.
  */
-export const symbolRadius = (place: Pick<Place, 'numbers'>): number =>
-  place.numbers.length > 1 ? 5.3 : 4.4;
-/** Halbe Breite eines stehenden Sechsecks. */
-export const hexHalfWidth = (radius: number): number => (radius * Math.sqrt(3)) / 2;
+export const RING = { outer: 5.55, width: 1.4 } as const;
+export const DOT_RADIUS = 1.25;
+
+/** Halbe Breite und halbe Höhe des Zeichens. */
+export const symbolSize = ({ kind }: Pick<Place, 'kind'>): { half: number; radius: number } =>
+  kind === 'dot'
+    ? { half: DOT_RADIUS, radius: DOT_RADIUS }
+    : { half: RING.outer, radius: (RING.outer * 2) / Math.sqrt(3) };
 
 export interface PlacedLabel {
   lines: string[];
@@ -38,6 +44,14 @@ interface Request {
   half: number;
   radius: number;
   font: FontName;
+  size: number;
+}
+
+interface Obstacle {
+  box: Box;
+  weight: number;
+  /** Gilt nicht für den Namen, der zu diesem Punkt gehört. */
+  except?: Point;
 }
 
 interface Option {
@@ -67,13 +81,14 @@ function wrappings(text: string): string[][] {
   return [[text], [text.slice(0, cut), text.slice(best + 1)]];
 }
 
-function options(request: Request, obstacles: readonly { box: Box; weight: number }[], board: Box) {
-  const { at, half, radius, font } = request;
+function options(request: Request, all: readonly Obstacle[], board: Box) {
+  const obstacles = all.filter((o) => o.except !== request.at);
+  const { at, half, radius, font, size } = request;
   const result: Option[] = [];
   wrappings(request.text).forEach((lines, wrap) => {
-    const width = Math.max(...lines.map((l) => textWidth(l, LABEL_SIZE, font)));
-    const height = lines.length * LABEL_SIZE * LINE_HEIGHT;
-    const side = half + 0.7 + width / 2;
+    const width = Math.max(...lines.map((l) => textWidth(l, size, font)));
+    const height = lines.length * size * LINE_HEIGHT;
+    const side = half + 0.9 + width / 2;
     const above = radius + 0.35 + height / 2;
     // Bevorzugt rechts, dann oben und unten; Schrägen als Ausweg.
     const spots: [number, number, number][] = [
@@ -102,9 +117,9 @@ function options(request: Request, obstacles: readonly { box: Box; weight: numbe
           box,
           lines,
           font,
-          size: LABEL_SIZE,
+          size,
           x: c.x,
-          y: c.y - height / 2 + LABEL_SIZE * 0.82,
+          y: c.y - height / 2 + size * 0.82,
         },
       });
     }
@@ -129,23 +144,26 @@ export const mapName = (name: string): string => name.trim().replaceAll('ß', '�
 export function placeLabels(plan: Plan): PlacedLabel[] {
   const { width, height } = planSize(plan);
   const board: Box = { x1: 0.8, y1: 0.8, x2: width - 0.8, y2: height - 0.8 };
-  const obstacles: { box: Box; weight: number }[] = [];
+  const obstacles: Obstacle[] = [];
   const requests: Request[] = [];
 
   for (const place of plan.places) {
     const at = centerOf(place.field);
-    const radius = symbolRadius(place);
-    const half = hexHalfWidth(radius);
+    const { half, radius } = symbolSize(place);
     obstacles.push({ box: boxAround(at, half + 0.15, radius + 0.15), weight: 40 });
+    // Neben einem Punkt halten andere Namen Abstand, sonst wirken sie wie seiner.
+    if (place.kind === 'dot') obstacles.push({ box: boxAround(at, half + 1.6, radius), weight: 40, except: at });
     const text = mapName(place.name);
     const font = place.kind === 'special' ? 'bold' : 'medium';
-    if (text) requests.push({ text, at, half, radius, font });
+    const size = place.kind === 'dot' ? DOT_LABEL_SIZE : LABEL_SIZE;
+    if (text) requests.push({ text, at, half, radius, font, size });
   }
   for (const harbour of plan.harbours) {
     const at = centerOf(harbour.field);
     obstacles.push({ box: boxAround(at, 2.6), weight: 25 });
     if (harbour.name) {
-      requests.push({ text: mapName(harbour.name), at, half: 2.6, radius: 4.4, font: 'italic' });
+      const text = mapName(harbour.name);
+      requests.push({ text, at, half: 2.6, radius: 4.4, font: 'italic', size: LABEL_SIZE });
     }
   }
   for (const edge of plan.rivers) {

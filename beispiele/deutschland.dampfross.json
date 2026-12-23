@@ -327,7 +327,23 @@
     {"id":"o34","numbers":[4],"kind":"special","name":"Polen","field":"23,7"},
     {"id":"o35","numbers":[3],"kind":"special","name":"Frankreich","field":"12,20"},
     {"id":"o36","numbers":[6],"kind":"special","name":"Österreich","field":"19,23"},
-    {"id":"o37","numbers":[1],"kind":"special","name":"Dänemark","field":"14,0"}
+    {"id":"o37","numbers":[1],"kind":"special","name":"Dänemark","field":"14,0"},
+    {"id":"o38","numbers":[],"kind":"dot","name":"Chemnitz","field":"20,13"},
+    {"id":"o39","numbers":[],"kind":"dot","name":"Paris","field":"1,19"},
+    {"id":"o40","numbers":[],"kind":"dot","name":"Oldenburg","field":"11,5"},
+    {"id":"o41","numbers":[],"kind":"dot","name":"Wien","field":"26,21"},
+    {"id":"o42","numbers":[],"kind":"dot","name":"Braunschweig","field":"16,8"},
+    {"id":"o43","numbers":[],"kind":"dot","name":"Amsterdam","field":"6,8"},
+    {"id":"o44","numbers":[],"kind":"dot","name":"Schwerin","field":"17,3"},
+    {"id":"o45","numbers":[],"kind":"dot","name":"Prag","field":"23,15"},
+    {"id":"o46","numbers":[],"kind":"dot","name":"Paderborn","field":"13,10"},
+    {"id":"o47","numbers":[],"kind":"dot","name":"Brüssel","field":"4,13"},
+    {"id":"o48","numbers":[],"kind":"dot","name":"Coburg","field":"16,15"},
+    {"id":"o49","numbers":[],"kind":"dot","name":"Luxemburg","field":"8,17"},
+    {"id":"o50","numbers":[],"kind":"dot","name":"Neubrandenburg","field":"21,3"},
+    {"id":"o51","numbers":[],"kind":"dot","name":"Danzig","field":"31,1"},
+    {"id":"o52","numbers":[],"kind":"dot","name":"Kempten","field":"15,23"},
+    {"id":"o53","numbers":[],"kind":"dot","name":"Breslau","field":"28,12"}
   ],
   "harbours": [
     {"field":"22,3"}

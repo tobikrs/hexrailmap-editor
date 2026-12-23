@@ -45,6 +45,12 @@ describe('Spielbarkeits-Check', () => {
     );
   });
 
+  test('Stadtpunkte spielen nicht mit und ergeben keinen Befund', () => {
+    const plan = { ...createPlan(9, 6), places: [place('0,0', [11]), place('4,0', [12])] };
+    const dots = [place('1,0', [], { kind: 'dot', name: '' }), place('0,1', [], { kind: 'dot' })];
+    expect(checkPlan({ ...plan, places: [...plan.places, ...dots] })).toEqual(checkPlan(plan));
+  });
+
   test('findet unerreichbare Orte; eine Fähre verbindet sie', () => {
     let plan = strait();
     for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);

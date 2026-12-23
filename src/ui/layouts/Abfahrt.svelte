@@ -567,8 +567,14 @@
     .branch button {
       min-height: 2.25rem;
     }
+    header {
+      grid-template-columns: 9.5rem minmax(0, 1fr);
+    }
     .line :global(.stop) {
-      font-size: 1rem;
+      font-size: 0.9rem;
+    }
+    .line :global(.stop[data-stop][aria-pressed='true'] .label) {
+      padding-inline: 3px;
     }
     .sign :global(.title) {
       font-size: 1.625rem;

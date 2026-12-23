@@ -1,5 +1,6 @@
 /** Auch auf schmaleren Fenstern bleibt in jeder Oberfläche alles sichtbar und erreichbar. */
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
 import { VARIANTS } from './map.ts';
 
@@ -58,5 +59,10 @@ test.each(VARIANTS)('$name: nichts ist abgeschnitten oder verdeckt', async ({ id
     await page.setViewportSize(size);
     await page.waitForTimeout(200);
     expect([size.width, await misplaced()]).toEqual([size.width, []]);
+  }
+  // Auf dem schmalsten Fenster muss auch jedes gewählte Werkzeug Platz haben.
+  for (const { key, name } of TOOLS) {
+    await page.keyboard.press(key.toLowerCase());
+    expect([name, await misplaced()]).toEqual([name, []]);
   }
 });

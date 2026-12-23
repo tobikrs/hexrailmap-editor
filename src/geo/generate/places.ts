@@ -354,13 +354,59 @@ function lastField(
   return last;
 }
 
+/** Je Stadtpunkt so viele Felder, damit die Karte ruhig bleibt. */
+const FIELDS_PER_DOT = 48;
+const DOT_KINDS: readonly SettlementKind[] = ['city', 'town', 'suburb', 'quarter', 'village'];
+
+/**
+ * Die wichtigsten Städte, die weder Ort noch Sonderziel geworden sind, abwechselnd aus Heimat und
+ * Ausland. Sie halten Abstand, damit ihr Name neben den Punkt passt.
+ */
+export function chooseDots(
+  board: Board,
+  domestic: readonly Spot[],
+  foreign: readonly Spot[],
+  taken: readonly Special[],
+  metersPerField: number,
+  isFree: (field: number) => boolean,
+): Special[] {
+  const kinds = metersPerField < CITY_SCALE ? DOT_KINDS : DOT_KINDS.slice(0, 2);
+  const names = new Set(taken.map((t) => t.name));
+  const chosen: Special[] = [];
+  // Nach Stellung statt `importance`: Nachgeladene heimische Städte kämen sonst nie an die Reihe.
+  const queues = [domestic, foreign].map((spots) =>
+    spots
+      .filter((s) => kinds.includes(s.settlement.kind) && isFree(s.field))
+      .sort((a, b) => stature(b.settlement) - stature(a.settlement) || b.value - a.value),
+  );
+  const fits = ({ settlement, field }: Spot) =>
+    !names.has(settlement.name) &&
+    taken.every((t) => fieldsApart(board, t.field, field) >= 2) &&
+    chosen.every((c) => fieldsApart(board, c.field, field) >= 3);
+  const most = Math.round(board.size / FIELDS_PER_DOT);
+  for (let open = true; open; ) {
+    open = false;
+    for (const queue of queues) {
+      let next = queue.shift();
+      while (next && !fits(next)) next = queue.shift();
+      if (!next || chosen.length >= most) continue;
+      open = true;
+      names.add(next.settlement.name);
+      chosen.push({ name: next.settlement.name, field: next.field });
+    }
+  }
+  return chosen;
+}
+
 export function toPlaces(
   board: Board,
   towns: readonly Spot[],
   specials: readonly Special[],
+  dots: readonly Special[],
 ): Place[] {
   return [
     ...towns.map((t) => ({ kind: 'town' as const, name: t.settlement.name, field: t.field })),
     ...specials.map((s) => ({ kind: 'special' as const, name: s.name, field: s.field })),
+    ...dots.map((d) => ({ kind: 'dot' as const, name: d.name, field: d.field })),
   ].map((p, i) => ({ id: `o${i + 1}`, numbers: [], ...p, field: keyOf(board, p.field) }));
 }

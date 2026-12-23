@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { paintTerrain, setRivers } from '../../src/core/commands.ts';
+import { addFerry, addPlace, paintTerrain, setRivers } from '../../src/core/commands.ts';
 import { parsePlan } from '../../src/core/file.ts';
 import {
   edgeVertices,
@@ -12,7 +12,7 @@ import {
   vertexPoint,
 } from '../../src/core/hex.ts';
 import { createPlan } from '../../src/core/plan.ts';
-import { hexHalfWidth, mapName, placeLabels, symbolRadius } from '../../src/render/labels.ts';
+import { mapName, placeLabels, RING, symbolSize } from '../../src/render/labels.ts';
 import { chains, outline } from '../../src/render/outline.ts';
 import { buildScene, placeSymbol } from '../../src/render/scene.ts';
 import { textWidth } from '../../src/render/shapes.ts';
@@ -58,7 +58,8 @@ test('Namen verdecken im Beispielplan weder Nummern noch einander', () => {
   const discs = plan.places.map((p) => {
     const { col, row } = parseField(p.field);
     const c = fieldCenter(col, row);
-    const [w, h] = [hexHalfWidth(symbolRadius(p)) - 0.1, symbolRadius(p) - 0.1];
+    const { half, radius } = symbolSize(p);
+    const [w, h] = [half - 0.1, radius - 0.1];
     return { x1: c.x - w, x2: c.x + w, y1: c.y - h, y2: c.y + h, text: `Zeichen ${p.name}` };
   });
   const hits = boxes.flatMap((a, i) =>
@@ -79,19 +80,49 @@ test('Mehrere Nummern stehen mit Schrägstrich lesbar im Ring und bleiben im Fel
     const shapes = placeSymbol(place, { x: 0, y: 0 }, COLOR_STYLE);
     const texts = shapes.filter((s) => s.type === 'text');
     expect(texts.map((t) => t.text)).toEqual(lines);
-    const inner = symbolRadius(place) - 0.6 - 0.95 / Math.sqrt(3);
+    const inner = RING.outer - RING.width;
     for (const t of texts) {
       // Auf dem verkleinerten A4-Ausdruck (Feld 11,3 mm) noch mindestens 6 Punkt groß.
       expect((t.size * (11.3 / 12) * 72) / 25.4).toBeGreaterThan(6);
       // Alle vier Ecken der Zeile liegen innerhalb des Rings.
       const x = textWidth(t.text, t.size, 'bold') / 2;
       for (const y of [t.y, t.y - 0.69 * t.size]) {
-        expect(x).toBeLessThan(hexHalfWidth(inner));
-        expect(Math.abs(y) + x / Math.sqrt(3)).toBeLessThan(inner);
+        expect(x).toBeLessThan(inner);
+        expect(Math.abs(y) + x / Math.sqrt(3)).toBeLessThan((inner * 2) / Math.sqrt(3));
       }
     }
-    expect(symbolRadius(place)).toBeLessThan(HEX_RADIUS - 1);
+    // Der Rand füllt das Feld, lässt aber die Kante für Flüsse und Grenzen frei.
+    expect(symbolSize(place).radius).toBeGreaterThan(HEX_RADIUS * 0.9);
+    expect(symbolSize(place).radius).toBeLessThan(HEX_RADIUS - 0.4);
   }
+});
+
+test('Der rote Rand läuft innen am ganzen Feld um, Fähren enden an ihm', () => {
+  const field = { col: 1, row: 2 };
+  const c = fieldCenter(field.col, field.row);
+  let strait = paintTerrain([0, 1, 2, 3, 4, 5].flatMap((row) => [2, 3].map((col) => ({ col, row }))), 'sea').apply(createPlan(7, 6));
+  strait = addPlace('1,2', 'town', 'Emden').apply(strait);
+  strait = addFerry('1,2', '4,2').apply(strait);
+  const paths = buildScene(strait).filter((s) => s.type === 'path');
+  const ring = paths.find((s) => s.stroke === COLOR_STYLE.town && s.width === RING.width)!;
+  const xs = ring.path.flatMap((p) => (p[0] === 'M' || p[0] === 'L' ? [p[1]] : []));
+  expect(Math.max(...xs) + RING.width / 2).toBeCloseTo(c.x + RING.outer);
+  expect(RING.outer).toBeGreaterThan(5.4);
+  const ferry = paths.find((s) => s.stroke === COLOR_STYLE.ferry)!;
+  const [, x, y] = ferry.path[0] as [string, number, number];
+  expect(Math.hypot(x - c.x, y - c.y)).toBeGreaterThanOrEqual(RING.outer - 1e-6);
+});
+
+test('Stadtpunkt: roter Punkt in der Feldmitte, der Name kleiner daneben, kein Rand', () => {
+  const dotted = addPlace('3,3', 'dot', 'Prag').apply(createPlan(9, 7));
+  const c = fieldCenter(3, 3);
+  const [label] = placeLabels(dotted);
+  expect(label!.lines).toEqual(['PRAG']);
+  expect(label!.box.x1).toBeGreaterThan(c.x + 1.25);
+  expect(label!.size).toBeLessThan(placeLabels(addPlace('3,3', 'town', 'Prag').apply(createPlan(9, 7)))[0]!.size);
+  const scene = buildScene(dotted).filter((s) => s.type === 'path');
+  expect(scene.some((s) => s.fill === COLOR_STYLE.town)).toBe(true);
+  expect(scene.some((s) => s.stroke === COLOR_STYLE.town && s.width === RING.width)).toBe(false);
 });
 
 test('Namen stehen in Großbuchstaben, ß wird zu ẞ', () => {

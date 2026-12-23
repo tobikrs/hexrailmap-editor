@@ -42,6 +42,7 @@
   let hills = $state(DEFAULT_OPTIONS.hillShare * 100);
   let rivers = $state(DEFAULT_OPTIONS.riverDensity);
   let numbers = $state(DEFAULT_OPTIONS.numbers);
+  let dots = $state(DEFAULT_OPTIONS.dots);
   let abroad = $state(false);
   let home = $state<string[]>([]);
   let atlas = $state.raw<WorldAtlas | null>(null);
@@ -220,6 +221,7 @@
       hillShare: hills / 100,
       riverDensity: rivers,
       numbers,
+      dots,
       home: abroad ? chosen : null,
     };
     const borders = abroad ? countries : [];
@@ -355,6 +357,9 @@
         <input type="range" min="6" max="36" bind:value={numbers} />
       </label>
 
+      <label class="check" title="Städte ohne Nummer, nur zur Orientierung">
+        <input type="checkbox" bind:checked={dots} /> Weitere Städte als rote Punkte
+      </label>
       <label class="check">
         <input type="checkbox" bind:checked={abroad} onchange={toggleAbroad} /> Ausland abgrenzen
       </label>

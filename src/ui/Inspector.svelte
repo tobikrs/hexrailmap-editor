@@ -13,6 +13,7 @@
     numberLabel,
     numberOwners,
     numbersFor,
+    PLACE_NAMES,
     placeAt,
     placeLabel,
     type Place,
@@ -31,6 +32,7 @@
     (a.numbers[0] ?? 99) - (b.numbers[0] ?? 99) || a.name.localeCompare(b.name, 'de');
   const towns = $derived(editor.plan.places.filter((p) => p.kind === 'town').sort(byNumber));
   const specials = $derived(editor.plan.places.filter((p) => p.kind === 'special').sort(byNumber));
+  const dots = $derived(editor.plan.places.filter((p) => p.kind === 'dot').sort(byNumber));
   const usedNumbers = $derived(numberOwners(editor.plan, 'town').size);
 
   // Auswahl für die Nummern des gewählten Ortes.
@@ -93,7 +95,7 @@
             title="Auf der Karte zeigen"
             onclick={() => choose(p)}
           >
-            <b class="tabular">{placeLabel(p) || '–'}</b>
+            <b class="tabular">{placeLabel(p) || (p.kind === 'dot' ? '•' : '–')}</b>
             <span class={{ note: !p.name }}>{p.name || 'ohne Namen'}</span>
           </button>
         </li>
@@ -131,7 +133,7 @@
   {#if place}
     <section>
       {@render head(
-        `${place.kind === 'town' ? 'Ort' : 'Sonderziel'} auf ${describeField(place.field)}`,
+        `${PLACE_NAMES[place.kind]} auf ${describeField(place.field)}`,
         'Auswahl aufheben',
         () => (editor.selection = null),
       )}
@@ -155,52 +157,57 @@
             onchange={(e) =>
               editor.run(updatePlace(place.id, { kind: e.currentTarget.value as Place['kind'] }))}
           >
-            <option value="town">Ort</option>
-            <option value="special">Sonderziel</option>
+            {#each Object.entries(PLACE_NAMES) as [kind, name] (kind)}
+              <option value={kind}>{name}</option>
+            {/each}
           </select>
         </label>
-        <fieldset>
-          <legend>{maxNumbers(place.kind) === 1 ? 'Nummer' : 'Nummern'}</legend>
-          {#each place.numbers as number, i (i)}
-            <div class="number">
+        {#if place.kind === 'dot'}
+          <p class="note">Nur zur Orientierung, spielt nicht mit.</p>
+        {:else}
+          <fieldset>
+            <legend>{maxNumbers(place.kind) === 1 ? 'Nummer' : 'Nummern'}</legend>
+            {#each place.numbers as number, i (i)}
+              <div class="number">
+                <select
+                  class="tabular"
+                  aria-label="Nummer {numberLabel(place.kind, number)} ändern"
+                  value={String(number)}
+                  onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
+                >
+                  <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+                  {@render numberOptions(place)}
+                </select>
+                <button
+                  type="button"
+                  class="quiet icon"
+                  aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
+                  title="Nummer {numberLabel(place.kind, number)} entfernen"
+                  onclick={() => editor.run(removeNumber(place.id, number))}
+                >
+                  <Icon name="minus" />
+                </button>
+              </div>
+            {/each}
+            {#if place.numbers.length < maxNumbers(place.kind)}
               <select
-                class="tabular"
-                aria-label="Nummer {numberLabel(place.kind, number)} ändern"
-                value={String(number)}
-                onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
+                aria-label="Nummer hinzufügen"
+                value=""
+                onchange={(e) => {
+                  const number = Number(e.currentTarget.value);
+                  e.currentTarget.value = '';
+                  giveNumber(place, number);
+                }}
               >
-                <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+                <option value="">Nummer hinzufügen …</option>
                 {@render numberOptions(place)}
               </select>
-              <button
-                type="button"
-                class="quiet icon"
-                aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
-                title="Nummer {numberLabel(place.kind, number)} entfernen"
-                onclick={() => editor.run(removeNumber(place.id, number))}
-              >
-                <Icon name="minus" />
-              </button>
-            </div>
-          {/each}
-          {#if place.numbers.length < maxNumbers(place.kind)}
-            <select
-              aria-label="Nummer hinzufügen"
-              value=""
-              onchange={(e) => {
-                const number = Number(e.currentTarget.value);
-                e.currentTarget.value = '';
-                giveNumber(place, number);
-              }}
-            >
-              <option value="">Nummer hinzufügen …</option>
-              {@render numberOptions(place)}
-            </select>
-          {/if}
-        </fieldset>
+            {/if}
+          </fieldset>
+        {/if}
         <button type="button" title="Entf" onclick={() => editor.deleteSelection()}>
           <Icon name="trash" />
-          {place.kind === 'town' ? 'Ort löschen' : 'Sonderziel löschen'}
+          {PLACE_NAMES[place.kind]} löschen
         </button>
       </div>
     </section>
@@ -241,6 +248,7 @@
           towns,
         )}
         {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
+        {@render list(`Stadtpunkte, nicht im Spiel (${dots.length})`, dots)}
         {#if editor.plan.sources?.length}
           <details>
             <summary>Quellen der Kartendaten</summary>
@@ -248,7 +256,7 @@
           </details>
         {/if}
       </div>
-      {#if editor.plan.places.length > 1}
+      {#if towns.length + specials.length > 1}
         <footer>
           <button
             type="button"

@@ -80,6 +80,11 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await page.getByRole('slider', { name: 'Ortsnummern' }).fill('12');
   await summary.getByText('mit 12 Nummern').waitFor();
 
+  // Städte ohne Nummer sind eine Option, anfangs an.
+  const dots = page.getByLabel('Weitere Städte als rote Punkte');
+  expect(await dots.isChecked()).toBe(true);
+  await dots.uncheck();
+
   await page.getByLabel('Ausland abgrenzen').check();
   await page.getByLabel('Niederlande').waitFor();
   await page.getByLabel('Deutschland').check();
@@ -90,6 +95,7 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   const plan = await savedPlan(page);
   expect(plan.title).toBe('Ostfriesland');
   expect(plan.places.filter((p) => p.kind === 'town').flatMap((p) => p.numbers)).toHaveLength(12);
+  expect(plan.places.filter((p) => p.kind === 'dot')).toEqual([]);
   expect(plan.terrain).toContain('abroad');
   expect(plan.geo).toMatchObject({ metersPerField: expect.closeTo(6000, 0) });
   expect(plan.sources?.join()).toMatch(/OpenStreetMap.*Natural Earth/);

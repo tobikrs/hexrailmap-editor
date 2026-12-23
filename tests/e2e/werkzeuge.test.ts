@@ -71,6 +71,21 @@ test('Ort setzen, benennen, verschieben, umnummerieren', async () => {
   expect((await savedPlan(page)).places).toHaveLength(1);
 });
 
+test('Stadtpunkt setzen, benennen und zum Ort machen', async () => {
+  const { page } = app;
+  await press('p');
+  await clickField(page, 4, 4);
+  await page.getByLabel('Name', { exact: true }).fill('Celle');
+  await page.keyboard.press('Enter');
+  await page.getByText('Nur zur Orientierung, spielt nicht mit.').waitFor();
+  expect((await savedPlan(page)).places).toMatchObject([{ kind: 'dot', name: 'Celle', numbers: [], field: '4,4' }]);
+  await showPlaces(page);
+  await page.getByRole('heading', { name: 'Stadtpunkte, nicht im Spiel (1)' }).waitFor();
+  await app.screenshot('stadtpunkt');
+  await page.getByRole('combobox', { name: 'Art' }).selectOption('town');
+  expect((await savedPlan(page)).places).toMatchObject([{ kind: 'town', name: 'Celle', numbers: [11] }]);
+});
+
 test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () => {
   const { page } = app;
   await press('o');
