@@ -179,12 +179,16 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 ### Vom Nutzer am 23.12.2026 gewünscht
 
 - **Hügel nach echter Höhe** statt nach festem Anteil: Mindesthöhe in Metern, Schwelle wächst mit dem Maßstab, flache Gegenden dürfen ganz ohne Hügel sein. Rund ein Drittel gilt als Richtwert nach oben, nicht als harte Grenze.
+- **Hügel nach Aufwand für die Bahn:** Hügel stehen dort, wo eine Strecke erheblich mehr Aufwand wäre. In Gebirgen wie der Schweiz bleiben die Täler schmale freie Wege, die Grate dazwischen sind geschlossen. Anlass: Mit der reinen Höhenregel war die Schweiz zu leicht zu spielen.
 - **Große Flüsse nach Rang:** weit draußen nur Ströme wie Rhein, Donau und Elbe, näher dran mehr.
 - **Grenzen weniger wichtig:** mit wachsendem Maßstab dünner und blasser. Der Fluss hat Vorrang. Die Spielregeln zu Ausland und Sonderzielen bleiben.
 
 ### Selbst entschieden
 
 - **Auf Flusskanten bleibt die Grenze als schmaler Saum sichtbar** und verschwindet auch weit draußen nie ganz. Über sie darf nicht gebaut werden; unsichtbar wäre die Regel nicht zu befolgen, und das Werkzeug „Grenze“ schiene am Fluss nichts zu tun.
+- **Was „erheblich mehr Aufwand“ heißt:** Gemessen wird der tiefste Weg durch ein Feld. Liegt er weiter über den Tälern ringsum (Umkreis 2 Felder), als eine Bahn auf einer Feldbreite mit 3 % Steigung schafft, ist das Feld Hügel, frühestens ab 80 m und spätestens ab 300 m. Felder, die wie bisher aus ihrer Umgebung herausragen, zählen weiter.
+- **Pässe liegen, wo der Aufwand am kleinsten ist.** Der höchste Pass zwischen zwei kleinen Gruppen schließt sich wieder, solange sie zusammen höchstens 15 Felder haben.
+- **In reinem Hochgebirge ist bis zur Hälfte des Landes Hügel,** etwa in Tirol bei 6 km je Feld 49 %. Das liegt über dem Richtwert von einem Drittel; darunter wären die Grate zwischen den Tälern wieder offen.
 - **Der Regler „Hügel“ läuft jetzt von „keine“ bis 200 %** wie der für Flüsse. Ein Anteil in Prozent der Felder passt nicht mehr, weil das Gelände ihn bestimmt. 100 % ist die vereinbarte Regel.
 - **Ab 9 km je Feld kommen Flüsse aus der Liste, darunter wie bisher aus den Kacheln.** Der Regler verschiebt den Rang um zwei Stufen je Verdopplung; reicht die Liste nicht, kommen Flüsse aus den Kacheln dazu.
 - **Ein Fluss der Liste, der bis zu drei Felder vor dem Meer endet, geht dorthin weiter.** Die Liste hört in breiten Mündungstrichtern auf, etwa bei Elbe und Weser.

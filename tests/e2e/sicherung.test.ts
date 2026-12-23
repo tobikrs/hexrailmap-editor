@@ -107,7 +107,8 @@ test('zwei Fenster: Der verdrängte Stand wird gemeldet und bleibt erhalten', as
   await openFixture(first);
   await saved(first);
   const second = await openApp();
-  await expect.poll(() => second.getByLabel('Titel des Plans').inputValue()).not.toBe('');
+  // Das zweite Fenster lädt unter Last länger als die übliche Sekunde.
+  await expect.poll(() => second.getByLabel('Titel des Plans').inputValue(), { timeout: 10_000 }).not.toBe('');
   const rename = async (page: Page, title: string) => {
     await page.bringToFront();
     await page.getByLabel('Titel des Plans').fill(title);

@@ -6,7 +6,7 @@ import type { Terrain } from '../../src/core/plan.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { createBoard, fieldDistances, groupFields } from '../../src/geo/generate/board.ts';
 import { buildCourses } from '../../src/geo/generate/courses.ts';
-import { hillsOnBoard, HillMap, hillThreshold, MAX_HILL_GROUP, type FieldRelief } from '../../src/geo/generate/hills.ts';
+import { hillsOnBoard, HillMap, hillThreshold, MAX_HILL_GROUP, steepClimb, type FieldRelief } from '../../src/geo/generate/hills.ts';
 import { generatePlan } from '../../src/geo/generate/index.ts';
 import { chooseTowns, shareNumbers, type Spot } from '../../src/geo/generate/places.ts';
 import { buildRaster } from '../../src/geo/generate/raster.ts';
@@ -217,13 +217,14 @@ describe('Hügel nach echter Höhe', () => {
   const mountains = (scale: number) => (col: number, row: number): FieldRelief => {
     const { x, y } = fieldCenter(col, row);
     const wave = Math.sin(x / 23) + Math.cos(y / 31) + 0.5 * Math.sin((x + y) / 11);
-    return { height: scale * (1000 + 300 * wave), range: scale * (200 + 60 * wave), land: true };
+    const [height, range] = [scale * (1000 + 300 * wave), scale * (200 + 60 * wave)];
+    return { height, range, floor: height - range / 2, land: true };
   };
-  const onBoard = (board: ReturnType<typeof createBoard>, relief: (col: number, row: number) => FieldRelief, density = 1) =>
+  const onBoard = (board: ReturnType<typeof createBoard>, relief: (col: number, row: number) => FieldRelief, density = 1, meters = 2000) =>
     hillsOnBoard(
       board,
       board.center.map((_, f) => relief(f % board.cols, Math.floor(f / board.cols))),
-      2000,
+      meters,
       density,
     );
   const board = createBoard(32, 24);
@@ -231,7 +232,8 @@ describe('Hügel nach echter Höhe', () => {
   test('Gebirge bekommt Gruppen mit Pässen, keine über der Höchstgröße', () => {
     const hills = onBoard(board, mountains(1));
     expect(hills.size / board.size).toBeGreaterThan(0.12);
-    expect(hills.size / board.size).toBeLessThan(0.4);
+    // Reines Gebirge ohne Ebene: Knapp die Hälfte darf Hügel sein, der Rest sind Täler und Pässe.
+    expect(hills.size / board.size).toBeLessThan(0.5);
     const { groups } = groupFields(board, (f) => hills.has(f));
     expect(groups.length).toBeGreaterThan(5);
     expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
@@ -239,7 +241,26 @@ describe('Hügel nach echter Höhe', () => {
 
   test('Flachland bleibt ganz ohne Hügel, auch wenn es Unterschiede gibt', () => {
     expect(onBoard(board, mountains(0.05)).size).toBe(0);
-    expect(onBoard(board, () => ({ height: 0, range: 0, land: false })).size).toBe(0);
+    expect(onBoard(board, () => ({ height: 0, range: 0, floor: 0, land: false })).size).toBe(0);
+  });
+
+  test('Täler zwischen Graten bleiben als schmale Wege frei', () => {
+    // Alle vier Reihen ein Tal, dazwischen steigen drei Reihen steil an. Jedes Feld ist für sich schroff.
+    const ridges = (climb: number) => (col: number, row: number): FieldRelief => {
+      const summit = 1 + 0.2 * Math.sin(col / 1.3);
+      const floor = 500 + [0, climb, 1.5 * climb, climb][row % 4]! * summit;
+      return { height: floor + 600, range: 1200, floor, land: true };
+    };
+    const hills = onBoard(board, ridges(400), 1, 10_000);
+    const inRow = (row: number) => [...hills].filter((f) => Math.floor(f / board.cols) === row).length;
+    for (const valley of [4, 8, 12, 16]) expect(inRow(valley)).toBe(0);
+    for (const crest of [6, 10, 14]) expect(inRow(crest)).toBeGreaterThan(board.cols * 0.7);
+    const { groups } = groupFields(board, (f) => hills.has(f));
+    expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
+  });
+
+  test('zu viel Anstieg heißt: mehr als 3 % auf einer Feldbreite, mit Grenzen', () => {
+    expect([1000, 2000, 6000, 20_000].map(steepClimb)).toEqual([80, 80, 180, 300]);
   });
 
   test('der Regler verschiebt die Menge', () => {
@@ -249,7 +270,7 @@ describe('Hügel nach echter Höhe', () => {
   });
 
   test('ein Feld bleibt Hügel, egal in welcher Reihenfolge und von welchem Ausschnitt aus gefragt wird', () => {
-    const map = () => new HillMap(mountains(1), () => hillThreshold(2000));
+    const map = () => new HillMap(mountains(1), () => 2000);
     const [a, b] = [map(), map()];
     const fields = Array.from({ length: 400 }, (_, i) => [i % 20, Math.floor(i / 20)] as const);
     const first = fields.map(([c, r]) => a.isHill(c, r));

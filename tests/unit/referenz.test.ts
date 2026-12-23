@@ -8,7 +8,8 @@ import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
 import { brokenFerries, landAreas } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
-import { edgeVertices, fieldDistance, fieldEdge, fieldKey, parseField, type FieldKey } from '../../src/core/hex.ts';
+import { edgeVertices, fieldAt, fieldDistance, fieldEdge, fieldKey, parseField, type FieldKey } from '../../src/core/hex.ts';
+import { lonLatToWorld, projectionOf, toMm } from '../../src/geo/mercator.ts';
 import { createPlan, inGame, terrainOf, type Plan } from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
@@ -158,6 +159,20 @@ test('Bekannte Flüsse und Orte sind dabei', async () => {
   expect(names(schweiz!.plan)).toEqual(expect.arrayContaining(['Bern', 'Zürich', 'Mailand']));
   expect(israel!.stats.rivers).toContain('Jordan');
   expect(names(israel!.plan)).toEqual(expect.arrayContaining(['Jerusalem', 'Tel Aviv', 'Kairo']));
+});
+
+test('Schweiz: Bahntäler sind frei, die Grate dazwischen Hügel', async () => {
+  const { plan } = await generate('schweiz');
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const projection = projectionOf(region);
+  const terrainAt = (lat: number, lon: number) => {
+    const { col, row } = fieldAt(toMm(projection, lonLatToWorld(lon, lat)));
+    return plan.terrain[row * plan.cols + col];
+  };
+  const valleys = { Martigny: [46.1, 7.07], Sitten: [46.23, 7.36], Visp: [46.29, 7.88], Chur: [46.85, 9.53], Bellinzona: [46.19, 9.02], Sondrio: [46.17, 9.87], Interlaken: [46.69, 7.86] };
+  const crests = { Finsteraarhorn: [46.54, 8.13], Matterhorn: [45.98, 7.66], Bernina: [46.38, 9.91], Adamello: [46.16, 10.5], Tödi: [46.81, 8.91] };
+  for (const [name, [lat, lon]] of Object.entries(valleys)) expect([name, terrainAt(lat!, lon!)]).toEqual([name, 'land']);
+  for (const [name, [lat, lon]] of Object.entries(crests)) expect([name, terrainAt(lat!, lon!)]).toEqual([name, 'hill']);
 });
 
 test('Regler wirken', async () => {
