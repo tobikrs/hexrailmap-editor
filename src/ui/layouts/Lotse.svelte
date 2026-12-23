@@ -1,6 +1,6 @@
 <script lang="ts">
   import '@fontsource-variable/geist/wght.css';
-  import '@fontsource/instrument-serif/400.css';
+  import '@fontsource-variable/fraunces/opsz.css';
   import { TERRAIN_NAMES } from '../../core/plan.ts';
   import { findCommands, type Command } from '../commands.ts';
   import FileMenu from '../FileMenu.svelte';
@@ -302,7 +302,7 @@
     right: 8px;
     left: 8px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 52rem) minmax(0, 1fr);
     align-items: center;
     gap: var(--s3);
     height: 42px;
@@ -331,7 +331,7 @@
     width: 12rem;
     min-width: 4rem;
     font-family: var(--font-voice);
-    font-size: 1.4375rem;
+    font-size: 1.125rem;
     line-height: 1;
   }
   :is(.file, .files) :global([role='menu']) {
@@ -708,7 +708,7 @@
   }
   .voice {
     font-family: var(--font-voice);
-    font-size: 1.1875rem;
+    font-size: 0.9375rem;
     /* Die Punkte auf dem Ü ragen über die Zeile hinaus. */
     margin-top: -4px;
     padding-top: 4px;
@@ -774,7 +774,7 @@
   .start h2 {
     max-width: 15ch;
     font-family: var(--font-voice);
-    font-size: clamp(2.75rem, 6.4vw, 5.5rem);
+    font-size: clamp(2.25rem, 5vw, 4.375rem);
     font-weight: 400;
     line-height: 0.96;
     letter-spacing: -0.025em;
@@ -840,31 +840,48 @@
       gap: 1rem;
     }
     .start h2 {
-      font-size: clamp(2.25rem, 7.4vh, 3.5rem);
+      font-size: clamp(1.875rem, 6vh, 2.875rem);
     }
   }
   /* Schmal: Die Kopfzeile teilt sich nach Bedarf, der Schritt bekommt den Rest. */
-  @media (max-width: 1360px) {
+  @media (max-width: 1600px) {
     header {
       grid-template-columns: auto minmax(0, 1fr) auto;
     }
+    header .composer {
+      justify-self: center;
+      width: min(52rem, 100%);
+    }
+  }
+  @media (max-width: 1360px) {
     .file :global(.title) {
       flex-basis: 9rem;
       width: 9rem;
+    }
+  }
+  @media (max-width: 1260px) {
+    .find {
+      padding: 0 5px;
+    }
+    .find b {
+      display: none;
     }
   }
   @media (max-width: 1180px) {
     header {
       gap: var(--s2);
     }
+    /* Lange Hinweise brauchen zwei Zeilen; die schieben die kleine Zeile aus dem Bild. */
+    .step {
+      max-height: 36px;
+      margin-top: -4px;
+      padding-top: 4px;
+      overflow: hidden;
+    }
     .voice {
-      font-size: 1rem;
-    }
-    .find {
-      padding: 0 5px;
-    }
-    .find b {
-      display: none;
+      font-size: 0.875rem;
+      line-height: 16px;
+      white-space: normal;
     }
   }
   @media (max-height: 860px) {

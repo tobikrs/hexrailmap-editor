@@ -16,7 +16,7 @@
   --radius-panel: 18px;
   --control: 2.25rem;
   --font: 'Geist Variable', system-ui, sans-serif;
-  --font-voice: 'Instrument Serif', Georgia, serif;
+  --font-voice: 'Fraunces Variable', Georgia, serif;
   --canvas: transparent;
   --sheet-line: transparent;
   --sheet-shadow: 0 0 0 1px rgb(22 22 26 / 0.07), 0 20px 50px -16px rgb(22 22 26 / 0.28);
@@ -53,7 +53,7 @@
 }
 :root[data-ui='d'] dialog > h2 {
   font-family: var(--font-voice);
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 400;
 }
 @keyframes lotse-in {

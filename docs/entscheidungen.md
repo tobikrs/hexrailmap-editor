@@ -105,6 +105,7 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 ### Oberfläche „Lotse“, vom Nutzer am 23.12.2026 gewünscht
 
 - **Stil von Variante D, Anordnung nach Variante A:** keine Seitenleiste, schlanke Elemente am Rand, die Karte im Vordergrund. „Lotse“ ist jetzt der Standard. Dieser Abschnitt geht vor, wo er dem Zeichentisch oben widerspricht.
+- **Fraunces statt Instrument Serif** für Überschriften, Titel und den nächsten Schritt, nach einem Schriftvergleich.
 
 ### Oberfläche „Lotse“, selbst entschieden
 
