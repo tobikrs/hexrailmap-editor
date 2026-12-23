@@ -16,6 +16,7 @@ import {
   type Plan,
   type Terrain,
 } from './plan.ts';
+import { inRim } from './rim.ts';
 
 export const FILE_FORMAT = 'dampfross-plan';
 /**
@@ -53,6 +54,8 @@ export function serializePlan(plan: Plan): string {
   };
   const lists = {
     terrain,
+    // Nur der von Hand oder vom Generator gesetzte Kartenrand; der übrige folgt den Nachbarfeldern.
+    ...(plan.rim.size > 0 && { rim: [...plan.rim].map(([k, t]) => [k, LETTERS[t]]).sort() }),
     rivers: [...plan.rivers].sort(),
     places: plan.places,
     harbours: plan.harbours,
@@ -119,6 +122,7 @@ export function parsePlan(text: string): Plan {
     cols,
     rows,
     terrain,
+    rim: new Map(list(data, 'rim', 'Kartenrand').map((r) => readRim(r, cols, rows))),
     rivers: new Set(),
     places,
     harbours: list(data, 'harbours', 'Häfen').map((h, i): Harbour => {
@@ -180,6 +184,16 @@ function readTerrain(value: unknown, cols: number, rows: number): Terrain[] {
         fail(`Geländezeile ${row + 1} enthält das unbekannte Zeichen „${letter}“.`),
     );
   });
+}
+
+function readRim(value: unknown, cols: number, rows: number): [FieldKey, Terrain] {
+  const [key, letter] = Array.isArray(value) ? (value as unknown[]) : [];
+  const match = typeof key === 'string' ? /^(-?\d+),(-?\d+)$/.exec(key) : null;
+  const terrain = typeof letter === 'string' ? TERRAIN_OF.get(letter) : undefined;
+  if (!match || !terrain || !inRim(cols, rows, Number(match[1]), Number(match[2]))) {
+    fail(`Kartenrand: Der Eintrag ${JSON.stringify(value)} ist ungültig.`);
+  }
+  return [fieldKey(Number(match[1]), Number(match[2])), terrain];
 }
 
 function readPlaces(

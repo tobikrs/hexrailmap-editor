@@ -22,6 +22,7 @@ import {
   type Plan,
   type Terrain,
 } from './plan.ts';
+import { automaticRim, surfaceAt, withRim } from './rim.ts';
 
 /**
  * Ein Befehl: Beschriftung für „Rückgängig“ und eine Funktion von altem zu neuem Plan.
@@ -70,27 +71,37 @@ export const setTitle = (title: string): Command => ({
 export const paintTerrain = (fields: Iterable<Field>, terrain: Terrain): Command => ({
   label: 'Gelände malen',
   apply(plan) {
+    const wanted = [...fields];
     let cells: Terrain[] | null = null;
-    for (const { col, row } of fields) {
+    for (const { col, row } of wanted) {
       const old = terrainAt(plan, col, row);
       if (old === undefined || old === terrain) continue;
       cells ??= [...plan.terrain];
       cells[row * plan.cols + col] = terrain;
     }
-    return cells ? settle({ ...plan, terrain: cells }) : plan;
+    const painted = cells ? settle({ ...plan, terrain: cells }) : plan;
+    return withRim(painted, wanted.map((field) => [field, terrain]));
   },
 });
 
-/** Zusammenhängende Felder gleichen Geländes. */
+/** Kartenrand wieder automatisch aus den Nachbarfeldern ableiten. */
+export const resetRim = (field: Field): Command => ({
+  label: 'Kartenrand zurücksetzen',
+  apply: (plan) => withRim(plan, [[field, automaticRim(plan, field.col, field.row)]]),
+});
+
+/** Zusammenhängende Felder gleichen Geländes, mit dem Kartenrand daneben. */
 export function connectedArea(plan: Plan, start: Field): Field[] {
-  const terrain = terrainAt(plan, start.col, start.row);
+  const terrain = surfaceAt(plan, start.col, start.row);
   if (terrain === undefined) return [];
   const seen = new Set([fieldKey(start.col, start.row)]);
   const area = [start];
   for (const field of area) {
+    // Am Rand entlang geht es nicht weiter, sonst verbände er getrennte Flächen.
+    if (!inBoard(plan.cols, plan.rows, field.col, field.row)) continue;
     for (const n of neighbors(field.col, field.row)) {
       const key = fieldKey(n.col, n.row);
-      if (seen.has(key) || terrainAt(plan, n.col, n.row) !== terrain) continue;
+      if (seen.has(key) || surfaceAt(plan, n.col, n.row) !== terrain) continue;
       seen.add(key);
       area.push(n);
     }
@@ -272,8 +283,8 @@ export const combine = (label: string, commands: readonly Command[]): Command =>
   apply: (plan) => commands.reduce((p, c) => c.apply(p), plan),
 });
 
-/** Felder unter dem Pinsel: 1 Feld oder ein Fleck von 3 Feldern Breite. */
+/** Felder unter dem Pinsel, auch am Kartenrand: 1 Feld oder ein Fleck von 3 Feldern Breite. */
 export function brushFields(plan: Plan, center: Field, size: 1 | 3): Field[] {
   const fields = size === 1 ? [center] : [center, ...neighbors(center.col, center.row)];
-  return fields.filter((f) => inBoard(plan.cols, plan.rows, f.col, f.row));
+  return fields.filter((f) => surfaceAt(plan, f.col, f.row) !== undefined);
 }

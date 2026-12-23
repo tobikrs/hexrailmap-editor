@@ -63,6 +63,8 @@ export interface Plan {
   readonly rows: number;
   /** Zeilenweise, Index = `row * cols + col`. */
   readonly terrain: readonly Terrain[];
+  /** Von Hand oder vom Generator gesetztes Gelände am Kartenrand, siehe `rim.ts`. */
+  readonly rim: ReadonlyMap<FieldKey, Terrain>;
   readonly rivers: ReadonlySet<EdgeKey>;
   readonly places: readonly Place[];
   readonly harbours: readonly Harbour[];
@@ -86,6 +88,7 @@ export function createPlan(
     cols,
     rows,
     terrain: new Array<Terrain>(cols * rows).fill(options.terrain ?? 'land'),
+    rim: new Map(),
     rivers: new Set(),
     places: [],
     harbours: [],

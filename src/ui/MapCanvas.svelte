@@ -12,7 +12,7 @@
     type FieldKey,
     type Point,
   } from '../core/hex.ts';
-  import { terrainAt } from '../core/plan.ts';
+  import { surfaceAt, visibleOutline } from '../core/rim.ts';
   import { buildScene, ferryPoints } from '../render/scene.ts';
   import { COLOR_STYLE } from '../render/style.ts';
   import { shapesToSvg } from '../render/svg.ts';
@@ -179,7 +179,7 @@
     pointer = toMap(event);
     shiftHeld = event.shiftKey || event.altKey;
     const { col, row } = fieldAt(pointer);
-    hoverField = terrainAt(editor.plan, col, row) ? fieldKey(col, row) : null;
+    hoverField = surfaceAt(editor.plan, col, row) ? fieldKey(col, row) : null;
     drag?.move(pointer);
   }
 
@@ -253,13 +253,10 @@
     if (event.key === 'Shift') shiftHeld = false;
   }
 
-  const outline = (key: FieldKey): string => {
-    const { col, row } = parseField(key);
-    return fieldVertices(col, row)
-      .map(vertexPoint)
+  const outline = (key: FieldKey): string =>
+    visibleOutline(editor.plan.cols, editor.plan.rows, parseField(key))
       .map((p) => `${p.x},${p.y}`)
       .join(' ');
-  };
 
   $effect(() => {
     // Während eines Zugs zeigt die Karte selbst das Ergebnis; nur Pinsel und Radierer zielen weiter.

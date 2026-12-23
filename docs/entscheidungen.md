@@ -110,3 +110,17 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **„Frühere Pläne“ statt Warnabfrage:** Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan weiter ohne Rückfrage. Der bisherige bleibt aber auch nach dem Neuladen erhalten, höchstens zehn, ohne leere Pläne.
 - **Zwei Fenster:** Gesichert wird der letzte Stand, mit Meldung. Der verdrängte kommt zu den früheren Plänen, je Fenster nur einmal. Ein Abgleich beider Pläne wäre für einen einzelnen Nutzer zu viel Aufwand.
 - **Beim Schließen der Seite** schreibt die App in den `localStorage`, weil IndexedDB dann nicht mehr fertig wird. Beim nächsten Start wandert der Stand in die übliche Sicherung.
+
+## Kartenrand
+
+### Vom Nutzer am 23.12.2026 gewünscht
+
+- **Die angeschnittenen Felder zwischen Plan und blauem Rahmen zeigen Gelände**, blasser als im Spiel. Meer, Gebirge, Ländergrenzen und Flüsse gehen bis zum Rahmen weiter; die Felder gehören erkennbar nicht zum Spiel.
+
+### Selbst entschieden
+
+- **Der Rand füllt sich von allein:** Ein Randfeld zeigt, was die meisten Nachbarfelder im Plan haben. So stimmen auch ältere Pläne ohne neues Dateiformat. Gespeichert wird nur, was davon abweicht (`rim` in der Plandatei).
+- **Malen und Füllen gehen auch am Rand**, der Radierer stellt den automatischen Zustand wieder her. Orte, Flüsse und Fähren lassen sich dort nicht setzen.
+- **Deutlich kein Spielfeld:** kein Raster, keine Wellen, keine Koordinaten, Flachland hellgrau statt weiß, dazu eine graue Linie um die Spielfelder.
+- **Flüsse verlängern sich selbst** um eine Kante bis zum Rahmen, wenn sie an der Plankante enden. Am Randwasser enden sie, dort münden sie.
+- **Der Generator nimmt Meer, Seen und Ausland am Rand aus den Kartendaten.** Hügel folgen den Nachbarfeldern, weil ihre Auswahl vom ganzen Plan abhängt.

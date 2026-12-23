@@ -1,5 +1,7 @@
 import {
+  boardSize,
   edgeFields,
+  edgeMidpoint,
   edgeVertices,
   fieldCenter,
   fieldEdge,
@@ -7,6 +9,7 @@ import {
   fieldLine,
   fieldVertices,
   HEX_MM,
+  inBoard,
   neighbor,
   parseField,
   vertexPoint,
@@ -26,6 +29,7 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
+import { rimFields, riverTails, surfaceAt, visibleOutline } from '../core/rim.ts';
 import { hexHalfWidth, overlap, placeLabels, symbolRadius, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
@@ -60,28 +64,35 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const style = options.style ?? COLOR_STYLE;
   const loops = (inside: (t: Terrain) => boolean): Path =>
     outline(plan, inside).flatMap((loop) => polygon(loop.map(vertexPoint)));
-  const board = loops(() => true);
-  const hill = loops((t) => t === 'hill');
   const lines = classifyEdges(plan);
+  const rim = rimLines(plan);
+  const tails = new Set(riverTails(plan));
 
   const shared = new Set(lines.border.filter((edge) => plan.rivers.has(edge)));
+  const rimShared = new Set(rim.border.filter((edge) => tails.has(edge)));
   const names = placeLabels(plan);
   const { width, height } = planSize(plan);
 
   const shapes: Shape[] = [
     { type: 'path', path: rect(0, 0, width, height), fill: style.land },
+    ...rimAreas(plan, style),
     ...filled(loops((t) => t === 'abroad'), style.abroad),
-    ...filled(hill, style.hill),
+    ...filled(loops((t) => t === 'hill'), style.hill),
     ...filled(loops((t) => t === 'lake'), style.lake),
     ...filled(loops((t) => t === 'sea'), style.sea),
     ...stroked(waves(plan), style.waves, 0.18),
     ...stroked(straight(lines.land), style.gridLand, 0.18),
-    ...stroked(board, style.gridLand, 0.18),
     ...stroked(straight(lines.hill), style.gridHill, 0.18),
     ...stroked(straight(lines.water), style.gridWater, 0.18),
     ...stroked(hachures(plan), style.hachure, 0.28),
-    ...stroked(hill, style.outline, 0.5),
-    ...stroked(loops(isWater), style.outline, 0.5),
+    ...stroked(straight(rim.limit), style.limit, 0.35),
+    ...stroked(straight(rim.outline), style.rimOutline, 0.4),
+    ...stroked(straight(rim.border.filter((e) => !rimShared.has(e))), style.rimBorder, 0.95),
+    ...stroked(straight([...tails].filter((e) => !rimShared.has(e))), style.rimRiver, 1.3),
+    ...stroked(beside(plan, rimShared, true), style.rimBorder, 0.95),
+    ...stroked(beside(plan, rimShared, false), style.rimRiver, 1.3),
+    ...stroked(straight(boundary(plan, (t) => t === 'hill')), style.outline, 0.5),
+    ...stroked(straight(boundary(plan, isWater)), style.outline, 0.5),
     ...stroked(straight(lines.border.filter((e) => !shared.has(e))), style.border, 0.95),
     ...stroked(straight([...plan.rivers].filter((e) => !shared.has(e))), style.river, 1.3),
     ...stroked(beside(plan, shared, true), style.border, 0.95),
@@ -110,7 +121,7 @@ function beside(plan: Plan, edges: Iterable<EdgeKey>, towardsAbroad: boolean): P
   const shift = 0.62;
   return [...edges].flatMap((edge) => {
     const [first, second] = edgeFields(edge);
-    const foreignFirst = terrainAt(plan, first.col, first.row) === 'abroad';
+    const foreignFirst = surfaceAt(plan, first.col, first.row) === 'abroad';
     const target = foreignFirst === towardsAbroad ? first : second;
     const c = fieldCenter(target.col, target.row);
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
@@ -118,6 +129,53 @@ function beside(plan: Plan, edges: Iterable<EdgeKey>, towardsAbroad: boolean): P
     const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * shift;
     return line({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy });
   });
+}
+
+/** Kanten rund um ein Gelände im Plan. Setzt es sich am Kartenrand fort oder endet am Rahmen, ist dort keine. */
+function boundary(plan: Plan, inside: (t: Terrain) => boolean): EdgeKey[] {
+  return allFields(plan).flatMap(({ col, row }) => {
+    if (!inside(terrainAt(plan, col, row)!)) return [];
+    return [0, 1, 2, 3, 4, 5].flatMap((d) => {
+      const n = neighbor(col, row, d);
+      const other = surfaceAt(plan, n.col, n.row);
+      return !other || inside(other) ? [] : [fieldEdge(col, row, d)];
+    });
+  });
+}
+
+/** Flächen des Kartenrands, blass und ohne Raster: Hier wird nicht gespielt. */
+function rimAreas(plan: Plan, style: MapStyle): Shape[] {
+  const paths = new Map<Terrain, Segment[]>();
+  for (const field of rimFields(plan.cols, plan.rows)) {
+    const terrain = surfaceAt(plan, field.col, field.row)!;
+    const path = paths.get(terrain) ?? [];
+    path.push(...polygon(visibleOutline(plan.cols, plan.rows, field)));
+    paths.set(terrain, path);
+  }
+  return [...paths].map(([terrain, path]) => ({ type: 'path', path, fill: style.rim[terrain] }));
+}
+
+/** Umrisse und Grenzen, an denen ein Randfeld beteiligt ist, und die Linie zum Spielfeld (`limit`). */
+function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: EdgeKey[] } {
+  const { width, height } = boardSize(plan.cols, plan.rows);
+  const lines = { outline: new Set<EdgeKey>(), border: new Set<EdgeKey>(), limit: new Set<EdgeKey>() };
+  for (const { col, row } of rimFields(plan.cols, plan.rows)) {
+    const own = surfaceAt(plan, col, row)!;
+    for (let d = 0; d < 6; d++) {
+      const n = neighbor(col, row, d);
+      const other = surfaceAt(plan, n.col, n.row);
+      if (other === undefined) continue;
+      const edge = fieldEdge(col, row, d);
+      const { x, y } = edgeMidpoint(edge);
+      if (inBoard(plan.cols, plan.rows, n.col, n.row)) lines.limit.add(edge);
+      // Zwischen zwei Randfeldern liegt die Kante meist hinter dem Rahmen.
+      else if (x <= 0 || y <= 0 || x >= width || y >= height) continue;
+      const wet = isWater(own) || isWater(other);
+      if (isWater(own) !== isWater(other) || (own === 'hill') !== (other === 'hill')) lines.outline.add(edge);
+      if (!wet && (own === 'abroad') !== (other === 'abroad')) lines.border.add(edge);
+    }
+  }
+  return { outline: [...lines.outline], border: [...lines.border], limit: [...lines.limit] };
 }
 
 /** Feldkoordinaten auf freien Landfeldern, wo kein Name und kein Zeichen steht. */
@@ -176,7 +234,7 @@ function hachures(plan: Plan): Path {
     const v = fieldVertices(col, row).map(vertexPoint);
     for (let d = 0; d < 6; d++) {
       const n = neighbor(col, row, d);
-      const other = terrainAt(plan, n.col, n.row);
+      const other = surfaceAt(plan, n.col, n.row);
       if (other === undefined || other === 'hill') continue;
       const [a, b] = [v[d]!, v[(d + 1) % 6]!];
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };

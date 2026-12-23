@@ -3,7 +3,9 @@
   import { checkPlan } from '../core/check.ts';
   import { setTitle } from '../core/commands.ts';
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
+  import { parseField } from '../core/hex.ts';
   import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
+  import { surfaceAt } from '../core/rim.ts';
   import { Editor } from './editor.svelte.ts';
   import EarlierDialog from './EarlierDialog.svelte';
   import ExampleDialog from './ExampleDialog.svelte';
@@ -49,8 +51,13 @@
     return nextStep(editor, editor.selection?.type ?? null);
   });
   const hoverText = $derived.by(() => {
-    const terrain = hoverField && terrainOf(editor.plan, hoverField);
-    if (!hoverField || !terrain) return '';
+    if (!hoverField) return '';
+    const terrain = terrainOf(editor.plan, hoverField);
+    if (!terrain) {
+      const { col, row } = parseField(hoverField);
+      const surface = surfaceAt(editor.plan, col, row);
+      return surface ? `Kartenrand: ${TERRAIN_NAMES[surface]}, nicht im Spiel` : '';
+    }
     const name = placeAt(editor.plan, hoverField)?.name;
     return `${describeField(hoverField)}: ${TERRAIN_NAMES[terrain]}${name ? `, ${name}` : ''}`;
   });

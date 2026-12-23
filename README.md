@@ -37,6 +37,7 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 ### Bearbeiten
 
 - Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte und Sonderziele setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
+- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel und Füllen lässt er sich ändern, der Radierer setzt ihn zurück.
 - Unten links steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
 - Wer einen Ort oder eine Fähre auswählt, bekommt rechts die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
 - „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.

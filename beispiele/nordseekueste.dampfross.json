@@ -32,6 +32,10 @@
     "FFFFFFFFFFFFFFFFFFHFFFFHHFFFHHFF",
     "FFFFFFFFFFFFFFFFFFHFFFHHFFFFHHFH"
   ],
+  "rim": [
+    ["25,-1","F"],
+    ["32,10","F"]
+  ],
   "rivers": [
     "16,61|17,60",
     "17,60|18,61",

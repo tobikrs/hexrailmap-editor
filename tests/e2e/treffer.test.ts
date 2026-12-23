@@ -114,3 +114,29 @@ test('Leertaste löst eine angesprungene Schaltfläche aus', async () => {
   await press(' ');
   expect(await page.getByRole('button', { name: 'Fluss' }).getAttribute('aria-pressed')).toBe('true');
 });
+
+test('Kartenrand lässt sich malen und radieren, trägt aber keine Orte', async () => {
+  const { page } = app;
+  const rim = { x: 2.5, y: fieldCenter(0, 1).y };
+  await press('b');
+  await press('3');
+  await pointAt(rim);
+  expect(await fields()).toEqual(['-1,1']);
+  expect(await page.getByTestId('feld').innerText()).toBe('Kartenrand: Flachland, nicht im Spiel');
+  await clickMap(page, rim);
+  expect([...(await savedPlan(page)).rim]).toEqual([['-1,1', 'sea']]);
+  await app.screenshot('kartenrand');
+
+  await press('o');
+  await pointAt(rim);
+  expect(await kind()).toBe('blocked');
+  expect(await step()).toMatch(/gehört nicht zum Spiel/);
+  await clickMap(page, rim);
+  expect((await savedPlan(page)).places).toEqual([]);
+
+  await press('e');
+  await pointAt(rim);
+  expect(await kind()).toBe('remove');
+  await clickMap(page, rim);
+  expect((await savedPlan(page)).rim.size).toBe(0);
+});

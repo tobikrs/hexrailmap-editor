@@ -7,6 +7,7 @@ import {
   paintTerrain,
   removeFerries,
   removePlaces,
+  resetRim,
   setRivers,
 } from '../core/commands.ts';
 import { isShore } from '../core/ferries.ts';
@@ -26,6 +27,7 @@ import {
   vertexAt,
   type EdgeKey,
   type EdgeNet,
+  type Field,
   type Point,
   type VertexKey,
 } from '../core/hex.ts';
@@ -41,6 +43,7 @@ import {
   type PlaceKind,
   type Plan,
 } from '../core/plan.ts';
+import { surfaceAt } from '../core/rim.ts';
 import { ferryPoints } from '../render/scene.ts';
 import type { Editor } from './editor.svelte.ts';
 
@@ -49,6 +52,8 @@ interface Drag {
   move(point: Point): void;
   end(): void;
 }
+
+export const RIM_HINT = 'Der blasse Kartenrand gehört nicht zum Spiel. Hier lässt sich nur Gelände malen.';
 
 const PLACE_REACH = 4.2;
 export const LINE_REACH = 2.4;
@@ -77,6 +82,7 @@ export function ferryNear(plan: Plan, point: Point): Ferry | undefined {
 export function startDrag(editor: Editor, point: Point, remove: boolean): Drag | null {
   const { col, row } = fieldAt(point);
   const inside = terrainAt(editor.plan, col, row) !== undefined;
+  const surface = surfaceAt(editor.plan, col, row);
   switch (editor.tool) {
     case 'hand':
       return null;
@@ -85,16 +91,18 @@ export function startDrag(editor: Editor, point: Point, remove: boolean): Drag |
     case 'brush':
       return brush(editor, point);
     case 'fill':
-      if (inside) editor.run(fillTerrain({ col, row }, editor.terrain));
+      if (surface) editor.run(fillTerrain({ col, row }, editor.terrain));
       return still;
     case 'river':
       return river(editor, point, remove);
     case 'town':
     case 'special':
       if (inside) return setPlace(editor, point, editor.tool);
+      if (surface) editor.notify(RIM_HINT);
       return still;
     case 'ferry':
       if (inside) ferry(editor, fieldKey(col, row));
+      else if (surface) editor.notify(RIM_HINT);
       return still;
     case 'eraser':
       return erase(editor, point);
@@ -246,16 +254,19 @@ function ferry(editor: Editor, field: string): void {
 type EraseTarget =
   | { type: 'place'; place: Place }
   | { type: 'river'; edge: EdgeKey }
-  | { type: 'ferry'; ferry: Ferry };
+  | { type: 'ferry'; ferry: Ferry }
+  | { type: 'rim'; field: Field };
 
-/** Was der Radierer an diesem Punkt löscht: Orte vor Flüssen vor Fähren. */
+/** Was der Radierer an diesem Punkt löscht: Orte vor Flüssen vor Fähren vor gemaltem Kartenrand. */
 export function eraseTarget(plan: Plan, point: Point): EraseTarget | null {
   const place = placeNear(plan, point);
   if (place) return { type: 'place', place };
   const edge = edgeAt(point);
   if (edge.distance <= LINE_REACH && plan.rivers.has(edge.key)) return { type: 'river', edge: edge.key };
   const line = ferryNear(plan, point);
-  return line ? { type: 'ferry', ferry: line } : null;
+  if (line) return { type: 'ferry', ferry: line };
+  const field = fieldAt(point);
+  return plan.rim.has(fieldKey(field.col, field.row)) ? { type: 'rim', field } : null;
 }
 
 function erase(editor: Editor, start: Point): Drag {
@@ -265,7 +276,8 @@ function erase(editor: Editor, start: Point): Drag {
     const target = eraseTarget(editor.plan, point);
     if (target?.type === 'place') editor.run(removePlaces([target.place.id]));
     else if (target?.type === 'river') editor.run(setRivers([target.edge], false));
-    else if (target) editor.run(removeFerries([target.ferry.id]));
+    else if (target?.type === 'ferry') editor.run(removeFerries([target.ferry.id]));
+    else if (target) editor.run(resetRim(target.field));
   };
   at(start);
   return {

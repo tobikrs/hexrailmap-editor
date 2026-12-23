@@ -1,3 +1,5 @@
+import type { Terrain } from '../core/plan.ts';
+
 /** Farben der Karte, angelehnt an den Original-Spielplan. */
 export interface MapStyle {
   land: string;
@@ -8,6 +10,13 @@ export interface MapStyle {
   lake: string;
   waves: string;
   abroad: string;
+  /** Kartenrand außerhalb des Spiels: dieselben Gelände, blass und angegraut. */
+  rim: Record<Terrain, string>;
+  rimOutline: string;
+  rimBorder: string;
+  rimRiver: string;
+  /** Linie zwischen Spielfeldern und Kartenrand. */
+  limit: string;
   gridLand: string;
   gridHill: string;
   gridWater: string;
@@ -35,6 +44,11 @@ export const COLOR_STYLE: MapStyle = {
   lake: '#86c5ec',
   waves: '#123f6b',
   abroad: '#ffffff',
+  rim: { land: '#ececea', abroad: '#ececea', hill: '#ddbb9b', sea: '#a6cbe3', lake: '#c0dae9' },
+  rimOutline: '#8f8f8c',
+  rimBorder: '#e59a9c',
+  rimRiver: '#93c8ea',
+  limit: '#7b7b78',
   gridLand: '#a3a3a0',
   gridHill: '#96571f',
   gridWater: '#256ca6',
@@ -57,7 +71,8 @@ export const INK_SAVING_STYLE: MapStyle = {
   sea: '#ffffff',
   lake: '#ffffff',
   waves: '#4ba3e0',
-    gridLand: '#bdbdba',
+  rim: { land: '#f4f4f2', abroad: '#f4f4f2', hill: '#f3e6d8', sea: '#dfecf4', lake: '#dfecf4' },
+  gridLand: '#bdbdba',
   gridHill: '#d5b08c',
   gridWater: '#a9d2ef',
   specialFilled: false,

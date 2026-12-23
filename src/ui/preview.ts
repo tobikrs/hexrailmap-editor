@@ -19,7 +19,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { ferryPoints } from '../render/scene.ts';
-import { eraseTarget, ferryNear, LINE_REACH, placeNear } from './pointer.ts';
+import { eraseTarget, ferryNear, LINE_REACH, placeNear, RIM_HINT } from './pointer.ts';
 import { TOOLS, type ToolId } from './tools.ts';
 
 /** Was ein Klick an dieser Stelle treffen würde. */
@@ -67,6 +67,7 @@ export function previewPoint({ plan, tool }: State, point: Point, remove: boolea
     if (!target) return null;
     if (target.type === 'place') return { kind: 'remove', fields: [target.place.field] };
     if (target.type === 'river') return { kind: 'remove', fields: [], edge: target.edge };
+    if (target.type === 'rim') return { kind: 'remove', fields: [fieldKey(target.field.col, target.field.row)] };
     return { kind: 'remove', fields: [], route: ferryPoints(plan, target.ferry) };
   }
   const place = placeNear(plan, point);
@@ -92,11 +93,13 @@ export function previewField(state: State, field: FieldKey): Preview | null {
       };
     case 'town':
     case 'special':
+      if (!terrainOf(plan, field)) return { kind: 'blocked', fields: [field], reason: RIM_HINT };
       if (placeAt(plan, field)) return { kind: 'pick', fields: [field] };
       return canBuildOn(terrainOf(plan, field))
         ? { kind: 'add', fields: [field] }
         : { kind: 'blocked', fields: [field], reason: 'Orte brauchen Flachland oder Hügel.' };
     case 'ferry':
+      if (!terrainOf(plan, field)) return { kind: 'blocked', fields: [field], reason: RIM_HINT };
       return ferryPreview(state, field);
     default:
       return null;

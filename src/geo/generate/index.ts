@@ -27,6 +27,7 @@ import {
   type Spot,
 } from './places.ts';
 import { buildRaster, cellAt, CELL, countryOfFields, LAKE, OCEAN } from './raster.ts';
+import { fillRim } from './rim.ts';
 import { layRivers, type Mouths } from './rivers.ts';
 import type { GenerateOptions, GeoData } from './types.ts';
 import { shapeCoast } from './water.ts';
@@ -117,7 +118,12 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     nearWater,
   });
 
-  let plan: Plan = { ...createPlan(cols, rows), terrain, rivers: rivers.edges };
+  let plan: Plan = fillRim(
+    { ...createPlan(cols, rows), terrain, rivers: rivers.edges },
+    raster,
+    data.countries,
+    home,
+  );
   const buildable = (f: number) => canBuildOn(terrain[f]);
   const allSpots = findSpots(board, coast, domestic, buildable, metersPerField);
   if (options.ferries) {
