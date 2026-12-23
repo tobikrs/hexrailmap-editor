@@ -1,6 +1,7 @@
 /**
- * Speichert die Kartendaten der Referenzgegenden als Testdaten: `tests/fixtures/<gegend>.kacheln.gz`.
- * Behält nur die Kartenschichten, die der Generator liest. Aufruf: node scripts/testkacheln.ts
+ * Speichert die Kartendaten der Referenzgegenden als Testdaten: `tests/fixtures/<gegend>.kacheln.gz`
+ * und dazu, was die Vorschau braucht: `<gegend>.vorschau.gz`. Behält nur die Kartenschichten und
+ * Namen, die der Generator liest. Zusammen sind höchstens 10 MB vereinbart. Aufruf: node scripts/testkacheln.ts, mit `--vorschau` nur deren Dateien.
  */
 import { statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,11 +9,15 @@ import { gzipSync } from 'node:zlib';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { loadGeoData, type Services } from '../src/geo/load.ts';
-import { cachedServices, cacheName } from './node-services.ts';
-import { REGIONS } from './referenzgegenden.ts';
+import { NAME_FIELDS } from '../src/geo/names.ts';
+import { cachedServices, cacheName, readBundle } from './node-services.ts';
+import { PREVIEWS, REGIONS } from './referenzgegenden.ts';
+import { partOf } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LAYERS = ['water', 'waterway', 'place', 'transportation', 'boundary'];
+/** Die Vorschau zeigt keine Orte. */
+const PREVIEW_LAYERS = ['water', 'waterway', 'boundary'];
 
 /** Felder einer Protobuf-Nachricht als [Nummer, Rohbytes mit Kopf, Inhalt]. */
 function* fields(bytes: Uint8Array): Generator<[number, Uint8Array, Uint8Array]> {
@@ -34,50 +39,97 @@ function* fields(bytes: Uint8Array): Generator<[number, Uint8Array, Uint8Array]>
 const varint = (value: number): number[] =>
   value < 128 ? [value] : [(value & 127) | 128, ...varint(value >> 7)];
 
-function slim(bytes: Uint8Array): Uint8Array {
+const block = (field: number, body: Uint8Array): Uint8Array =>
+  Buffer.concat([new Uint8Array([(field << 3) | 2, ...varint(body.length)]), body]);
+
+/** Kachelschicht ohne Namen in Sprachen, die der Generator nicht liest. Alles andere bleibt gleich. */
+function withoutForeignNames(inner: readonly [number, Uint8Array, Uint8Array][]): Uint8Array {
+  const only = (field: number) => inner.filter(([n]) => n === field).map(([, , content]) => content);
+  const [keys, values] = [only(3), only(4)];
+  const wanted = keys.map((key) => new TextDecoder().decode(key)).map((key) => !key.startsWith('name') || NAME_FIELDS.includes(key));
+  const [newKeys, newValues] = [new Map<number, number>(), new Map<number, number>()];
+  const numberOf = (map: Map<number, number>, old: number) => map.get(old) ?? (map.set(old, map.size), map.size - 1);
+  const parts = inner.flatMap(([n, raw, content]): Uint8Array[] => {
+    if (n === 3 || n === 4) return [];
+    if (n !== 2) return [raw];
+    const feature = [...fields(content)].map(([m, rawPart, tags]) => {
+      if (m !== 2) return rawPart;
+      const reader = new PbfReader(tags);
+      const kept: number[] = [];
+      while (reader.pos < tags.length) {
+        const [key, value] = [reader.readVarint(), reader.readVarint()];
+        if (wanted[key]) kept.push(...varint(numberOf(newKeys, key)), ...varint(numberOf(newValues, value)));
+      }
+      return block(2, new Uint8Array(kept));
+    });
+    return [block(2, Buffer.concat(feature))];
+  });
+  return Buffer.concat([
+    ...parts,
+    ...[...newKeys.keys()].map((old) => block(3, keys[old]!)),
+    ...[...newValues.keys()].map((old) => block(4, values[old]!)),
+  ]);
+}
+
+function slim(bytes: Uint8Array, wanted: readonly string[]): Uint8Array {
   const { layers } = new VectorTile(new PbfReader(bytes));
   const parts: Uint8Array[] = [];
-  for (const [, raw, layer] of fields(bytes)) {
+  for (const [, , layer] of fields(bytes)) {
     const inner = [...fields(layer)];
     const name = new TextDecoder().decode(inner.find(([n]) => n === 1)?.[2]);
-    if (!LAYERS.includes(name)) continue;
-    if (name !== 'transportation') {
-      parts.push(raw);
-      continue;
-    }
+    if (!wanted.includes(name)) continue;
     // Von den Verkehrswegen nur die Fähren.
     let index = 0;
     const kept = inner.filter(
-      ([n]) => n !== 2 || layers[name]!.feature(index++).properties['class'] === 'ferry',
+      ([n]) => n !== 2 || name !== 'transportation' || layers[name]!.feature(index++).properties['class'] === 'ferry',
     );
-    const body = Buffer.concat(kept.map(([, part]) => part));
-    parts.push(new Uint8Array([(3 << 3) | 2, ...varint(body.length)]), body);
+    parts.push(block(3, withoutForeignNames(kept)));
   }
   return Buffer.concat(parts);
 }
 
-let total = 0;
-for (const region of REGIONS) {
-  const files = new Map<string, Uint8Array>();
+type Files = Map<string, Uint8Array>;
+
+/** Merkt sich alles, was `load` abruft, außer den Dateien in `known`. */
+async function record(
+  load: (services: Services) => Promise<unknown>,
+  layers: readonly string[] = LAYERS,
+  known: Files = new Map(),
+): Promise<Files> {
+  const files: Files = new Map();
   const source = cachedServices(`${root}referenz/kacheln/`);
-  const recording: Services = {
+  await load({
     ...source,
     async get(url, signal) {
       const bytes = await source.get(url, signal);
-      files.set(cacheName(url), !bytes ? new Uint8Array() : url.endsWith('.pbf') ? slim(bytes) : bytes);
+      const name = cacheName(url);
+      if (!known.has(name)) files.set(name, !bytes ? new Uint8Array() : url.endsWith('.pbf') ? slim(bytes, layers) : bytes);
       return bytes;
     },
-  };
-  await loadGeoData(region, recording);
+  });
+  return files;
+}
+
+let total = 0;
+function save(name: string, files: Files): void {
   const names = [...files.keys()].sort();
-  const header = JSON.stringify(names.map((name) => [name, files.get(name)!.length]));
-  const path = `${root}tests/fixtures/${region.id}.kacheln.gz`;
+  const header = JSON.stringify(names.map((n) => [n, files.get(n)!.length]));
+  const path = `${root}tests/fixtures/${name}.gz`;
   writeFileSync(
     path,
     gzipSync(Buffer.concat([Buffer.from(`${header}\n`), ...names.map((n) => files.get(n)!)]), { level: 9 }),
   );
   const size = statSync(path).size;
   total += size;
-  console.log(`${region.id}: ${names.length} Dateien, ${(size / 1e6).toFixed(2)} MB`);
+  console.log(`${name}: ${names.length} Dateien, ${(size / 1e6).toFixed(2)} MB`);
+}
+
+if (!process.argv.includes('--vorschau')) {
+  for (const region of REGIONS) save(`${region.id}.kacheln`, await record((services) => loadGeoData(region, services)));
+}
+// Für die Vorschau nur, was der fertige Plan nicht ohnehin lädt.
+for (const { id, lattice, corner, cols, rows } of PREVIEWS) {
+  const known = REGIONS.some((r) => r.id === id) ? await readBundle(`${root}tests/fixtures/${id}.kacheln.gz`) : new Map();
+  save(`${id}.vorschau`, await record((services) => partOf(lattice, corner, cols, rows, services), PREVIEW_LAYERS, known));
 }
 console.log(`Zusammen ${(total / 1e6).toFixed(2)} MB`);

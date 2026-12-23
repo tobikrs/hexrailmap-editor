@@ -1,5 +1,5 @@
 /** Feines Raster unter dem Plan: Hier werden Flächenanteile, Inseln und Höhen je Feld gezählt. */
-import { boardSize, fieldAt, inBoard, type Point } from '../../core/hex.ts';
+import { boardSize, fieldAt, inBoard, type Field, type Point } from '../../core/hex.ts';
 import type { Country, ElevationGrid, WaterShape } from './types.ts';
 
 /** Kantenlänge einer Rasterzelle in mm; ein Feld hat rund 350 Zellen. */
@@ -43,7 +43,8 @@ export function rasterSize(cols: number, rows: number): { width: number; height:
   };
 }
 
-export function buildRaster(cols: number, rows: number, shapes: readonly WaterShape[]): Raster {
+/** Raster ohne Wasser, nur mit der Zuordnung zu den Feldern. */
+function emptyRaster(cols: number, rows: number): Raster {
   const size = boardSize(cols, rows);
   const { width, height } = rasterSize(cols, rows);
   const raster: Raster = {
@@ -58,6 +59,18 @@ export function buildRaster(cols: number, rows: number, shapes: readonly WaterSh
     const { col, row } = fieldAt(p);
     if (inBoard(cols, rows, col, row)) raster.field[i] = row * cols + col;
   }
+  return raster;
+}
+
+/** Raster, dessen Wasser genau aus ganzen Feldern besteht. `waterAt` wird auch neben dem Plan gefragt. */
+export function rasterOfFields(cols: number, rows: number, waterAt: (field: Field) => number): Raster {
+  const raster = emptyRaster(cols, rows);
+  for (let i = 0; i < raster.water.length; i++) raster.water[i] = waterAt(fieldAt(cellCenter(raster, i)));
+  return raster;
+}
+
+export function buildRaster(cols: number, rows: number, shapes: readonly WaterShape[]): Raster {
+  const raster = emptyRaster(cols, rows);
   // Meer vor See vor Fluss: Wo sich Flächen überlagern, gewinnt die erste Art.
   for (const kind of ['river', 'lake', 'ocean'] as const) {
     for (const shape of shapes) {

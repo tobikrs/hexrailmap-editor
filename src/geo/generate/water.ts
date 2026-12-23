@@ -2,9 +2,9 @@
  * Wasser und Land je Feld. Ausgangspunkt ist der Flächenanteil (ab der Hälfte Wasser); danach wird
  * abgewogen, damit Inseln, Meerengen, Landbrücken und Seen erkennbar bleiben.
  */
-import { shortestPath, type Point } from '../../core/hex.ts';
+import { fieldKey, shortestPath, type Field, type Point } from '../../core/hex.ts';
 import type { Terrain } from '../../core/plan.ts';
-import { groupFields, type Board } from './board.ts';
+import { groupFields, keyOf, type Board } from './board.ts';
 import {
   CELL,
   cellAt,
@@ -12,6 +12,7 @@ import {
   LAKE,
   LAND,
   OCEAN,
+  rasterOfFields,
   RIVER,
   sharesByField,
   type Components,
@@ -28,9 +29,9 @@ const MIN_INHABITED = 0.015;
 const MAX_ISLETS = 6;
 const MIN_LAKE = 0.45;
 /** Kürzere Flussaufweitungen bleiben Land; dort läuft der Fluss auf den Kanten. */
-const MIN_RIVER_WATER = 4;
+export const MIN_RIVER_WATER = 4;
 /** Seen bis zu so vielen Feldern werden Teil des Meeres, wenn sie daran grenzen. */
-const MAX_LAGOON = 2;
+export const MAX_LAGOON = 2;
 
 const WATER = -1;
 
@@ -65,8 +66,38 @@ function massAt(raster: Raster, land: Components, p: Point, offshore: number): n
   return mass;
 }
 
-/** `settled`: Rasterzellen mit Ortschaften. Bewohnte Inseln bleiben auch winzig klein erhalten. */
-export function shapeCoast(board: Board, raster: Raster, settled: readonly number[] = []): Coast {
+/** Ein Feld einer feststehenden Küste, auch neben dem Plan. */
+export interface CoastField extends Field {
+  ground: 'land' | 'sea' | 'lake';
+}
+
+/**
+ * Übernimmt eine feststehende Küste unverändert. Das Raster folgt ihr, damit auch Häfen, Fähren,
+ * Orte und der Kartenrand dazu passen. Neben dem Plan sind zwei Felder Umkreis nötig.
+ */
+export function keepCoast(board: Board, fields: readonly CoastField[]): { raster: Raster; coast: Coast } {
+  const codes = { land: LAND, sea: OCEAN, lake: LAKE } as const;
+  const known = new Map(fields.map(({ col, row, ground }) => [fieldKey(col, row), ground]));
+  const raster = rasterOfFields(board.cols, board.rows, ({ col, row }) => codes[known.get(fieldKey(col, row)) ?? 'land']);
+  const land = components(raster, (i) => raster.water[i] === LAND);
+  const terrain = board.center.map((_, f): Terrain => known.get(keyOf(board, f)) ?? 'land');
+  return {
+    raster,
+    coast: {
+      terrain,
+      land,
+      landOf: Int32Array.from(terrain, (t, f) => (t === 'land' ? land.of[cellAt(raster, board.center[f]!)]! : WATER)),
+      waterShare: Float64Array.from(terrain, (t) => (t === 'land' ? 0 : 1)),
+      massAt: (p, reach = OFFSHORE) => massAt(raster, land, p, reach),
+    },
+  };
+}
+
+/**
+ * `settled`: Rasterzellen mit Ortschaften. Bewohnte Inseln bleiben auch winzig klein erhalten.
+ * `riversInland`: Breite Flüsse sind immer Binnenwasser, auch wenn sie im Ausschnitt ins Meer übergehen.
+ */
+export function shapeCoast(board: Board, raster: Raster, settled: readonly number[] = [], riversInland = false): Coast {
   const { water } = raster;
   const land = components(raster, (i) => water[i] === LAND || water[i] === RIVER);
   const kinds = sharesByField(raster, board.size, (i) => water[i]!);
@@ -182,7 +213,7 @@ export function shapeCoast(board: Board, raster: Raster, settled: readonly numbe
 
   keepLakes(board, raster, label, fixed);
 
-  const terrain = waterTerrain(board, kinds, label);
+  const terrain = waterTerrain(board, kinds, label, riversInland);
   // Zurückgenommene Flussaufweitungen gehören zur größten Landmasse des Feldes.
   terrain.forEach((t, field) => {
     if (t !== 'land' || label[field] !== WATER) return;
@@ -276,6 +307,7 @@ function waterTerrain(
   board: Board,
   kinds: readonly Map<number, number>[],
   label: Int32Array,
+  riversInland: boolean,
 ): Terrain[] {
   const kind = kinds.map((k, field) => {
     if (label[field] !== WATER) return LAND;
@@ -288,7 +320,7 @@ function waterTerrain(
     const sea = around.some((n) => kind[n] === OCEAN);
     const lake = around.some((n) => kind[n] === LAKE);
     const keep = sea || lake || group.length >= MIN_RIVER_WATER;
-    for (const f of group) terrain[f] = !keep ? 'land' : sea ? 'sea' : 'lake';
+    for (const f of group) terrain[f] = !keep ? 'land' : sea && !riversInland ? 'sea' : 'lake';
   }
   // Kleine Lagunen direkt am Meer sähen als einzelnes Seefeld wie ein Fehler aus.
   for (const group of groupFields(board, (f) => terrain[f] === 'lake').groups) {

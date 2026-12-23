@@ -2,11 +2,11 @@
 const LATIN = /^[\p{Script=Latin}\p{M}\d\s.,'’ʻʼ`()/&\u2010-\u2014-]+$/u;
 
 /** Reihenfolge der Namensfelder: deutsch, sonst in lateinischer Schrift. */
-const FIELDS = ['name:de', 'name_de', 'name:latin', 'name', 'name_en', 'name:en', 'name_int'];
+export const NAME_FIELDS = ['name:de', 'name_de', 'name:latin', 'name', 'name_en', 'name:en', 'name_int'];
 
 /** Deutscher oder lateinischer Name eines Kartenobjekts, `null` ohne lesbaren Namen. */
 export function placeName(properties: Record<string, unknown>): string | null {
-  for (const field of FIELDS) {
+  for (const field of NAME_FIELDS) {
     const value = properties[field];
     if (typeof value !== 'string' || !LATIN.test(value)) continue;
     const name = shorten(value.normalize('NFC'));

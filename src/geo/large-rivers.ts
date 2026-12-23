@@ -21,7 +21,8 @@ const MARGIN = 2 * HEX_MM;
 
 export const rankFor = (km: number): number | null => RANKS.find(([from]) => km >= from)?.[1] ?? null;
 
-interface Entry extends LargeRiver {
+/** Ein Lauf der Liste in Weltkoordinaten. */
+export interface ListedRiver extends LargeRiver {
   /** Länge aller zusammenhängenden Läufe gleichen Rangs in Weltkoordinaten. */
   total: number;
 }
@@ -29,14 +30,19 @@ interface Entry extends LargeRiver {
 /** Läufe als [Rang, Name, Zahlen]: Weltkoordinaten × 100.000, ab dem zweiten Punkt der Unterschied zum vorigen. */
 type Line = readonly [rank: number, name: string, numbers: readonly number[]];
 
-let entries: Promise<Entry[]> | null = null;
+let entries: Promise<ListedRiver[]> | null = null;
 /** Erst bei Bedarf geladen: Die Liste ist rund 600 KB groß. */
-const load = (): Promise<Entry[]> =>
-  (entries ??= import('./large-rivers.json', { with: { type: 'json' } }).then(({ default: list }) =>
-    read(list as unknown as Line[]),
-  ));
+export function listedRivers(): Promise<ListedRiver[]> {
+  entries ??= import('./large-rivers-list.ts').then(({ default: list }) => read(list as unknown as Line[]));
+  entries.catch(() => (entries = null));
+  return entries;
+}
 
-function read(list: readonly Line[]): Entry[] {
+/** Kürzere Flüsse entfallen, damit keine Stummel übrig bleiben. */
+export const isLongEnough = (river: ListedRiver, worldPerMm: number): boolean =>
+  river.total >= MIN_LENGTH * HEX_MM * worldPerMm;
+
+function read(list: readonly Line[]): ListedRiver[] {
   const parent = list.map((_, i) => i);
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)));
   const ends = new Map<string, number>();
@@ -70,8 +76,8 @@ export async function largeRiversIn(frame: Frame): Promise<LargeRivers | null> {
   const rank = rankFor(nominalKm(projection.worldPerMm));
   if (rank === null) return null;
   const size = boardSize(frame.cols, frame.rows);
-  const rivers = (await load()).flatMap((river): LargeRiver[] => {
-    if (river.total < MIN_LENGTH * HEX_MM * projection.worldPerMm) return [];
+  const rivers = (await listedRivers()).flatMap((river): LargeRiver[] => {
+    if (!isLongEnough(river, projection.worldPerMm)) return [];
     // Über die Datumsgrenze hinaus wiederholt sich die Welt.
     return [-1, 0, 1].flatMap((turn) => {
       const points = river.points.map((p) => toMm(projection, { x: p.x + turn, y: p.y }));

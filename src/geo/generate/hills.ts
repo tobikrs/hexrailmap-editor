@@ -77,17 +77,20 @@ export function measureRelief(board: Board, raster: Raster, grid: ElevationGrid)
     const h = elevationAt(grid, cellCenter(raster, i));
     if (!Number.isNaN(h)) samples[field]!.push(Math.max(0, h));
   }
-  return samples.map((list) => {
-    if (list.length === 0) return UNKNOWN;
-    list.sort((a, b) => a - b);
-    const at = (q: number) => list[Math.floor(q * (list.length - 1))]!;
-    return {
-      height: list.reduce((a, b) => a + b, 0) / list.length,
-      range: at(0.9) - at(0.1),
-      floor: at(0.1),
-      land: at(0.5) > 0,
-    };
-  });
+  return samples.map(reliefOf);
+}
+
+/** Kennzahlen eines Felds aus gemessenen Höhen; Meerestiefen müssen schon 0 sein. */
+export function reliefOf(measured: readonly number[]): FieldRelief {
+  if (measured.length === 0) return UNKNOWN;
+  const heights = Float64Array.from(measured).sort();
+  const at = (q: number) => heights[Math.floor(q * (heights.length - 1))]!;
+  return {
+    height: heights.reduce((a, b) => a + b, 0) / heights.length,
+    range: at(0.9) - at(0.1),
+    floor: at(0.1),
+    land: at(0.5) > 0,
+  };
 }
 
 /** `density`: 1 = üblich, 2 = viele Hügel, unter 1 weniger. */
@@ -149,7 +152,10 @@ interface Cell extends FieldRelief {
   hill?: boolean;
 }
 
-/** Hügel auf einem beliebig großen Raster. `reliefAt` und `metersAt` (Feldbreite) werden je Feld einmal gefragt. */
+/**
+ * Hügel auf einem beliebig großen Raster. `reliefAt` und `metersAt` (Feldbreite) werden je Feld einmal
+ * gefragt. Wirft `reliefAt`, weil Höhen noch fehlen, lässt sich `isHill` später einfach wiederholen.
+ */
 export class HillMap {
   readonly #cells = new Map<number, Cell>();
   readonly #reliefAt: (col: number, row: number) => FieldRelief;
@@ -318,10 +324,9 @@ export class HillMap {
   #group(c: Cell): Set<Cell> {
     if (c.group) return c.group;
     const group = new Set([c]);
-    for (const member of group) {
-      member.group = group;
-      for (const n of this.#near(member)) if (this.#isOpen(n)) group.add(n);
-    }
+    for (const member of group) for (const n of this.#near(member)) if (this.#isOpen(n)) group.add(n);
+    // Erst die vollständige Gruppe merken: Unterwegs können Höhen fehlen.
+    for (const member of group) member.group = group;
     return group;
   }
 

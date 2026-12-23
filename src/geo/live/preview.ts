@@ -1,0 +1,151 @@
+/**
+ * Hält die Vorschau für den sichtbaren Ausschnitt aktuell: fordert Kacheln an, rechnet Blöcke von der
+ * Mitte nach außen und gibt jeden fertigen Block einmal weiter. Läuft im Worker, braucht ihn aber nicht.
+ */
+import { listedRivers, type ListedRiver } from '../large-rivers.ts';
+import type { Services } from '../load.ts';
+import { blockKey, blocksOf, type BlockRange, type Lattice } from './grid.ts';
+import type { Lands } from './lands.ts';
+import { LiveMap, needs, type Block } from './live-map.ts';
+import { TileStore, type TileStats } from './tile-store.ts';
+
+/** So viele Zoomstufen bleiben gerechnet im Speicher. */
+const KEEP_LEVELS = 6;
+
+/** Was gerade zu sehen ist. */
+export interface View extends BlockRange {
+  lattice: Lattice;
+}
+
+export type LiveMessage =
+  | { type: 'block'; lattice: string; block: Block }
+  | {
+      type: 'state';
+      lattice: string;
+      /** Sichtbare Blöcke, die noch fehlen; bei 0 ist der Ausschnitt fertig. */
+      missing: number;
+      /** Warum es nicht weitergeht; ein neuer Ausschnitt versucht es noch einmal. */
+      error: string | null;
+      tiles: TileStats;
+    };
+
+export interface PreviewInput {
+  services: Services;
+  /** Länderflächen, erst weit draußen gefragt. */
+  lands: () => Promise<Lands>;
+  rivers?: () => Promise<readonly ListedRiver[]>;
+  send: (message: LiveMessage) => void;
+}
+
+interface Level {
+  map: LiveMap;
+  /** Blöcke, die der Empfänger schon hat. */
+  sent: Set<string>;
+}
+
+export class Preview {
+  readonly tiles: TileStore;
+  readonly #input: PreviewInput;
+  readonly #levels = new Map<string, Level>();
+  #view: View | null = null;
+  #working = false;
+  #again = false;
+
+  constructor(input: PreviewInput) {
+    this.#input = input;
+    this.tiles = new TileStore(input.services, () => this.#wake());
+  }
+
+  /** Neuer Ausschnitt; der vorige gilt nicht mehr. */
+  show(view: View): void {
+    this.#view = view;
+    this.tiles.focus();
+    this.#wake();
+  }
+
+  /** Der Empfänger hat diese Blöcke verworfen, ohne Angabe alle; sichtbare kommen noch einmal. */
+  forget(lattice: string, blocks?: readonly string[]): void {
+    const sent = this.#levels.get(lattice)?.sent;
+    if (blocks) for (const key of blocks) sent?.delete(key);
+    else sent?.clear();
+    this.#wake();
+  }
+
+  #wake(): void {
+    this.#again = true;
+    if (!this.#working) void this.#work();
+  }
+
+  async #work(): Promise<void> {
+    this.#working = true;
+    try {
+      while (this.#again) {
+        this.#again = false;
+        if (this.#view) await this.#pass(this.#view);
+      }
+    } finally {
+      this.#working = false;
+    }
+  }
+
+  async #pass(view: View): Promise<void> {
+    const { id } = view.lattice;
+    const middle = { x: (view.from.x + view.to.x) / 2, y: (view.from.y + view.to.y) / 2 };
+    const away = ({ x, y }: { x: number; y: number }) => Math.hypot(x - middle.x, y - middle.y);
+    const report = (missing: number, error: string | null) =>
+      this.#input.send({ type: 'state', lattice: id, missing, error, tiles: this.tiles.stats });
+    const all = [...blocksOf(view)].sort((a, b) => away(a) - away(b));
+
+    let level: Level;
+    try {
+      level = await this.#levelFor(view.lattice);
+    } catch {
+      return report(all.length, 'Die mitgelieferten Karten ließen sich nicht laden.');
+    }
+    if (this.#view !== view) return;
+    const open = all.filter((block) => !level.sent.has(blockKey(block)));
+    for (const block of open) level.map.request(block);
+    let missing = open.length;
+    for (const id of open) {
+      const block = level.map.block(id);
+      if (!block) continue;
+      this.#input.send({ type: 'block', lattice: view.lattice.id, block });
+      level.sent.add(blockKey(id));
+      missing--;
+      // Zwischen zwei Blöcken neue Nachrichten annehmen.
+      await breathe();
+      if (this.#view !== view) return;
+    }
+    const failed = missing > 0 && this.tiles.stats.failed > 0;
+    report(missing, failed ? 'Einige Kartendaten ließen sich nicht laden.' : null);
+  }
+
+  async #levelFor(lattice: Lattice): Promise<Level> {
+    const known = this.#levels.get(lattice.id);
+    if (known) {
+      this.#levels.delete(lattice.id);
+      this.#levels.set(lattice.id, known);
+      return known;
+    }
+    const wanted = needs(lattice);
+    const [lands, rivers] = await Promise.all([
+      wanted.lands ? this.#input.lands() : null,
+      wanted.rivers ? (this.#input.rivers ?? listedRivers)() : null,
+    ]);
+    const level = { map: new LiveMap(lattice, this.tiles, { lands, rivers }), sent: new Set<string>() };
+    this.#levels.set(lattice.id, level);
+    if (this.#levels.size > KEEP_LEVELS) this.#levels.delete(this.#levels.keys().next().value!);
+    return level;
+  }
+}
+
+/** Kurze Pause ohne die 4 ms Mindestwartezeit von `setTimeout`. */
+const breathe = (): Promise<void> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(0);
+  });

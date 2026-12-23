@@ -128,6 +128,17 @@ describe('Küste', () => {
     expect(count(terrain, 'sea')).toBe(0);
   });
 
+  test('ein breiter Fluss am Meer folgt ihm oder bleibt auf Wunsch Binnenwasser', () => {
+    const raster = buildRaster(12, 10, [
+      { kind: 'ocean', rings: [box(-50, -50, 40, 300)], clip: everywhere },
+      { kind: 'river', rings: [box(40, 40, 110, 65)], clip: everywhere },
+    ]);
+    expect(count(shapeCoast(board, raster).terrain, 'lake')).toBe(0);
+    const { terrain } = shapeCoast(board, raster, [], true);
+    expect(count(terrain, 'lake')).toBeGreaterThan(6);
+    expect(terrain[4 * 12]).toBe('sea');
+  });
+
   test('eine schmale Landbrücke bleibt begehbar', () => {
     // Zwei Landhälften, verbunden durch einen 5 mm breiten Damm.
     const { terrain } = coastOf([box(60, -50, 84, 50), box(60, 55, 84, 300)]);
