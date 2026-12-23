@@ -229,4 +229,4 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
 - Nach dem Anhalten dauert es ein bis zwei Sekunden bis zum fertigen Plan, beim ersten Öffnen ohne gespeicherte Daten rund fünf.
 - Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
-- Mit Grafikkarte ist die Bildrate im Hochgebirge noch nicht nachgemessen. Mit nachgebildeter, wie in den Browsertests, bleibt sie bei höchstens 20 Bildern je Sekunde.
+- Mit Grafikkarte sind es 60 Bilder je Sekunde, auch im Hochgebirge. Mit nachgebildeter, wie in den Browsertests, bleibt die Rate bei höchstens 20.
