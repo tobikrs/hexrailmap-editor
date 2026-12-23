@@ -64,12 +64,13 @@ export function allCommands(shell: Shell): Command[] {
   const words: Partial<Record<keyof typeof actions, string>> = {
     print: 'PDF PNG SVG exportieren Export',
     save: 'Datei sichern herunterladen',
+    map: 'Ausschnitt Landkarte Rahmen Ort suchen',
     generate: 'Landschaft Karte erzeugen',
     help: 'Hilfe Kürzel Tasten',
     check: 'Fehler Warnung spielbar',
     places: 'Orte Nummern Städte',
   };
-  for (const id of ['generate', 'places', 'check', 'save', 'print', 'undo', 'redo', 'help'] as const) {
+  for (const id of ['map', 'generate', 'places', 'check', 'save', 'print', 'undo', 'redo', 'help'] as const) {
     const action = actions[id];
     if (action.disabled) continue;
     list.push({

@@ -26,6 +26,8 @@ export interface Shell {
   /** Öffnet den Generator, auf Wunsch gleich mit der Suche nach einem Ort. */
   generate(place?: string): void;
   showExamples(): void;
+  /** Öffnet den Kartenmodus. */
+  openMap(): void;
   openFile(): void;
   zoomBy(factor: number): void;
   fit(): void;
@@ -58,7 +60,7 @@ export interface Anchor extends Point {
   reach: number;
 }
 
-export type ActionId = 'undo' | 'redo' | 'places' | 'check' | 'save' | 'generate' | 'print' | 'help';
+export type ActionId = 'undo' | 'redo' | 'places' | 'check' | 'save' | 'map' | 'generate' | 'print' | 'help';
 
 export interface Action {
   name: string;

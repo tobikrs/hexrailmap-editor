@@ -98,6 +98,7 @@
 
   const start = {
     blank: () => shell.startBlank(),
+    map: () => shell.openMap(),
     generate: () => shell.generate(),
     example: () => shell.showExamples(),
   };
@@ -253,6 +254,7 @@
 
     <div class="rail right" bind:clientWidth={rightRail}>
       <div class="card" role="group" aria-label="Plan">
+        <Act action={actions.map} class="tile" />
         <Act action={actions.generate} class="tile" />
         <Act action={actions.places} class="tile" />
         <Act action={actions.check} class="tile {actions.check.icon}" />
@@ -365,7 +367,7 @@
   }
   .right {
     right: 8px;
-    width: 66px;
+    width: 76px;
   }
   .rail .card {
     display: grid;
@@ -386,6 +388,9 @@
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.02em;
+    /* „Karte verschieben“ braucht zwei Zeilen. */
+    text-align: center;
+    white-space: normal;
   }
   .rail :global(.tile:hover:not(:disabled)) {
     background: var(--hover);
@@ -804,7 +809,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
-    width: 15.5rem;
+    width: 14.5rem;
     padding: 10px 12px 12px;
     border: 1px solid var(--line);
     border-radius: 20px;

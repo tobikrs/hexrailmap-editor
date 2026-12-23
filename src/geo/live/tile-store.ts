@@ -26,6 +26,8 @@ export interface TileStats {
   bytes: number;
   /** Kacheln der Vorschau, die auch beim zweiten Versuch nicht kamen; nach `focus` geht es neu los. */
   failed: number;
+  /** Davon Höhenkacheln. */
+  failedHeights: number;
   /** Laufende und wartende Anfragen. */
   open: number;
 }
@@ -52,7 +54,8 @@ export class TileStore implements LiveTiles {
   }
 
   get stats(): TileStats {
-    return { ...this.#loaded, failed: this.#failed.size, open: this.#active + this.#waiting.size };
+    const failedHeights = [...this.#failed].filter((key) => key.startsWith('höhe ')).length;
+    return { ...this.#loaded, failed: this.#failed.size, failedHeights, open: this.#active + this.#waiting.size };
   }
 
   map(id: TileId): MapTile | undefined {

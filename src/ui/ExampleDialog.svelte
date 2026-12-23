@@ -29,6 +29,7 @@
     loading = title;
     try {
       editor.replace(parsePlan((await load()).default), 'Beispiel öffnen');
+      editor.markPristine();
       editor.filePlan = null;
       editor.notify(`Beispiel „${title}“ geöffnet.`);
     } catch (error) {

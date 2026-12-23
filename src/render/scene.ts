@@ -136,7 +136,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   return shapes;
 }
 
-const RIVER_WIDTH = 1.3;
+export const RIVER_WIDTH = 1.3;
 const BORDER_WIDTH = 0.95;
 /** Bis zu dieser Feldbreite in km sind Grenzen voll zu sehen, ab `BORDER_FAINT` nur noch ein Hauch. */
 const BORDER_FULL = 12;
@@ -361,7 +361,20 @@ function classifyEdges(plan: Plan) {
   return lines;
 }
 
-/** Schraffen: kurze Striche vom Hügelrand nach innen, wie auf dem Original. */
+/** Schraffen an der Kante `a`–`b` eines Hügelfelds: kurze Striche nach innen, wie auf dem Original. */
+export function hachureSegments(center: Point, a: Point, b: Point): Segment[] {
+  const segments: Segment[] = [];
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // Einheitsvektor vom Rand zur Feldmitte; der Abstand Rand–Mitte ist 6 mm.
+  const [nx, ny] = [(center.x - m.x) / 6, (center.y - m.y) / 6];
+  for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) / 6;
+    const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    segments.push(['M', p.x, p.y], ['L', p.x + nx * 1.25, p.y + ny * 1.25]);
+  }
+  return segments;
+}
+
 function hachures(plan: Plan): Path {
   const path: Segment[] = [];
   for (const { col, row } of allFields(plan)) {
@@ -372,40 +385,33 @@ function hachures(plan: Plan): Path {
       const n = neighbor(col, row, d);
       const other = surfaceAt(plan, n.col, n.row);
       if (other === undefined || other === 'hill') continue;
-      const [a, b] = [v[d]!, v[(d + 1) % 6]!];
-      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      // Einheitsvektor vom Rand zur Feldmitte; der Abstand Rand–Mitte ist 6 mm.
-      const [nx, ny] = [(c.x - m.x) / 6, (c.y - m.y) / 6];
-      for (let i = 0; i < 6; i++) {
-        const t = (i + 0.5) / 6;
-        const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
-        path.push(['M', p.x, p.y], ['L', p.x + nx * 1.25, p.y + ny * 1.25]);
-      }
+      path.push(...hachureSegments(c, v[d]!, v[(d + 1) % 6]!));
     }
   }
   return path;
 }
 
-/** Vier flache Wellenlinien je Wasserfeld. */
+/** Vier flache Wellenlinien eines Wasserfelds. */
+export function waveSegments({ x, y }: Point): Segment[] {
+  return [-4.8, -1.6, 1.6, 4.8].flatMap((dy): Segment[] => {
+    const count = Math.abs(dy) > 3 ? 2 : 4;
+    const step = 2.7;
+    const left = x - (count * step) / 2;
+    const segments: Segment[] = [['M', left, y + dy]];
+    for (let i = 0; i < count; i++) {
+      const from = left + i * step;
+      segments.push([
+        'C', from + step / 3, y + dy - 1.1, from + (2 * step) / 3, y + dy + 1.1, from + step, y + dy,
+      ]);
+    }
+    return segments;
+  });
+}
+
 function waves(plan: Plan): Path {
   return allFields(plan)
     .filter(({ col, row }) => isWater(terrainAt(plan, col, row)))
-    .flatMap(({ col, row }) => {
-      const { x, y } = fieldCenter(col, row);
-      return [-4.8, -1.6, 1.6, 4.8].flatMap((dy): Segment[] => {
-        const count = Math.abs(dy) > 3 ? 2 : 4;
-        const step = 2.7;
-        const left = x - (count * step) / 2;
-        const segments: Segment[] = [['M', left, y + dy]];
-        for (let i = 0; i < count; i++) {
-          const from = left + i * step;
-          segments.push([
-            'C', from + step / 3, y + dy - 1.1, from + (2 * step) / 3, y + dy + 1.1, from + step, y + dy,
-          ]);
-        }
-        return segments;
-      });
-    });
+    .flatMap(({ col, row }) => waveSegments(fieldCenter(col, row)));
 }
 
 const BROKEN = '#d8232a';

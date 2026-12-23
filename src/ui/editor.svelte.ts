@@ -9,10 +9,12 @@ import { History } from '../core/history.ts';
 import {
   createPlan,
   type Ferry,
+  type GeoReference,
   type Place,
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
+import { isHandWork, rememberPristine, pristineMark } from './hand-work.ts';
 import type { Erasing } from './pointer.ts';
 import type { ToolId } from './tools.ts';
 
@@ -53,6 +55,12 @@ export class Editor {
   filePlan = $state.raw<Plan | null>(null);
   /** Seit dem letzten Sichern ersetzte Pläne; die Sicherung hebt sie auf und leert die Liste. */
   replaced: Plan[] = [];
+  /** Zuletzt im Kartenmodus besuchte Stelle; dort öffnet er wieder, wenn der Plan keinen Kartenbezug hat. */
+  mapSpot: GeoReference | null = null;
+  /** Kennung des letzten Plans aus Kartenmodus, Generator oder Beispiel. */
+  #pristine = $state(pristineMark());
+  /** Am Plan wurde von Hand gearbeitet: Ihn zu ersetzen, soll nicht unbemerkt geschehen. */
+  readonly handWork = $derived.by(() => isHandWork(this.plan, this.#pristine));
 
   readonly selectedPlace = $derived.by((): Place | undefined =>
     this.selection?.type === 'place'
@@ -101,6 +109,11 @@ export class Editor {
     this.ferryStart = null;
     this.run(replacePlan(plan, label));
     this.fitRequest++;
+  }
+
+  /** Der jetzige Plan stammt fertig aus einer Quelle, noch hat niemand daran gearbeitet. */
+  markPristine(): void {
+    this.#pristine = rememberPristine(this.plan);
   }
 
   /** Wiederhergestellter Stand beim Start, ohne Rückgängig-Schritt. */
