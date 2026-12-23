@@ -38,3 +38,16 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **Klebekante nur im Blattrand markiert**, nicht auf der Karte.
 - **PNG mit 300 dpi**; bei sehr großen Plänen weniger, weil Browser die Bildgröße begrenzen.
 - **Unterbrochene Fähren werden nicht gedruckt**, der Druckdialog weist darauf hin.
+
+## Etappe 3
+
+- **Hügel in Gruppen bis 15 Felder** mit Durchlässen, auch einzeln, wie im Original. Ausgewählt nach Höhenunterschied in der Umgebung, Standard 22 % der Landfelder als Ziel. Ein einzelnes eingeschlossenes Loch wird gefüllt, eine Gruppe kann dadurch etwas größer werden.
+- **Kein Zufall im Generator**, deshalb gibt es keinen Startwert.
+- **Schmale Seen und Inseln werden übertrieben**, damit man die Gegend erkennt, auch wenn ein Feld nur teilweise Wasser oder Land ist.
+- **Seen bis 2 Felder direkt am Meer werden Meer.**
+- **Sonderziele** sind wichtige Städte am Rand oder knapp außerhalb des Ausschnitts; sie stehen dann auf dem nächsten Randfeld.
+- **Fähren folgen echten Linien:** zuerst Inseln mit Ort, dann Strecken, die an Land mindestens 12 Felder Umweg sparen. Eine Fahrt endet im ersten fremden Hafen.
+- **Ausland:** Grenzen nach Natural Earth (faktischer Stand), mit Hinweis im Dialog. Kein Land ist vorausgewählt.
+- **Quellenangaben** wörtlich nach den Vorgaben der Anbieter, bei den Höhen je nach Region. Sind sie lang, laufen sie im Druck quer unter dem ganzen Streifen.
+- **Eigener schlichter Kartenstil** statt eines fertigen: Er zeigt nur, was der Generator auswertet.
+- **Der Ausschnitt ist nach dem Laden fest.** Regler wirken sofort, ein anderer Ausschnitt lädt neu.

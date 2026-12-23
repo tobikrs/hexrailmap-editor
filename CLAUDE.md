@@ -8,12 +8,13 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Etappe 1 (Editor) und 2 (Druck) sind fertig, als Nächstes kommt der Generator. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
+Etappe 1 (Editor), 2 (Druck) und 3 (Generator) sind fertig, als Nächstes kommt Etappe 4. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md).
 
 ## Aufbau
 
 - `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Plandatei. Ohne Svelte und Browser.
 - `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende und Kontrollstrecke, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
+- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan. Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
 - `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
 - `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
 
@@ -32,6 +33,7 @@ npm run dev       # Entwicklungsserver auf http://localhost:5173
 npm run check     # svelte-check
 npm run test      # Unit-Tests
 npm run test:e2e  # Browsertests
+npm run test:live # Prüfung gegen die echten Kartendienste, braucht Netz
 npm run build     # Build nach dist/
 npm run verify    # alles nacheinander, vor jedem Commit
 ```
