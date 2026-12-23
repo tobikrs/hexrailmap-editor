@@ -4,6 +4,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { describe, expect, test } from 'vitest';
 import { cacheName, offlineServices, readBundle } from '../../scripts/node-services.ts';
 import { REGIONS } from '../../scripts/referenzgegenden.ts';
+import { checkPlan } from '../../src/core/check.ts';
 import { replacePlan } from '../../src/core/commands.ts';
 import { brokenFerries } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
@@ -95,6 +96,8 @@ describe.each(REGIONS)('$title', ({ id }) => {
     expect(numbers.sort()).toEqual([...TOWN_NUMBERS]);
     expect(new Set(plan.places.map((p) => p.field)).size).toBe(plan.places.length);
     for (const p of plan.places) expect(['land', 'hill']).toContain(terrainOf(plan, p.field));
+    // Frisch erzeugt meldet der Spielbarkeits-Check nichts, auch keine Warnungen.
+    expect(checkPlan(plan)).toEqual([]);
   });
 
   test('schreibt nur Namen, die die Schrift enthält', async () => {

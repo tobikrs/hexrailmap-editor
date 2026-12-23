@@ -74,3 +74,44 @@ export function repairFerries(plan: Plan): Plan {
 
 export const brokenFerries = (plan: Plan): Ferry[] =>
   plan.ferries.filter((f) => f.path.length === 0);
+
+/** Zusammenhängendes Land und was davon durch Fähren verbunden ist. */
+export interface LandAreas {
+  /** Landmassen als Listen von Feldindizes (`row * cols + col`): Flachland und Hügel. */
+  masses: number[][];
+  /** Je Landmasse ihr Verbund. Gleiche Zahl heißt: über Fähren erreichbar. */
+  joined: number[];
+}
+
+/** Meer, See und Ausland sind nicht bebaubar; dazwischen verbinden nur intakte Fähren. */
+export function landAreas(plan: Plan): LandAreas {
+  const { cols, rows } = plan;
+  const of = new Int32Array(cols * rows).fill(-1);
+  const masses: number[][] = [];
+  for (let start = 0; start < of.length; start++) {
+    if (of[start] !== -1 || !canBuildOn(plan.terrain[start])) continue;
+    const mass = [start];
+    of[start] = masses.length;
+    for (const field of mass) {
+      for (const n of neighbors(field % cols, Math.floor(field / cols))) {
+        if (!canBuildOn(terrainAt(plan, n.col, n.row))) continue;
+        const next = n.row * cols + n.col;
+        if (of[next] !== -1) continue;
+        of[next] = masses.length;
+        mass.push(next);
+      }
+    }
+    masses.push(mass);
+  }
+  const joined = masses.map((_, i) => i);
+  const massAt = (key: FieldKey) => {
+    const { col, row } = parseField(key);
+    return of[row * cols + col]!;
+  };
+  for (const ferry of plan.ferries) {
+    if (!isFerryIntact(plan, ferry)) continue;
+    const [keep, drop] = [joined[massAt(ferry.from)]!, joined[massAt(ferry.to)]!];
+    if (keep !== drop) joined.forEach((g, i) => g === drop && (joined[i] = keep));
+  }
+  return { masses, joined };
+}

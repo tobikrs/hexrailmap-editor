@@ -105,6 +105,13 @@ export class Editor {
     this.fitRequest++;
   }
 
+  /** Wählt einen Ort oder eine Fähre aus und rückt die Stelle ins Bild. */
+  jumpTo(target: { type: 'place' | 'ferry'; id: string; field: FieldKey }): void {
+    this.setTool('select');
+    this.selection = { type: target.type, id: target.id };
+    this.reveal = { field: target.field };
+  }
+
   setTool(tool: ToolId): void {
     this.tool = tool;
     this.ferryStart = null;

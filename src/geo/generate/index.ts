@@ -3,6 +3,7 @@
  * Gleiche Daten und Einstellungen ergeben denselben Plan.
  */
 import { replacePlan } from '../../core/commands.ts';
+import { landAreas } from '../../core/ferries.ts';
 import type { Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
 import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../core/plan.ts';
@@ -206,24 +207,9 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
 
   /** Alle Felder, die über Land und Fähren mit der größten Landmasse verbunden sind. */
   function reachableFields(p: Plan): Set<number> {
-    const { of, groups: masses } = groupFields(board, (f) => canBuildOn(p.terrain[f]));
-    const index = (key: string) => {
-      const [col, row] = key.split(',').map(Number) as [number, number];
-      return row * cols + col;
-    };
-    const joined = new Set([
-      masses.reduce((best, m, i) => (m.length > (masses[best]?.length ?? 0) ? i : best), 0),
-    ]);
-    for (let grown = true; grown; ) {
-      grown = false;
-      for (const ferry of p.ferries) {
-        const [a, b] = [of[index(ferry.from)]!, of[index(ferry.to)]!];
-        if (joined.has(a) === joined.has(b)) continue;
-        joined.add(a).add(b);
-        grown = true;
-      }
-    }
-    return new Set([...joined].flatMap((m) => masses[m] ?? []));
+    const { masses, joined } = landAreas(p);
+    const main = masses.reduce((best, m, i) => (m.length > (masses[best]?.length ?? 0) ? i : best), 0);
+    return new Set(masses.flatMap((m, i) => (joined[i] === joined[main] ? m : [])));
   }
 }
 

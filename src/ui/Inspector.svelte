@@ -16,6 +16,7 @@
     placeLabel,
     type Place,
   } from '../core/plan.ts';
+  import CheckPanel from './CheckPanel.svelte';
   import type { Editor } from './editor.svelte.ts';
 
   let { editor }: { editor: Editor } = $props();
@@ -73,11 +74,8 @@
   const stopName = (field: string): string =>
     placeAt(editor.plan, field)?.name || `Hafen (${describeField(field)})`;
 
-  function choose(target: Place): void {
-    editor.setTool('select');
-    editor.selection = { type: 'place', id: target.id };
-    editor.reveal = { field: target.field };
-  }
+  const choose = (target: Place): void =>
+    editor.jumpTo({ type: 'place', id: target.id, field: target.field });
 </script>
 
 {#snippet list(title: string, places: Place[])}
@@ -113,6 +111,7 @@
 {/snippet}
 
 <aside aria-label="Eigenschaften">
+  <CheckPanel {editor} />
   {#if place}
     <section>
       <h2>{place.kind === 'town' ? 'Ort' : 'Sonderziel'}</h2>

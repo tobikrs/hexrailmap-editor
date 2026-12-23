@@ -1,0 +1,92 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { checkPlan, type Severity } from '../../src/core/check.ts';
+import { addFerry, addPlace, paintTerrain } from '../../src/core/commands.ts';
+import { parsePlan } from '../../src/core/file.ts';
+import { createPlan, placeAt, type Place, type Plan } from '../../src/core/plan.ts';
+
+const column = (col: number, rows: number) => Array.from({ length: rows }, (_, row) => ({ col, row }));
+
+/** Zwei Landstreifen mit drei Spalten Meer dazwischen. */
+const strait = (): Plan =>
+  paintTerrain([3, 4, 5].flatMap((c) => column(c, 6)), 'sea').apply(createPlan(9, 6));
+
+const place = (field: string, numbers: number[], extra: Partial<Place> = {}): Place => ({
+  id: field,
+  kind: 'town',
+  name: `Ort ${field}`,
+  numbers,
+  field,
+  ...extra,
+});
+
+const texts = (plan: Plan, severity: Severity) =>
+  checkPlan(plan)
+    .filter((f) => f.severity === severity)
+    .map((f) => f.text);
+
+describe('Spielbarkeits-Check', () => {
+  test('der vollständige Beispielplan hat keine Fehler', () => {
+    const fixture = new URL('../fixtures/beispiel.dampfross.json', import.meta.url);
+    expect(texts(parsePlan(readFileSync(fixture, 'utf8')), 'error')).toEqual([]);
+  });
+
+  test('nennt fehlende und doppelte Nummern und Sonderziele', () => {
+    const plan = { ...createPlan(9, 6), places: [place('0,0', [11]), place('4,0', [11]), place('0,4', [])] };
+    const errors = texts(plan, 'error');
+    expect(errors.join('\n')).toMatch(/Nummer 11 ist doppelt.*Ort 0,0.*Ort 4,0/);
+    expect(errors.join('\n')).toMatch(/35 Nummern fehlen: 12, 13/);
+    expect(texts(plan, 'warning')).toEqual(
+      expect.arrayContaining(['Ort 0,4 hat keine Nummer.', 'Sonderziele fehlen: S1, S2, S3, S4, S5, S6.']),
+    );
+    const special = (field: string) => place(field, [1], { kind: 'special' });
+    expect(texts({ ...plan, places: [special('0,0'), special('4,0')] }, 'error').join()).toMatch(
+      /Nummer S1 ist doppelt/,
+    );
+  });
+
+  test('findet unerreichbare Orte; eine Fähre verbindet sie', () => {
+    let plan = strait();
+    for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);
+    const unreachable = () => checkPlan(plan).filter((f) => /erreichbar/.test(f.text));
+    expect(unreachable().map((f) => f.target?.field)).toEqual(['8,0']);
+    plan = addFerry('2,2', '6,2').apply(plan);
+    expect(plan.ferries).toHaveLength(1);
+    expect(unreachable()).toEqual([]);
+  });
+
+  test('Ausland verbindet nicht und trägt keine Orte', () => {
+    let plan = createPlan(9, 6);
+    for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);
+    plan = paintTerrain(column(4, 6), 'abroad').apply(plan);
+    expect(texts(plan, 'error').join('\n')).toMatch(/8,0 \(13\) ist weder/);
+    plan = paintTerrain([{ col: 0, row: 0 }], 'abroad').apply(plan);
+    const outside = { ...plan, places: [...plan.places, place('4,2', [66])] };
+    expect(texts(outside, 'error').join('\n')).toMatch(/Ort 4,2 \(66\) liegt im Ausland/);
+  });
+
+  test('Orte im Wasser, ohne Namen und zu dicht', () => {
+    const plan = {
+      ...strait(),
+      places: [place('4,1', [11]), place('0,0', [12], { name: '' }), place('1,0', [13])],
+    };
+    const findings = checkPlan(plan);
+    expect(findings.find((f) => /liegt im Wasser/.test(f.text))?.target).toEqual({
+      type: 'place',
+      id: '4,1',
+      field: '4,1',
+    });
+    expect(texts(plan, 'warning').join('\n')).toMatch(/Ort auf Feld A1 hat keinen Namen/);
+    expect(texts(plan, 'warning').join('\n')).toMatch(/liegen direkt nebeneinander/);
+  });
+
+  test('fehlerhafte und doppelte Fähren', () => {
+    let plan = addFerry('2,2', '6,2').apply(strait());
+    plan = paintTerrain(column(4, 6), 'land').apply(plan);
+    expect(placeAt(plan, '2,2')).toBeUndefined();
+    const broken = checkPlan(plan).find((f) => /Verbindung über Wasser/.test(f.text));
+    expect(broken).toMatchObject({ severity: 'error', target: { type: 'ferry', field: '2,2' } });
+    const double = { ...plan, ferries: [...plan.ferries, { ...plan.ferries[0]!, id: 'f9' }] };
+    expect(texts(double, 'warning').join()).toMatch(/gibt es doppelt/);
+  });
+});
