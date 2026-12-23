@@ -21,7 +21,7 @@ afterAll(async () => {
 
 test('Suche und Erzeugung mit echten Daten', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: 'Generieren', exact: true }).click();
+  await page.getByRole('button', { name: /^Aus echter Landschaft/ }).click();
   await page.getByLabel('Ort suchen').fill('Fehmarn');
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).getByRole('button').first().click({ timeout: 15_000 });
@@ -53,7 +53,7 @@ async function agreement(shift: Point): Promise<number> {
       const x = Math.round(origin.x + c.x * scale);
       const y = Math.round(origin.y + c.y * scale);
       // Bedienelemente liegen am Rand der Karte.
-      if (x < box.x + 20 || x > box.x + box.width - 20) continue;
+      if (x < box.x + 90 || x > box.x + box.width - 90) continue;
       if (y < box.y + 60 || y > box.y + box.height - 90) continue;
       const at = (y * picture.width + x) * 4;
       const [r, g, b] = [picture.data[at]!, picture.data[at + 1]!, picture.data[at + 2]!];
