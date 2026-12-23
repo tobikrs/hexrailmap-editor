@@ -12,6 +12,7 @@
   import HelpDialog from './HelpDialog.svelte';
   import Lotse from './layouts/Lotse.svelte';
   import MapCanvas from './MapCanvas.svelte';
+  import MapMode from './MapMode.svelte';
   import NewPlanDialog from './NewPlanDialog.svelte';
   import { nextStep, type Preview } from './preview.ts';
   import PrintDialog from './PrintDialog.svelte';
@@ -22,7 +23,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'earlier' | 'example' | 'generate' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'generate' | 'print' | 'help' | null>(null);
   /** Ort, nach dem der Generator beim Öffnen gleich sucht. */
   let wantedPlace = $state('');
   let hoverField = $state<string | null>(null);
@@ -41,7 +42,7 @@
   const firstPlan = editor.plan;
 
   const hint = $derived.by(() => {
-    if (starting) return 'Wähle einen Anfang. Später geht alles auch über „Datei“ und „Generieren“.';
+    if (starting) return 'Wähle einen Anfang. Später geht alles auch über „Datei“, „Karte verschieben“ und „Generieren“.';
     if (preview?.reason) return preview.reason;
     return nextStep(editor, editor.selection?.type ?? null);
   });
@@ -156,6 +157,13 @@
     dialog = 'generate';
   }
 
+  function openMap(): void {
+    // Übernimmt ein Namensfeld, in dem noch getippt wird.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    editor.dismissMessage();
+    dialog = 'map';
+  }
+
   function openPrint(): void {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     dialog = 'print';
@@ -195,7 +203,7 @@
       return;
     }
     if (event.altKey || isTyping(event.target) || movesSlider(event)) return;
-    if (starting && key !== 'g' && key !== '?') return;
+    if (starting && key !== 'g' && key !== 'k' && key !== '?') return;
     const tool = TOOLS.find((t) => t.key.toLowerCase() === key);
     const terrain = TERRAIN_KEYS.find((t) => t.key === key);
     if (tool) editor.setTool(tool.id);
@@ -203,6 +211,7 @@
     else if (key === '#') editor.brushSize = editor.brushSize === 1 ? 3 : 1;
     else if (key === '?') dialog = 'help';
     else if (key === 'g') generate();
+    else if (key === 'k') openMap();
     else if (key === '0') canvas?.fit();
     else if (key === '+' || key === '=') canvas?.zoomBy(1.25);
     else if (key === '-') canvas?.zoomBy(0.8);
@@ -296,6 +305,13 @@
           disabled: starting,
           run: save,
         },
+        map: {
+          name: 'Karte verschieben',
+          title: 'Karte unter dem Rahmen verschieben (K)',
+          icon: 'map',
+          disabled: false,
+          run: openMap,
+        },
         generate: {
           name: 'Generieren',
           title: 'Plan aus echter Landschaft generieren (G)',
@@ -328,6 +344,7 @@
     startBlank: () => (starting = false),
     generate,
     showExamples: () => (dialog = 'example'),
+    openMap,
     openFile: () => fileInput.click(),
     zoomBy: (factor) => canvas?.zoomBy(factor),
     fit: () => canvas?.fit(),
@@ -387,6 +404,8 @@
   <EarlierDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'example'}
   <ExampleDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'map'}
+  <MapMode {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'generate'}
   <GenerateDialog {editor} place={wantedPlace} onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}

@@ -281,6 +281,7 @@
   function apply(): void {
     if (!result) return;
     editor.replace({ ...result.plan, title: title.trim() }, 'Plan generieren');
+    editor.markPristine();
     editor.filePlan = null;
     editor.notify('Dein Plan ist da. Du kannst jetzt alles von Hand ändern.');
     onclose();

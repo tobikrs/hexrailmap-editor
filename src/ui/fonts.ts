@@ -12,11 +12,12 @@ export const FONT_FACES: Record<FontName, { weight: string; style: string }> = {
   italic: { weight: '400', style: 'italic' },
 };
 
-export async function registerFonts(): Promise<void> {
+/** `set`: auch die Schriften eines Workers. */
+export async function registerFonts(set: FontFaceSet = document.fonts): Promise<void> {
   await Promise.all(
     (Object.keys(FONT_URLS) as FontName[]).map(async (name) => {
       const face = new FontFace('Fira Sans', `url(${FONT_URLS[name]})`, FONT_FACES[name]);
-      document.fonts.add(await face.load());
+      set.add(await face.load());
     }),
   );
 }

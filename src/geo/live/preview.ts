@@ -18,7 +18,8 @@ export interface View extends BlockRange {
 }
 
 export type LiveMessage =
-  | { type: 'block'; lattice: string; block: Block }
+  /** `ms`: Rechenzeit des Blocks; `null`, wenn er aus dem Speicher kommt. */
+  | { type: 'block'; lattice: string; block: Block; ms: number | null }
   | {
       type: 'state';
       lattice: string;
@@ -41,6 +42,8 @@ interface Level {
   map: LiveMap;
   /** Blöcke, die der Empfänger schon hat. */
   sent: Set<string>;
+  /** Bisherige Rechenzeit je Block, auch über vergebliche Anläufe; `null`, sobald er fertig war. */
+  spent: Map<string, number | null>;
 }
 
 export class Preview {
@@ -107,10 +110,15 @@ export class Preview {
     for (const block of open) level.map.request(block);
     let missing = open.length;
     for (const id of open) {
+      const key = blockKey(id);
+      const before = level.spent.get(key);
+      const began = performance.now();
       const block = level.map.block(id);
+      const ms = before === null ? null : (before ?? 0) + performance.now() - began;
+      level.spent.set(key, block ? null : ms);
       if (!block) continue;
-      this.#input.send({ type: 'block', lattice: view.lattice.id, block });
-      level.sent.add(blockKey(id));
+      this.#input.send({ type: 'block', lattice: view.lattice.id, block, ms });
+      level.sent.add(key);
       missing--;
       // Zwischen zwei Blöcken neue Nachrichten annehmen.
       await breathe();
@@ -132,7 +140,7 @@ export class Preview {
       wanted.lands ? this.#input.lands() : null,
       wanted.rivers ? (this.#input.rivers ?? listedRivers)() : null,
     ]);
-    const level = { map: new LiveMap(lattice, this.tiles, { lands, rivers }), sent: new Set<string>() };
+    const level: Level = { map: new LiveMap(lattice, this.tiles, { lands, rivers }), sent: new Set(), spent: new Map() };
     this.#levels.set(lattice.id, level);
     if (this.#levels.size > KEEP_LEVELS) this.#levels.delete(this.#levels.keys().next().value!);
     return level;

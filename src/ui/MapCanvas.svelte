@@ -22,6 +22,7 @@
   import { startDrag } from './pointer.ts';
   import { aimsAtPoint, previewField, previewPoint, type Preview } from './preview.ts';
   import type { Anchor, Insets } from './shell.ts';
+  import { spreadFactor, wheelSource, type WheelSource } from './wheel.ts';
 
   interface Props {
     editor: Editor;
@@ -214,27 +215,17 @@
     hoverField = null;
   }
 
-  let wheelMode: 'zoom' | 'pan' = 'pan';
-  let wheelTime = 0;
+  let wheel: WheelSource = { mouse: false, time: 0 };
 
-  /**
-   * Mausrad zoomt, Wischen auf dem Trackpad verschiebt, Spreizen (Strg + Rad) zoomt.
-   * Ein Mausrad meldet ganze Rasten (Vielfache von 120) ohne seitlichen Anteil.
-   */
+  /** Mausrad zoomt, Wischen auf dem Trackpad verschiebt, Spreizen (Strg + Rad) zoomt. */
   function onwheel(event: WheelEvent): void {
     event.preventDefault();
     const box = svg.getBoundingClientRect();
     const at = { x: event.clientX - box.left, y: event.clientY - box.top };
-    if (event.timeStamp - wheelTime > 250) {
-      const notches = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
-      const mouse =
-        event.deltaMode !== 0 || (event.deltaX === 0 && notches !== 0 && notches % 120 === 0);
-      wheelMode = mouse ? 'zoom' : 'pan';
-    }
-    wheelTime = event.timeStamp;
+    wheel = wheelSource(event, event.timeStamp, wheel);
     if (event.ctrlKey || event.metaKey) {
-      zoomBy(Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * 0.01), at);
-    } else if (wheelMode === 'zoom' && !event.shiftKey) {
+      zoomBy(spreadFactor(event.deltaY), at);
+    } else if (wheel.mouse && !event.shiftKey) {
       zoomBy(event.deltaY < 0 ? 1.18 : 1 / 1.18, at);
     } else if (event.shiftKey && event.deltaX === 0) {
       panBy(event.deltaY, 0);
