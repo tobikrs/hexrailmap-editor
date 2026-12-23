@@ -22,6 +22,9 @@ const ATTEMPTS = [
   [2, Infinity],
 ] as const;
 
+/** Mindestabstand rund um Inselorte an einer Fähre. */
+const ISLAND_SPACING = 2;
+
 /** Inselgröße in Feldern, bis zu der ein Ort auch auf ein übernächstes Feld rücken darf. */
 const SMALL_ISLAND = 3;
 
@@ -111,7 +114,8 @@ export interface Special {
 
 /**
  * Wählt nach Bedeutung mit Mindestabstand. `required` (etwa Inselorte an einer Fähre) kommt zuerst
- * und darf enger stehen, `specials` halten ihre Felder und Namen frei.
+ * und darf enger stehen, `specials` halten ihre Felder und Namen frei. Einen wichtigeren Ort hält ein
+ * Inselort nur auf `ISLAND_SPACING` fern, sonst verdrängte ein Inselchen im Hafen etwa Helsinki.
  */
 export function chooseTowns(
   board: Board,
@@ -127,12 +131,15 @@ export function chooseTowns(
     const add = (spot: Spot, apart: number) => {
       const { name } = spot.settlement;
       if (chosen.length === count || names.has(name)) return;
-      if (chosen.some((c) => fieldsApart(board, c.field, spot.field) < apart)) return;
+      const near = (c: Spot) =>
+        fieldsApart(board, c.field, spot.field) <
+        (required.includes(c) && spot.value > c.value ? ISLAND_SPACING : apart);
+      if (chosen.some(near)) return;
       if (specials.some((s) => fieldsApart(board, s.field, spot.field) < 2)) return;
       names.add(name);
       chosen.push(spot);
     };
-    for (const spot of required) add(spot, 2);
+    for (const spot of required) add(spot, ISLAND_SPACING);
     for (const spot of spots.slice(0, pool * count)) add(spot, spacing);
     if (chosen.length > best.length) best = chosen;
     if (best.length >= count) break;

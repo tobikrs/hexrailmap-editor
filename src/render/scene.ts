@@ -326,17 +326,21 @@ export function placeSymbol(
 }
 
 const labels = (names: readonly PlacedLabel[], style: MapStyle): Shape[] =>
-  names.flatMap((label) =>
-    label.lines.map((text, i): Shape => ({
-      type: 'text',
+  names.flatMap((label) => {
+    const lines = label.lines.map((text, i) => ({
+      type: 'text' as const,
       x: label.x,
       y: label.y + i * label.size * 1.02,
       text,
       size: label.size,
       font: label.font,
       fill: style.ink,
-      anchor: 'middle',
-      halo: { color: style.halo, width: 0.55 },
-    })),
-  );
+      anchor: 'middle' as const,
+    }));
+    return [
+      ...lines.map((line) => ({ ...line, halo: { color: style.halo, width: 0.55 } })),
+      // Der Saum um die Umlautpunkte einer Zeile verdeckt sonst den Fuß der Zeile darüber.
+      ...lines.slice(0, -1),
+    ];
+  });
 

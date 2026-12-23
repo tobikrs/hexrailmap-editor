@@ -8,7 +8,7 @@ import { createBoard, fieldDistances, groupFields } from '../../src/geo/generate
 import { buildCourses } from '../../src/geo/generate/courses.ts';
 import { chooseHills, MAX_HILL_GROUP } from '../../src/geo/generate/hills.ts';
 import { generatePlan } from '../../src/geo/generate/index.ts';
-import { shareNumbers, type Spot } from '../../src/geo/generate/places.ts';
+import { chooseTowns, shareNumbers, type Spot } from '../../src/geo/generate/places.ts';
 import { buildRaster } from '../../src/geo/generate/raster.ts';
 import { layRivers } from '../../src/geo/generate/rivers.ts';
 import { DEFAULT_OPTIONS, type GeoData, type Waterway } from '../../src/geo/generate/types.ts';
@@ -223,6 +223,26 @@ test('Zahl der Nummern richtet sich nach Rang und Abstand zur nächsten Stadt', 
   expect(share([['A', 4], ['B', 5], ['C', 8]])).toEqual(['A 2', 'B 2', 'C 2']);
   expect(share(['A', 'B', 'C', 'D', 'E'].map((name) => [name, 7]))).toEqual([]);
   expect(share([])).toEqual([]);
+});
+
+test('Ein Inselort an einer Fähre verdrängt keinen wichtigeren Ort', () => {
+  const board = createBoard(20, 20);
+  const spot = (name: string, col: number, row: number, value: number): Spot => ({
+    settlement: { name, kind: 'town', rank: 5, detail: 0, capital: false, at: { x: 0, y: 0 } },
+    field: row * 20 + col,
+    value,
+  });
+  const island = spot('Insel', 10, 10, 30);
+  const all = [
+    spot('Hauptstadt', 8, 10, 160),
+    spot('Direkt daneben', 11, 10, 90),
+    island,
+    spot('Unwichtiger', 12, 10, 20),
+    spot('Fern', 2, 2, 10),
+    spot('Auch fern', 17, 17, 10),
+  ];
+  const names = chooseTowns(board, all, 4, [island]).map((s) => s.settlement.name);
+  expect(names).toEqual(['Insel', 'Hauptstadt', 'Fern', 'Auch fern']);
 });
 
 test('andere Plangrößen und leere Gegenden brechen nicht', () => {

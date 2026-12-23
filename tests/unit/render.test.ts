@@ -98,6 +98,14 @@ test('Namen stehen in Großbuchstaben, ß wird zu ẞ', () => {
   expect(mapName(' Großenhude an der Hölle')).toBe('GROẞENHUDE AN DER HÖLLE');
 });
 
+test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => {
+  const place = { ...plan.places[0]!, field: '1,1', name: 'Straßenbahn-Museum Äußere Höhe' };
+  const texts = buildScene({ ...createPlan(3, 3), places: [place] }).filter((s) => s.type === 'text');
+  expect(texts.filter((t) => t.halo).map((t) => t.text)).toEqual(['STRAẞENBAHN-MUSEUM', 'ÄUẞERE HÖHE']);
+  const lastHalo = texts.findLastIndex((t) => t.halo);
+  expect(texts.slice(lastHalo + 1).map((t) => t.text)).toEqual(['STRAẞENBAHN-MUSEUM']);
+});
+
 test('Fluss und Grenze auf derselben Kante laufen nebeneinander', () => {
   const abroad = paintTerrain([{ col: 3, row: 3 }], 'abroad').apply(createPlan(7, 7));
   const edge = fieldEdge(3, 3, 1);
