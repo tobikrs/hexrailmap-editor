@@ -1,0 +1,189 @@
+# Architektur
+
+Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so ist, steht in [`entscheidungen.md`](entscheidungen.md), was das Tool können soll, in [`anforderungen.md`](anforderungen.md).
+
+## Grundsätze
+
+- **Ein Zeichenweg für Bildschirm und Papier.** `render/scene.ts` erzeugt aus dem Plan Formen in Millimetern, `svg.ts` und `pdf.ts` geben sie nur aus. Der Druck sieht deshalb aus wie der Editor.
+- **Der Plan ist unveränderlich.** Jede Änderung ist ein Befehl und ein Schritt zum Rückgängigmachen.
+- **`core`, `render` und `geo` kennen weder Svelte noch Browser** und laufen in Node. Netzabrufe kommen über `Services` von außen.
+- **Kein Zufall im Generator:** gleiche Daten und Einstellungen ergeben denselben Plan.
+
+## Raster (`core/hex.ts`)
+
+- Felder stehen mit der Spitze nach oben, ungerade Reihen sind um ein halbes Feld nach rechts versetzt.
+- Jedes Feld, jede Ecke und jede Kante hat genau einen Schlüssel: Feld `"spalte,zeile"` ab 0, Ecke `"x,y"` auf einem ganzzahligen Gitter, Kante `"ecke|ecke"`.
+- `fieldCenter`, `vertexPoint` und `edgeMidpoint` geben Millimeter ab der linken oberen Planecke, `fieldAt`, `vertexAt` und `edgeAt` rechnen zurück.
+- `edgeNet` liefert das Netz der Kanten, `netPath` den besten Weg darauf, `shortestPath` ist die allgemeine Suche.
+
+## Plan (`core/plan.ts`)
+
+- **Gelände** liegt zeilenweise in `terrain`, Index `row * cols + col`.
+- **Flüsse** (`rivers`) liegen nur zwischen zwei Landfeldern des Plans, nie am Wasser und nie am äußeren Rand. Eine Mündung endet an einer Ecke, die ein Wasserfeld berührt.
+- **Grenzen** (`borders`) sind ebenfalls eine Kantenmenge, auch am Kartenrand. `landAreas` in `ferries.ts` lässt das Streckennetz nicht über sie.
+- **Häfen** gibt es genau an Fährenden ohne Ort; sie entstehen und verschwinden automatisch.
+- **Fähren** mit leerem `path` sind unterbrochen (`brokenFerries`). Sie heilen von selbst, sobald wieder ein Weg über Wasser besteht.
+- **Ortsarten:** `town`, `special` und `dot`. Stadtpunkte (`dot`) spielen nicht mit; wer über `plan.places` rechnet, filtert mit `inGame`.
+- **Kartenrand** (`rim.ts`): Die angeschnittenen Felder gehören nicht zum Spiel. `terrainAt` bleibt außerhalb des Plans `undefined`, deshalb sehen Regeln, Prüfung und Fähren den Rand nicht. `surfaceAt` liefert sein Gelände, `Plan.rim` enthält nur Abweichungen vom automatischen Zustand.
+- **Bezug zur Erde:** `geo` (Mittelpunkt, Meter je Feld) und `sources` (Quellenangaben) stehen in jedem erzeugten Plan.
+
+### Nummern
+
+- `Place.numbers` ist aufsteigend, leer heißt ohne Nummer. Orte tragen höchstens drei der 36 Nummern 11–66, Sonderziele eine von S1–S6 (`maxNumbers`, `numbersFor`).
+- `numberOwners(plan, art)` ordnet jeder Nummer ihren Ort zu. Doppelte verdeckt es; wer sie prüfen will, zählt über `Place.numbers`.
+- `addNumber` nimmt eine vergebene Nummer dem anderen Ort weg, `changeNumber` und `removeNumber` ändern und entfernen. `updatePlace` ändert nur Name und Art.
+- `numberPlaces(places, wanted?)` nummeriert nach Gegenden, `wanted` nennt die Anzahl je Ort.
+
+### Befehle und Verlauf
+
+- `editor.run(command)` führt einen Befehl aus. Einen ganzen Plan setzt `editor.replace(plan, text)`, ein einziger Rückgängig-Schritt; dabei werden Flüsse am Wasser entfernt, Fähren geführt und Häfen angelegt.
+
+### Prüfung (`core/check.ts`)
+
+`checkPlan(plan)` liefert Befunde `{ severity, text, target? }`, Fehler zuerst. `editor.jumpTo(target)` wählt die Stelle aus und rückt sie ins Bild.
+
+- **Fehler:** fehlende oder doppelte Nummern, Ort im Wasser, unerreichbarer Ort, Fähre ohne Wasserverbindung.
+- **Warnungen:** Ort ohne Nummer oder Namen, fehlende Sonderziele, Orte direkt nebeneinander, doppelte Fähre.
+
+## Plandatei (`core/file.ts`)
+
+JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird immer das neueste Format.
+
+| Format | Änderung | Beim Öffnen |
+| --- | --- | --- |
+| 4 | `borders` statt Gelände „Ausland“ | aktuell |
+| 3 | `"numbers":[25,26]` statt `"number":25` | wird umgewandelt (`abroad.ts`) |
+| 2 | eine Nummer je Ort | wird umgewandelt |
+| 1 | anders ausgerichtete Felder | wird abgelehnt |
+
+Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“.
+
+## Zeichnen und Druck (`src/render/`)
+
+- **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
+- **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
+- **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplement` das Beiblatt.
+- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten.
+- **`pdf.ts`**: `renderPdf` läuft auch in Node. `ui/export.ts` lädt Schriften und PDF-Bibliothek erst beim Export.
+- **Maße:** Feld 12,0 mm, verkleinert auf zwei A4-Blätter 11,3 mm. Die Kontrollstrecke misst immer 100 mm. `tests/unit/print.test.ts` misst nach.
+
+## Kartendaten (`src/geo/`)
+
+- **`load.ts`** lädt, was der Generator braucht. Die Adresse der Vektorkacheln enthält einen Datumsstand, deshalb immer über das TileJSON holen.
+- **`mercator.ts`** rechnet zwischen Welt und Planmillimetern. `nominalKm` rechnet die Feldbreite auf 50° Breite um; Regeln je Maßstab richten sich danach und ändern sich beim Verschieben nicht.
+- **`large-rivers.json`** ist die Flussliste nach Rang aus Natural Earth, gepackt 210 KB. Sie wird erst ab 9 km je Feld geladen und entsteht mit `node scripts/flussliste.ts <Ordner>`.
+- **`names.ts`** wählt deutsche oder lateinische Namen, **`sources.ts`** die Quellenangaben, **`search.ts`** fragt Photon.
+
+| Zweck | Quelle |
+| --- | --- |
+| Gewässer, Flüsse, Orte, Fährlinien, Hintergrundkarte | OpenFreeMap (OpenStreetMap) |
+| Höhen | Terrain Tiles auf AWS (Terrarium-PNG) |
+| Ortssuche | Photon, nur beim Absenden der Suche |
+| Länderflächen | `world-atlas` (Natural Earth), fest eingebaut |
+| Große Flüsse | Natural Earth, fest eingebaut |
+
+## Generator (`src/geo/generate/`)
+
+`generatePlan(data, options, given)` liefert `{ plan, stats, notes }`. `stats` und die fertigen Hinweise in `notes` werden nicht gespeichert.
+
+**Reihenfolge:** Wasser, Hügel, Flüsse, Grenzen und Rand, Fähren, Orte mit Sonderzielen und Nummern. Fähren kommen vor den Orten, weil Inseln ohne Verbindung keine Orte bekommen.
+
+- **`given`** übernimmt feststehende Teile unverändert: `coast`, `hills`, `rivers`. `riversInland` macht breite Flüsse immer zu Binnenwasser. So gleicht der fertige Plan der Vorschau.
+- **Hügel** (`hills.ts`): `HillMap` rechnet auf einem beliebig großen Raster, `hillsOnBoard` wendet sie auf den Plan an.
+- **Flüsse** (`rivers.ts`, `corners.ts`): ab 9 km je Feld aus der Liste nach Rang, darunter aus den Kacheln.
+- **Ausland:** Der Generator rechnet intern mit Auslandsfeldern (`Ground`), `withAbroadAsBorders` macht daraus Grenzen.
+- **Sonderziele mit Heimatland** (`countries.ts`, `places.ts`): `borderFields` sammelt die Grenzfelder je Nachbarland, `mainCities` die wichtigste Stadt, `neighbourSpecials` wählt aus.
+
+## Live-Rechnung (`src/geo/live/`)
+
+Rechnet Gelände, Flüsse und Grenzen in Blöcken von 8 × 8 Feldern, gedacht für den geplanten Kartenmodus. Noch nutzt sie keine Oberfläche. Spalten und Zeilen sind überall Eingabe.
+
+| Modul | Aufgabe |
+| --- | --- |
+| `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `frameAt`) |
+| `lands.ts`, `coast.ts`, `river-net.ts` | Landmassen, Küstenregel, Flüsse nah dran |
+| `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
+| `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen, Grenzen und Landmassen |
+| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt |
+| `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
+| `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
+
+**Ablauf:** `Preview.show({ lattice, from, to })` liefert Blöcke, `planPart` schneidet daraus den Plan, `loadPlanData` und `finishPlan` machen ihn fertig.
+
+**Beim Verschieben springt nichts.** Das Raster ist an der Welt verankert, ein Block hängt nur von Zoomstufe und Ort ab, nie vom Ausschnitt. Braucht eine Regel etwas von weiter weg, bleibt der Block offen, bis die Kachel da ist. Er erscheint später, aber nie falsch.
+
+**Küste ab 9 km je Feld: Land geht vor Meer.** Was über Land verbunden ist, bleibt verbunden. Jedes Land ab einem Viertel Feld bekommt ein Feld, Inseln ab 0,6 Feldern. Stoßen getrennte Landmassen aneinander, wird das schwächere Feld Meer. Alle Schwellen stehen oben in `coast.ts`.
+
+**Flüsse unter 9 km je Feld:** In Städten wechselt ein Fluss oft den Namen. `river-net.ts` verbindet die Stücke, schließt kurze Lücken und führt Hauptflüsse durch Wasserflächen weiter, damit Städte erkennbar bleiben.
+
+**Hinweise für die Nutzung:**
+
+- `Block.borders` nicht zeichnen: Die Linien enthalten alle Grenzen und weichen vom fertigen Plan ab.
+- `loadPlanData` lädt keine Höhen. In `planSources` trotzdem `elevation: true` angeben, denn die Hügel stammen daraus.
+- Die Nachricht `state` nennt in `error` den Grund eines Fehlers, in `missing` die offenen Blöcke.
+
+## Oberfläche (`src/ui/`)
+
+- **`editor.svelte.ts`** hält den Zustand, `App.svelte` Tastenkürzel und Dialoge (`dialog`), `layouts/Lotse.svelte` die Anordnung. Neuer Dialog: Muster `NewPlanDialog.svelte`.
+- **`tools.ts`** und **`preview.ts`**: neue Werkzeuge an beiden Stellen ergänzen. `previewPoint` und `previewField` sagen, was ein Klick träfe, `nextStep` liefert den Text für den nächsten Schritt.
+- **`pointer.ts`**: Fluss und Grenze teilen sich Zeichnen, Vorschau und Radierer (`LINES`). `eraseTarget` entscheidet für Radierer und Vorschau gemeinsam.
+- **`tokens.css`** enthält alle Farben, Schriftgrößen und Abstände, `app.css` die gemeinsamen Formen. Komponenten verwenden nur diese Werte.
+- **`storage.ts`** sichert laufend im Browser. Verdrängte Pläne liegen unter „Frühere Pläne“, höchstens zehn. Beim Schließen der Seite schreibt die App in den `localStorage`, weil IndexedDB dann nicht mehr fertig wird.
+- **Startansicht** nur ohne Sicherung. Eine unlesbare Sicherung führt zu einer Meldung.
+
+## Tests und Skripte
+
+Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e -- start`. Importe von TypeScript-Dateien tragen die Endung `.ts`.
+
+- **Browsertests:** `startApp()` in `tests/e2e/helper.ts` startet Entwicklungsserver und Chromium, `errors` sammelt Konsolenfehler. `tests/e2e/map.ts` rechnet Planmaße in Bildschirmpunkte um und liest den gespeicherten Plan. Screenshots landen in `tests/e2e/screenshots/`.
+- **WebGL ohne Grafikkarte** braucht die Schalter in `CHROMIUM_ARGS`.
+- **`beispiel-format2` und `beispiel-format3`** in `tests/fixtures/` sind alte Plandateien. Nicht neu erzeugen, sie prüfen die Umwandlung.
+- **Gespeicherte Kartendaten** in `tests/fixtures/` sind zusammen höchstens 10 MB groß.
+
+| Befehl | Zweck |
+| --- | --- |
+| `node scripts/referenz.ts` | Referenzpläne neben der echten Karte in `referenz/`, dazu Kennzahlen; auch `breite,länge,meterJeFeld[,spalten,zeilen]`, `--zahlen`, `--neu` |
+| `node scripts/vorschau.ts` | Live-Rechnung in vier Gegenden: Zeit je Block, Abweichungen, Bild neben dem fertigen Plan; auch `breite,länge,kmJeFeld[,spalten,zeilen]` und `--zahlen` |
+| `node scripts/testkacheln.ts` | gespeicherte Kartendaten neu bauen, mit `--vorschau` nur die der Live-Rechnung |
+| `node scripts/beispielplan.ts` | gemeinsamen Testplan neu erzeugen |
+| `node scripts/beispiele.ts` | Beispielpläne und PDFs neu erzeugen, nötig nach Änderungen am Kartenstil |
+
+## Bekannte Schwächen
+
+### Editor
+
+- Ein bestehender Plan lässt sich nicht vergrößern oder beschneiden.
+- Die Zeichenfläche lässt sich nicht mit der Tastatur bedienen, alles andere schon.
+- Zwei Fenster teilen sich eine Sicherung, der zuletzt geänderte Plan gewinnt, mit Meldung.
+- Auf sehr großen Plänen reagiert das Malen träge: je Mausbewegung rund 0,05 s beim Standardplan, 0,44 s bei 120 × 80 Feldern (Chromium ohne Grafikkarte).
+- Wird eine Grenze im Spielfeld radiert, bleiben ihre blassen Stücke am Kartenrand stehen.
+- Die Befunde der Prüfung sind nicht auf der Karte markiert.
+- Nicht geprüft: Touchgeräte, Vorleseprogramme, andere Browser als Chromium. Zoomen mit zwei Fingern fehlt.
+
+### Druck
+
+- Ein Probedruck auf Papier steht aus.
+- Die Schrift kennt Latein, Griechisch und Kyrillisch. Anderes erscheint im PDF als Kästchen.
+- Schnittkanten können durch Ortsnamen laufen.
+- PNG-Dateien enthalten keine Angabe zur Druckgröße. Zum Drucken ist das PDF gedacht.
+
+### Generator
+
+- Die App hängt von kostenlosen Diensten ohne Zusage ab: OpenFreeMap, Höhenkacheln auf AWS, Photon.
+- Höchstens 8 Fähren je Plan. In Inselgegenden bleiben kleine Inseln ohne Ort und Fähre.
+- Schmale Seen bekommen absichtlich ein Feld, das sie nicht zur Hälfte füllen. In der Schweiz stimmen deshalb nur 50 % der Wasserfelder mit der echten Fläche überein.
+- Die Bedeutung einer Stadt stammt aus dem Rang in den Kartendaten, nicht aus Einwohnerzahlen.
+- Hauptstädte im Ausschnitt zählen mit, auch im nicht gemeinten Land. Wer nur ein Land meint, grenzt das Ausland ab.
+- Ist nur ein kleines Land die Heimat, reicht der Platz nicht für 36 Nummern und sechs Sonderziele. Dialog und Prüfung melden das.
+- In umstrittenen Gebieten folgt die Zuordnung den Länderflächen von Natural Earth. Mit Israel als Heimat steht Jerusalem deshalb für die Palästinensischen Gebiete. Von Hand umbenennen oder „Nachbarländer selbst“ wählen.
+- Einzelne Namen bleiben fremdsprachig, wenn OpenStreetMap keinen deutschen kennt.
+- Am Planrand kennt die Hügelregel nur das Gelände im Plan. Flüsse der Liste folgen der nächsten Feldecke und wirken etwas eckig.
+
+### Live-Rechnung
+
+- Unter 9 km je Feld glättet der fertige Plan die Küste nach dem Ausschnitt. Bis zu 2,6 % der Felder wechseln deshalb beim Anhalten, dazu einzelne Flusskanten am Wasser.
+- Ein Block braucht im Median 2 bis 11 ms, am längsten im Hochgebirge. Einzelne Küstenblöcke brauchen bis rund 100 ms.
+- Ein Heimatland kennt die Vorschau noch nicht. Im fertigen Plan weichen damit Grenzen und Hügel ab.
+- Die Regler für Hügel und Flüsse wirken noch nicht, gerechnet wird mit 100 %.
+- In dünn besiedelten Gegenden bleiben einige Nummern frei, weil weniger Kacheln nachgeladen werden als im Dialog.
+- Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.

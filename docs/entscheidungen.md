@@ -1,6 +1,6 @@
 # Entscheidungen
 
-Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan.md).
+Während der Umsetzung getroffen, gegliedert nach Arbeitsabschnitten. Die Vorgaben stehen in [`anforderungen.md`](anforderungen.md), der heutige Aufbau in [`architektur.md`](architektur.md).
 
 ## Etappe 0
 

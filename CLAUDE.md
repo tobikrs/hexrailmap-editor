@@ -10,7 +10,7 @@ Dokumentation wird auf Deutsch geschrieben.
 
 ## Stand
 
-Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele. Design-Durchgang der Oberfläche und unabhängige Abnahme sind erledigt. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md), Anleitung für den Nutzer: [`README.md`](README.md).
+Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele sind fertig, ebenso die Rechnung für den geplanten Kartenmodus (noch ohne Oberfläche). Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
 
 ## Aufbau
 
@@ -52,7 +52,7 @@ Privates Repository `dampfross-map-editor`. Es entstand am 23.12.2026 aus dem Or
 
 ## Sitzungen, Agenten, Modelle
 
-Kurzfassung aus [`docs/plan.md`](docs/plan.md). Gespart wird zuerst am Kontext und Denkaufwand, dann am Modell; die Abnahme bleibt gleich.
+Gespart wird zuerst am Kontext und Denkaufwand, dann am Modell; die Abnahme bleibt gleich.
 
 - Neue Sitzung an Etappengrenzen, beim Themenwechsel oder über rund 150.000 Tokens, nie mitten in einer Fehlersuche. Es schreibt immer nur eine.
 - Agenten nur für viel Lesen mit knapper Antwort (Haiku) oder abgegrenzte, testbare Module ab etwa 15 Schritten (Sonnet). Keine parallelen Teams.
@@ -62,10 +62,17 @@ Kurzfassung aus [`docs/plan.md`](docs/plan.md). Gespart wird zuerst am Kontext u
 ## Dokumente
 
 - [`docs/anforderungen.md`](docs/anforderungen.md): was das Tool können soll. Vor jeder Planung oder Umsetzung lesen.
-- [`docs/offene-fragen.md`](docs/offene-fragen.md): noch nicht entschiedene Punkte. Nicht stillschweigend selbst festlegen; Entscheidungen dort bzw. in den Anforderungen nachtragen.
-- [`docs/plan.md`](docs/plan.md): freigegebener Plan mit Etappen und verbindlichen Regeln.
-- [`docs/fortschritt.md`](docs/fortschritt.md): erledigte Etappen, Eigenheiten, offene Punkte.
-- [`docs/entscheidungen.md`](docs/entscheidungen.md): selbst getroffene Entscheidungen.
+- [`docs/architektur.md`](docs/architektur.md): Schnittstellen, Regeln im Modell, Skripte, bekannte Schwächen. Bei Änderungen am Code mitpflegen.
+- [`docs/entscheidungen.md`](docs/entscheidungen.md): getroffene Entscheidungen mit Begründung.
+
+## Planungsdokumente
+
+**Pläne, Fortschritt, offene Fragen und Notizen werden nie eingecheckt.** Sie liegen außerhalb dieses Repositorys in `~/dev/games/dampfross/planung/`, Einstieg ist die `README.md` dort.
+
+- Vor der Arbeit an einer Etappe den zugehörigen Plan lesen, danach dort den Fortschritt nachtragen. Der Ordner gilt für alle Worktrees gemeinsam.
+- Was dauerhaft gilt, kommt hierher: Schnittstellen und Schwächen nach `docs/architektur.md`, Entscheidungen nach `docs/entscheidungen.md`.
+- Offene Punkte nicht stillschweigend selbst festlegen, sondern in `offene-fragen.md` nachtragen.
+- In eingecheckten Dateien und Commit-Texten stehen keine Namen, wörtlichen Zitate oder Angaben zu Konten, Tarifen und Kosten. Statt eines Namens „Nutzer“ schreiben.
 
 ## Alter Prototyp
 

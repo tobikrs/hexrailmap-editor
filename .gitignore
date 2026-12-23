@@ -8,3 +8,10 @@ dist/
 .claude/worktrees/
 tests/e2e/screenshots/
 referenz/
+
+# Planungsdokumente liegen außerhalb des Repositorys, siehe CLAUDE.md
+planung/
+docs/plan*.md
+docs/fortschritt*.md
+docs/offene-fragen*.md
+docs/live-kartenmodus*.md

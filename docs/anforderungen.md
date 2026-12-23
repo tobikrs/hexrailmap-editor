@@ -8,7 +8,7 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 - Felder bekommen die verschiedenen Flächentypen (Gelände): Flachland, Hügel, Meer, See.
 - Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
 - Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
-- Spielpläne im Quer- und im Hochformat, beide füllen ein A3-Blatt (geplant, siehe [`plan-hochformat.md`](plan-hochformat.md)).
+- Spielpläne im Quer- und im Hochformat, beide füllen ein A3-Blatt (Hochformat geplant).
 - Orte tragen die Würfelnummern 11–66, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
 - Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
 - Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
@@ -41,5 +41,5 @@ Ganz wesentlich: Das Editierte muss sich exportieren und gut ausdrucken lassen.
 
 Ergänzt am 23.12.2026; vorher war Ausland ein Gelände.
 
-- Die Auslandsgrenze ist eine Linie, die auf den Kanten gezogen und dargestellt wird wie ein Fluss (vom Nutzer gewünscht: Das Gelände „Ausland“ sah in der Auswahl aus wie eine Stadt).
-- Ob eine Linie Bedingungen erfüllen muss, um als Grenze zu gelten, hat der Nutzer offen gelassen. Umgesetzt ist die Fassung ohne Bedingungen.
+- Die Auslandsgrenze ist eine Linie, die auf den Kanten gezogen und dargestellt wird wie ein Fluss. Als Gelände sah Ausland in der Auswahl aus wie eine Stadt.
+- Eine Linie muss keine Bedingungen erfüllen, um als Grenze zu gelten.
