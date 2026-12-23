@@ -6,6 +6,7 @@
   "rows": 24,
   "geo": {"lat":53.72,"lon":8,"metersPerField":6000},
   "sources": ["OpenFreeMap © OpenMapTiles Data from OpenStreetMap","Höhen: Mapzen/Tilezen Terrain Tiles; EU-DEM: Copernicus data and information funded by the European Union; ETOPO1: U.S. National Oceanic and Atmospheric Administration; 3DEP, GMTED2010 und SRTM: U.S. Geological Survey"],
+  "settings": {"hillDensity":1,"riverDensity":1,"numbers":36,"dots":true,"home":null,"neighbours":"cities"},
   "terrain": [
     "MMMMMMMMMMMMMMMMMMMMMMMMMMFFFFFF",
     "MMMMMMMMMMMMMMFMMMMMMMMMMFFFFFFF",

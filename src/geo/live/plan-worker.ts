@@ -5,7 +5,7 @@
  */
 import type { Plan } from '../../core/plan.ts';
 import { countriesIn } from '../borders.ts';
-import type { GenerateOptions } from '../generate/types.ts';
+import { planSettings, type GenerateOptions } from '../generate/types.ts';
 import type { Stats } from '../generate/index.ts';
 import { GeoLoadError, type Services } from '../load.ts';
 import { planSources } from '../sources.ts';
@@ -52,7 +52,7 @@ export async function makePlan(
   const { lat, lon, metersPerField } = frame;
   // Die Hügel stammen aus den Höhen der Vorschau, auch wenn hier keine mehr geladen werden.
   const sources = planSources(frame, { elevation: true, borders: home !== null });
-  return { plan: { ...plan, geo: { lat, lon, metersPerField }, sources }, notes, stats };
+  return { plan: { ...plan, geo: { lat, lon, metersPerField }, sources, settings: planSettings(options) }, notes, stats };
 }
 
 export interface PlanPort<Image> {

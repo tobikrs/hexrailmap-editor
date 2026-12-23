@@ -10,7 +10,7 @@ import { checkPlan } from '../src/core/check.ts';
 import { serializePlan } from '../src/core/file.ts';
 import { countriesIn } from '../src/geo/borders.ts';
 import { generatePlan } from '../src/geo/generate/index.ts';
-import { DEFAULT_OPTIONS } from '../src/geo/generate/types.ts';
+import { DEFAULT_OPTIONS, planSettings } from '../src/geo/generate/types.ts';
 import { loadGeoData } from '../src/geo/load.ts';
 import { planSources } from '../src/geo/sources.ts';
 import { renderPdf } from '../src/render/pdf.ts';
@@ -43,15 +43,17 @@ for (const example of examples) {
   if (example.home && !homeland) throw new Error(`Land nicht im Ausschnitt: ${example.home}`);
   const home = homeland ? [homeland.id] : null;
   const data = await loadGeoData(example, cachedServices(`${root}referenz/kacheln/`), { countries, home });
+  const options = { ...DEFAULT_OPTIONS, home };
   const { plan: made, stats, notes } = generatePlan(
     { ...data, countries: home ? countries : [] },
-    { ...DEFAULT_OPTIONS, home },
+    options,
   );
   const plan = {
     ...made,
     title: example.title,
     geo: { lat: example.lat, lon: example.lon, metersPerField: example.metersPerField },
     sources: planSources(example, { elevation: true, borders: Boolean(home) }),
+    settings: planSettings(options),
   };
   const pages = buildPages(plan, { paper: 'A3', fit: false, supplement: true });
   await writeFile(`${output}${example.id}.dampfross.json`, serializePlan(plan));

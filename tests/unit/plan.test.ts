@@ -315,6 +315,33 @@ describe('Plandatei', () => {
     expect(serializePlan(parsePlan(fixture))).toBe(fixture);
   });
 
+  const settings = { hillDensity: 0.5, riverDensity: 2, numbers: 20, dots: false, home: ['756'], neighbours: 'countries' as const };
+
+  test('Die Einstellungen stehen mit in der Datei', () => {
+    const plan: Plan = { ...parsePlan(fixture), settings };
+    expect(parsePlan(serializePlan(plan))).toEqual(plan);
+    expect(parsePlan(serializePlan({ ...plan, settings: { ...settings, home: null } })).settings?.home).toBeNull();
+    // Ohne den Eintrag, wie in älteren Dateien, bleibt es dabei.
+    expect(parsePlan(fixture)).not.toHaveProperty('settings');
+    expect(serializePlan(parsePlan(fixture))).not.toContain('"settings"');
+  });
+
+  test.each([
+    { ...settings, hillDensity: 3 },
+    { ...settings, riverDensity: '1' },
+    { ...settings, numbers: 37 },
+    { ...settings, numbers: 1.5 },
+    { ...settings, dots: 'ja' },
+    { ...settings, home: [756] },
+    { ...settings, neighbours: 'beide' },
+    { hillDensity: 1 },
+    'alle',
+    null,
+  ])('Unsinnige Einstellungen werden abgelehnt (%#)', (broken) => {
+    const text = JSON.stringify({ ...JSON.parse(serializePlan(createPlan(4, 3))), settings: broken });
+    expect(() => parsePlan(text)).toThrow(/Einstellungen/);
+  });
+
   test('Format 2 wird verlustfrei umgewandelt', () => {
     const raw = JSON.parse(oldFixture) as Record<string, unknown> & { places: Record<string, unknown>[] };
     expect(raw['version']).toBe(2);

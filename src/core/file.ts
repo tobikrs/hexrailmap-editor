@@ -23,6 +23,7 @@ import {
   type Place,
   type PlaceKind,
   type Plan,
+  type PlanSettings,
   type Terrain,
 } from './plan.ts';
 import { canCarryBorder, inRim } from './rim.ts';
@@ -65,6 +66,7 @@ export function serializePlan(plan: Plan): string {
     rows: plan.rows,
     ...(plan.geo && { geo: plan.geo }),
     ...(plan.sources && { sources: plan.sources }),
+    ...(plan.settings && { settings: plan.settings }),
   };
   const lists = {
     terrain,
@@ -165,6 +167,7 @@ export function parsePlan(text: string): Plan {
     }),
     ...readGeo(data['geo']),
     ...readSources(data['sources']),
+    ...readSettings(data['settings']),
   };
   const plan = version < BORDERS_VERSION ? withAbroadAsBorders(base, ground, rim) : base;
   const rivers = list(data, 'rivers', 'Flüsse').map((r) => readRiver(r, plan));
@@ -315,6 +318,29 @@ function readSources(value: unknown): { sources?: string[] } {
     fail('Die Quellenangaben der Datei sind ungültig.');
   }
   return { sources: value };
+}
+
+/** Fehlt der Eintrag, war der Plan gezeichnet oder ist älter; er lässt sich trotzdem öffnen. */
+function readSettings(value: unknown): { settings?: PlanSettings } {
+  if (value === undefined) return {};
+  if (isObject(value)) {
+    const { hillDensity, riverDensity, numbers, dots, home, neighbours } = value;
+    const density = (d: unknown): d is number => typeof d === 'number' && d >= 0 && d <= 2;
+    if (
+      density(hillDensity) &&
+      density(riverDensity) &&
+      typeof numbers === 'number' &&
+      Number.isInteger(numbers) &&
+      numbers >= 0 &&
+      numbers <= numbersFor('town').length &&
+      typeof dots === 'boolean' &&
+      (home === null || (Array.isArray(home) && home.every((id) => typeof id === 'string'))) &&
+      (neighbours === 'cities' || neighbours === 'countries')
+    ) {
+      return { settings: { hillDensity, riverDensity, numbers, dots, home, neighbours } };
+    }
+  }
+  return fail('Die Einstellungen der Datei sind ungültig.');
 }
 
 /** Dateiname ohne Zeichen, die Windows ablehnt. */
