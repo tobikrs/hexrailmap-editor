@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
 import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
-import { FIXTURE, newPlan, savedPlan, showPlaces, toScreen } from './map.ts';
+import { FIXTURE, fileMenu, newPlan, savedPlan, showPlaces, toScreen } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
@@ -100,6 +100,27 @@ test('Mausrad zoomt zum Zeiger, Leertaste schiebt, 0 passt ein', async () => {
   const fitted = await toScreen(page, p);
   expect(Math.hypot(fitted.x - before.x, fitted.y - before.y)).toBeLessThan(1);
   expect((await savedPlan(page)).terrain.every((t) => t === 'land')).toBe(true);
+});
+
+test('Menü und Dialog mit der Tastatur bedienen', async () => {
+  const { page } = app;
+  const menu = page.getByRole('button', { name: 'Datei', exact: true });
+  await menu.focus();
+  await press('ArrowDown');
+  await page.getByRole('menuitem', { name: 'Neuer Plan' }).waitFor();
+  await page.waitForTimeout(100);
+  await press('ArrowUp');
+  const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim());
+  expect(await focused()).toBe('Beispiel öffnen');
+  await press('Escape');
+  expect(await page.getByRole('menu').count()).toBe(0);
+  expect(await focused()).toBe('Datei');
+
+  await fileMenu(page, 'Neuer Plan');
+  await page.keyboard.type('Probe');
+  expect(await page.getByLabel('Titel', { exact: true }).inputValue()).toBe('Probe');
+  await press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
 test('Übersicht der Tastenkürzel, keine Konsolenfehler', async () => {

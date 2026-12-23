@@ -266,7 +266,7 @@
   };
 </script>
 
-<Dialog title="Aus echter Landschaft generieren" width="80rem" {onclose}>
+<Dialog title="Aus echter Landschaft generieren" width="92rem" {onclose}>
   <div class="columns">
     <div class="settings">
       {#if !data}
@@ -506,7 +506,7 @@
   }
   .map {
     position: relative;
-    height: min(46rem, calc(100vh - 10.5rem));
+    height: min(52rem, calc(100vh - 10.5rem));
     overflow: hidden;
     background: var(--desk);
   }

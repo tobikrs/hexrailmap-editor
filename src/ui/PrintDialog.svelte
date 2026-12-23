@@ -108,7 +108,7 @@
   </figure>
 {/snippet}
 
-<Dialog title="Drucken und exportieren" width="76rem" {onclose}>
+<Dialog title="Drucken und exportieren" width="92rem" {onclose}>
   <div class="columns">
     <div class="options">
       <fieldset>
@@ -229,7 +229,7 @@
   }
   .preview {
     display: grid;
-    height: min(46rem, calc(100vh - 8.5rem));
+    height: min(52rem, calc(100vh - 8.5rem));
     overflow: auto;
     background: var(--desk);
   }

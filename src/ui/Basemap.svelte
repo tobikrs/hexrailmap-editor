@@ -63,6 +63,6 @@
   .basemap {
     position: absolute;
     inset: 0;
-    font-size: 12px;
+    font-size: var(--text-s);
   }
 </style>

@@ -73,7 +73,7 @@
   nav {
     padding: var(--s1);
     overflow-y: auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
     font-size: var(--text-s);
   }
   hr {
@@ -119,7 +119,7 @@
   }
   .sizes {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 6fr 5fr;
     margin-top: var(--s1);
   }
   .sizes button {

@@ -119,8 +119,10 @@
   .choices {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    /* Der Abstand lässt die Linienfarbe durch und trennt so in jeder Anordnung. */
+    gap: 1px;
     border: 1px solid var(--line);
-    background: var(--paper);
+    background: var(--line);
   }
   .choices button {
     flex-direction: column;
@@ -131,10 +133,8 @@
     padding: var(--s5);
     border: 0;
     border-radius: 0;
+    background: var(--paper);
     white-space: normal;
-  }
-  .choices button + button {
-    border-left: 1px solid var(--line);
   }
   .choices button:focus-visible {
     outline-offset: -4px;

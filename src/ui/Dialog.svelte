@@ -11,14 +11,22 @@
   let { title, width = '26rem', onclose, children }: Props = $props();
 
   let dialog: HTMLDialogElement;
-  $effect(() => dialog.showModal());
+  let body: HTMLDivElement;
+  let closeButton: HTMLButtonElement;
+  $effect(() => {
+    dialog.showModal();
+    // Muss der Inhalt rollen, bekäme sonst der rollende Bereich den Fokus.
+    const first = body.querySelector<HTMLElement>(':is(input, select, button):not(:disabled)');
+    (first ?? closeButton).focus();
+  });
 </script>
 
-<!-- „Schließen“ steht zuletzt, damit der Fokus beim Öffnen auf dem ersten Feld des Inhalts liegt. -->
+<!-- „Schließen“ steht zuletzt, damit die Tabulatortaste im Inhalt beginnt. -->
 <dialog bind:this={dialog} style:width {onclose} aria-label={title}>
   <h2>{title}</h2>
-  <div class="body">{@render children()}</div>
+  <div class="body" bind:this={body}>{@render children()}</div>
   <button
+    bind:this={closeButton}
     type="button"
     class="quiet icon"
     aria-label="Schließen"

@@ -163,7 +163,7 @@
       event.preventDefault();
       return;
     }
-    if (event.altKey || isTyping(event.target)) return;
+    if (event.altKey || isTyping(event.target) || movesSlider(event)) return;
     if (starting && key !== 'g' && key !== '?') return;
     const tool = TOOLS.find((t) => t.key.toLowerCase() === key);
     const terrain = TERRAIN_KEYS.find((t) => t.key === key);
@@ -192,7 +192,10 @@
   }
 
   const isTyping = (target: EventTarget | null): boolean =>
-    target instanceof Element && target.matches('input, select, textarea');
+    target instanceof Element && target.matches('input:not([type=range]), select, textarea');
+  /** Diese Tasten braucht der Regler „Echte Karte“ selbst. */
+  const movesSlider = (event: KeyboardEvent): boolean =>
+    event.key.startsWith('Arrow') && event.target instanceof Element && event.target.matches('[type=range]');
 </script>
 
 <svelte:window
@@ -414,8 +417,8 @@
   }
   /* Sieht wie eine Überschrift aus und wird erst beim Zeigen zum Feld. */
   header .title {
-    flex: 0 1 17rem;
-    min-width: 8rem;
+    flex: 100 1 8rem;
+    max-width: 17rem;
     border-color: transparent;
     background: none;
     text-overflow: ellipsis;
@@ -496,7 +499,7 @@
     place-items: center;
     border: 2px dashed var(--line-strong);
     border-radius: var(--radius);
-    background: rgb(255 255 255 / 0.85);
+    background: var(--veil);
     font-size: var(--text-l);
     pointer-events: none;
   }
