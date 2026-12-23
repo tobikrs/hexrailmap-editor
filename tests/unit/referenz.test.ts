@@ -1,0 +1,179 @@
+/** Generator an den fünf Referenzgegenden mit gespeicherten Kartendaten, ohne Netz. */
+import { readFileSync } from 'node:fs';
+import fontkit from '@pdf-lib/fontkit';
+import { describe, expect, test } from 'vitest';
+import { cacheName, offlineServices, readBundle } from '../../scripts/node-services.ts';
+import { REGIONS } from '../../scripts/referenzgegenden.ts';
+import { replacePlan } from '../../src/core/commands.ts';
+import { brokenFerries } from '../../src/core/ferries.ts';
+import { parsePlan, serializePlan } from '../../src/core/file.ts';
+import { edgeVertices } from '../../src/core/hex.ts';
+import { createPlan, terrainOf, type Plan } from '../../src/core/plan.ts';
+import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
+import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
+import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
+import { loadGeoData, TILEJSON_URL } from '../../src/geo/load.ts';
+
+const font = fontkit.create(
+  readFileSync(
+    new URL('../../node_modules/@expo-google-fonts/fira-sans/700Bold/FiraSans_700Bold.ttf', import.meta.url),
+  ),
+);
+const atlas = JSON.parse(
+  readFileSync(new URL('../../node_modules/world-atlas/countries-10m.json', import.meta.url), 'utf8'),
+) as WorldAtlas;
+
+const loaded = new Map<string, Promise<GeoData>>();
+function dataOf(id: string): Promise<GeoData> {
+  let data = loaded.get(id);
+  if (!data) {
+    const region = REGIONS.find((r) => r.id === id)!;
+    const path = new URL(`../fixtures/${id}.kacheln.gz`, import.meta.url).pathname;
+    data = readBundle(path).then((files) =>
+      loadGeoData(region, offlineServices(files), { countries: countriesIn(atlas, region) }),
+    );
+    loaded.set(id, data);
+  }
+  return data;
+}
+const generate = async (id: string, options: Partial<GenerateOptions> = {}): Promise<Generated> =>
+  generatePlan(await dataOf(id), { ...DEFAULT_OPTIONS, ...options });
+
+const names = (plan: Plan) => plan.places.map((p) => p.name);
+
+/** Zahl der Kanten je zusammenhängendem Flussnetz. */
+function riverSizes(plan: Plan): number[] {
+  const parent = new Map<string, string>();
+  const root = (v: string): string => {
+    const p = parent.get(v) ?? v;
+    return p === v ? v : root(p);
+  };
+  for (const edge of plan.rivers) {
+    const [a, b] = edgeVertices(edge);
+    parent.set(root(a), root(b));
+  }
+  const sizes = new Map<string, number>();
+  for (const edge of plan.rivers) {
+    const r = root(edgeVertices(edge)[0]);
+    sizes.set(r, (sizes.get(r) ?? 0) + 1);
+  }
+  return [...sizes.values()];
+}
+
+describe.each(REGIONS)('$title', ({ id }) => {
+  test('hält die Mindestwerte ein', async () => {
+    const { plan, stats, notes } = await generate(id);
+    expect(plan.terrain).toHaveLength(32 * 24);
+    expect(stats.towns === 36 || notes.length > 0).toBe(true);
+    expect(stats.towns).toBe(36);
+    expect(stats.specials).toBe(6);
+    expect(stats.unreachable).toBe(0);
+    expect(stats.hillShare).toBeGreaterThanOrEqual(0.1);
+    expect(stats.hillShare).toBeLessThanOrEqual(0.35);
+    // Die Höchstgröße gilt bis auf ein aufgefülltes Loch.
+    expect(stats.largestHillGroup).toBeLessThanOrEqual(17);
+    expect(stats.coastMatch).toBeGreaterThanOrEqual(0.95);
+    expect(stats.mouths.missed).toEqual([]);
+    expect(Math.min(...riverSizes(plan))).toBeGreaterThanOrEqual(2);
+  });
+
+  test('ist im Editor unverändert gültig', async () => {
+    const { plan } = await generate(id);
+    const settled = replacePlan(plan).apply(createPlan(3, 3));
+    expect(settled.rivers.size).toBe(plan.rivers.size);
+    expect(brokenFerries(settled)).toEqual([]);
+    expect(parsePlan(serializePlan(settled))).toEqual(settled);
+
+    const towns = plan.places.filter((p) => p.kind === 'town').map((p) => p.number);
+    expect(new Set(towns).size).toBe(towns.length);
+    expect(new Set(plan.places.map((p) => p.field)).size).toBe(plan.places.length);
+    for (const p of plan.places) expect(['land', 'hill']).toContain(terrainOf(plan, p.field));
+  });
+
+  test('schreibt nur Namen, die die Schrift enthält', async () => {
+    const { plan } = await generate(id);
+    const chars = [...new Set(names(plan).join('').toUpperCase())];
+    expect(chars.filter((char) => !font.hasGlyphForCodePoint(char.codePointAt(0)!))).toEqual([]);
+  });
+});
+
+test('gleiche Eingaben ergeben denselben Plan', async () => {
+  const [a, b] = await Promise.all([generate('nordsee'), generate('nordsee')]);
+  expect(serializePlan(a.plan)).toBe(serializePlan(b.plan));
+});
+
+test('Wasserfelder stimmen, wo es offenes Wasser gibt', async () => {
+  for (const id of ['hamburg', 'nordsee', 'israel']) {
+    expect((await generate(id)).stats.waterMatch).toBeGreaterThanOrEqual(0.85);
+  }
+  // Schweiz: Schmale Seen bekommen ein Feld, auch wenn sie es nicht zur Hälfte füllen.
+  const { plan, stats } = await generate('schweiz');
+  expect(stats.waterFields).toBeGreaterThanOrEqual(10);
+  expect(plan.terrain.filter((t) => t === 'sea')).toHaveLength(0);
+});
+
+test('Nordseeküste: Inseln mit Fähre und Ort', async () => {
+  const { plan } = await generate('nordsee');
+  expect(plan.ferries.length).toBeGreaterThanOrEqual(1);
+  expect(plan.ferries.length).toBeLessThanOrEqual(8);
+  expect(names(plan)).toEqual(expect.arrayContaining(['Borkum', 'Helgoland', 'Emden']));
+});
+
+test('Bekannte Flüsse und Orte sind dabei', async () => {
+  const [hamburg, sachsen, schweiz, israel] = await Promise.all(
+    ['hamburg', 'saechsische-schweiz', 'schweiz', 'israel'].map((id) => generate(id)),
+  );
+  expect(hamburg!.stats.rivers).toEqual(expect.arrayContaining(['Elbe', 'Alster', 'Bille']));
+  expect(names(hamburg!.plan)).toEqual(expect.arrayContaining(['Wandsbek', 'Harburg']));
+  expect(sachsen!.stats.rivers).toEqual(expect.arrayContaining(['Elbe', 'Kirnitzsch']));
+  expect(names(sachsen!.plan)).toEqual(expect.arrayContaining(['Pirna', 'Dresden', 'Aussig']));
+  expect(schweiz!.stats.rivers).toEqual(expect.arrayContaining(['Rhein', 'Aare', 'Rhone']));
+  expect(names(schweiz!.plan)).toEqual(expect.arrayContaining(['Bern', 'Zürich', 'Mailand']));
+  expect(israel!.stats.rivers).toContain('Jordan');
+  expect(names(israel!.plan)).toEqual(expect.arrayContaining(['Jerusalem', 'Tel Aviv', 'Kairo']));
+});
+
+test('Regler wirken', async () => {
+  const [flat, hilly, dry, wet, few] = await Promise.all([
+    generate('schweiz', { hillShare: 0 }),
+    generate('schweiz', { hillShare: 0.35 }),
+    generate('schweiz', { riverDensity: 0 }),
+    generate('schweiz', { riverDensity: 2 }),
+    generate('schweiz', { towns: 12, specials: false }),
+  ]);
+  expect(flat!.stats.hillShare).toBe(0);
+  expect(hilly!.stats.hillShare).toBeGreaterThan(0.3);
+  expect(dry!.stats.riverEdges).toBe(0);
+  expect(wet!.stats.riverEdges).toBeGreaterThan(200);
+  expect(few!.plan.places).toHaveLength(12);
+});
+
+test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
+  const region = REGIONS.find((r) => r.id === 'schweiz')!;
+  const home = countriesIn(atlas, region).find((c) => c.name === 'Schweiz')!.id;
+  const { plan, stats } = await generate('schweiz', { home: [home] });
+  const abroad = plan.terrain.filter((t) => t === 'abroad').length;
+  expect(abroad).toBeGreaterThan(300);
+  expect(stats.unreachable).toBe(0);
+  expect(names(plan)).toContain('Bern');
+  for (const p of plan.places) expect(terrainOf(plan, p.field)).not.toBe('abroad');
+  expect((await generate('schweiz')).plan.terrain).not.toContain('abroad');
+});
+
+test('ohne Höhendaten entsteht ein Plan ohne Hügel mit Hinweis', async () => {
+  const data = await dataOf('israel');
+  const { stats, notes } = generatePlan({ ...data, elevation: null }, DEFAULT_OPTIONS);
+  expect(stats.hillShare).toBe(0);
+  expect(notes.join()).toMatch(/Höhendaten/);
+});
+
+test('Ladefehler werden verständlich gemeldet, Abbruch beendet das Laden', async () => {
+  const region = REGIONS[0]!;
+  await expect(loadGeoData(region, offlineServices(new Map()))).rejects.toThrow(/Internetverbindung/);
+  const broken = new Map([[cacheName(TILEJSON_URL), new TextEncoder().encode('kaputt')]]);
+  await expect(loadGeoData(region, offlineServices(broken))).rejects.toThrow(/OpenFreeMap/);
+  const signal = AbortSignal.abort();
+  await expect(loadGeoData(region, offlineServices(new Map()), { signal })).rejects.toThrow(
+    expect.objectContaining({ name: 'AbortError' }),
+  );
+});

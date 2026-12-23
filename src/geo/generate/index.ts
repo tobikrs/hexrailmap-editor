@@ -1,0 +1,234 @@
+/**
+ * Erzeugt aus Geodaten einen Spielplan. Reine Rechnung ohne Netz, Browser und Zufall:
+ * Gleiche Daten und Einstellungen ergeben denselben Plan.
+ */
+import type { Point } from '../../core/hex.ts';
+import { numberPlaces } from '../../core/numbering.ts';
+import { canBuildOn, createPlan, isWater, type Plan, type Terrain } from '../../core/plan.ts';
+import { SPECIAL_NUMBERS } from '../../core/rules.ts';
+import { createBoard, groupFields, indexAt } from './board.ts';
+import { buildCourses } from './courses.ts';
+import { chooseFerries } from './ferries.ts';
+import { adjustedShare, chooseHills, hillScores, measureRelief } from './hills.ts';
+import {
+  addSpecials,
+  chooseSpecials,
+  chooseTowns,
+  findSpots,
+  toPlaces,
+  type Special,
+  type Spot,
+} from './places.ts';
+import { buildRaster, cellAt, CELL, countryOfFields, LAKE, OCEAN } from './raster.ts';
+import { layRivers, type Mouths } from './rivers.ts';
+import type { GenerateOptions, GeoData } from './types.ts';
+import { shapeCoast } from './water.ts';
+
+export interface Stats {
+  landFields: number;
+  waterFields: number;
+  /** Anteil der Felder, deren Wasser oder Land der Mehrheit der echten Fläche entspricht. */
+  coastMatch: number;
+  /** Anteil der Wasserfelder, die laut Daten mindestens zur Hälfte Wasser sind. */
+  waterMatch: number;
+  hillShare: number;
+  hillGroups: number;
+  largestHillGroup: number;
+  rivers: string[];
+  riverEdges: number;
+  mouths: Mouths;
+  towns: number;
+  specials: number;
+  ferries: number;
+  /** Orte, die weder über Land noch per Fähre erreichbar sind. */
+  unreachable: number;
+}
+
+export interface Generated {
+  plan: Plan;
+  stats: Stats;
+  /** Hinweise für den Nutzer, etwa warum es weniger Orte sind. */
+  notes: string[];
+}
+
+export function generatePlan(data: GeoData, options: GenerateOptions): Generated {
+  const { cols, rows, metersPerField } = data;
+  const board = createBoard(cols, rows);
+  const raster = buildRaster(cols, rows, data.water);
+  const notes: string[] = [];
+
+  const inhabited = data.settlements
+    .filter((s) => s.kind !== 'island' && s.kind !== 'neighbourhood')
+    .map((s) => cellAt(raster, s.at))
+    .filter((cell) => cell >= 0);
+  const coast = shapeCoast(board, raster, inhabited);
+  const country = countryOfFields(raster, board.size, data.countries);
+  fillCountries(board.near, country);
+  const { home } = options;
+  const isAbroad = (f: number) =>
+    home !== null && country[f] !== null && !home.includes(country[f]!);
+
+  // Größere Orte liegen meist im Tal; dort soll möglichst kein Hügel stehen.
+  const settled = new Set(
+    data.settlements
+      .filter((s) => s.kind === 'city' || s.kind === 'town')
+      .map((s) => indexAt(board, s.at)),
+  );
+  let hills = new Set<number>();
+  if (data.elevation && options.hillShare > 0) {
+    const relief = measureRelief(board, raster, data.elevation);
+    const scores = hillScores(board, relief).map((s, f) => s - (settled.has(f) ? 0.7 : 0));
+    const share = adjustedShare(options.hillShare, relief, metersPerField);
+    hills = chooseHills(board, scores, (f) => !isWater(coast.terrain[f]) && !isAbroad(f), share);
+  }
+  const terrain = coast.terrain.map((t, f): Terrain =>
+    isWater(t) ? t : isAbroad(f) ? 'abroad' : hills.has(f) ? 'hill' : 'land',
+  );
+
+  const nearWater = (p: Point, distance: number): boolean => {
+    const reach = Math.ceil(distance / CELL);
+    const cell = cellAt(raster, p);
+    if (cell < 0) return false;
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (Math.hypot(dx, dy) > reach) continue;
+        const kind = raster.water[cell + dy * raster.width + dx];
+        if (kind === OCEAN || kind === LAKE) return true;
+      }
+    }
+    return false;
+  };
+  const rivers = layRivers({
+    board,
+    terrain,
+    courses: buildCourses(data.waterways),
+    density: options.riverDensity,
+    country,
+    nearWater,
+  });
+
+  let plan: Plan = { ...createPlan(cols, rows), terrain, rivers: rivers.edges };
+  const buildable = (f: number) => canBuildOn(terrain[f]);
+  const allSpots = findSpots(board, coast, data.settlements, buildable, metersPerField);
+  if (options.ferries) {
+    const worth = new Float64Array(board.size);
+    for (const spot of allSpots) worth[spot.field] = Math.max(worth[spot.field]!, spot.value);
+    plan = {
+      ...plan,
+      ferries: chooseFerries({
+        board,
+        coast,
+        plan,
+        lines: data.ferries,
+        worth: (fields) => Math.max(0, ...fields.map((f) => worth[f]!)),
+      }),
+    };
+  }
+
+  const reachable = reachableFields(plan);
+  const spots = findSpots(
+    board,
+    coast,
+    data.settlements,
+    (f) => reachable.has(f),
+    metersPerField,
+  );
+  const isShore = (f: number) => board.near[f]!.some((n) => isWater(terrain[n]));
+  let specials: Special[] = options.specials
+    ? chooseSpecials(board, data.settlements, (f) => reachable.has(f), SPECIAL_NUMBERS.length)
+    : [];
+  // Eine Fähre soll auf der Insel auch einen Ort erreichen.
+  const { of: massOf } = groupFields(board, buildable);
+  const mainland = largest(massOf);
+  const islanders = new Map<number, Spot>();
+  for (const spot of spots) {
+    const mass = massOf[spot.field]!;
+    if (mass !== mainland && !islanders.has(mass)) islanders.set(mass, spot);
+  }
+  const towns = chooseTowns(board, spots, options.towns, [...islanders.values()], specials);
+  if (options.specials) {
+    specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
+  }
+  plan = { ...plan, places: numberPlaces(toPlaces(board, towns, specials)) };
+
+  if (towns.length < options.towns) {
+    notes.push(
+      reachable.size < options.towns * 5
+        ? `Nur ${towns.length} statt ${options.towns} Orte: Auf dem Plan ist zu wenig zusammenhängendes Land.`
+        : `Nur ${towns.length} statt ${options.towns} Orte: Die Kartendaten nennen hier nicht mehr.`,
+    );
+  }
+  if (!data.elevation && options.hillShare > 0) {
+    notes.push('Ohne Hügel, weil keine Höhendaten vorliegen.');
+  }
+
+  const land = terrain.filter((t) => t === 'land' || t === 'hill').length;
+  const wet = coast.terrain.map(isWater);
+  const agree = (f: number) => wet[f] === coast.waterShare[f]! >= 0.5;
+  const waterFields = wet.filter(Boolean).length;
+  const groups = groupFields(board, (f) => hills.has(f)).groups.map((g) => g.length);
+  return {
+    plan,
+    notes,
+    stats: {
+      landFields: land,
+      waterFields,
+      coastMatch: wet.filter((_, f) => agree(f)).length / board.size,
+      waterMatch: waterFields ? wet.filter((w, f) => w && agree(f)).length / waterFields : 1,
+      hillShare: land ? hills.size / land : 0,
+      hillGroups: groups.length,
+      largestHillGroup: Math.max(0, ...groups),
+      rivers: rivers.names,
+      riverEdges: rivers.edges.size,
+      mouths: rivers.mouths,
+      towns: towns.length,
+      specials: specials.length,
+      ferries: plan.ferries.length,
+      unreachable: plan.places.filter((p) => {
+        const [col, row] = p.field.split(',').map(Number) as [number, number];
+        return !reachable.has(row * cols + col);
+      }).length,
+    },
+  };
+
+  /** Alle Felder, die über Land und Fähren mit der größten Landmasse verbunden sind. */
+  function reachableFields(p: Plan): Set<number> {
+    const { of, groups: masses } = groupFields(board, (f) => canBuildOn(p.terrain[f]));
+    const index = (key: string) => {
+      const [col, row] = key.split(',').map(Number) as [number, number];
+      return row * cols + col;
+    };
+    const joined = new Set([
+      masses.reduce((best, m, i) => (m.length > (masses[best]?.length ?? 0) ? i : best), 0),
+    ]);
+    for (let grown = true; grown; ) {
+      grown = false;
+      for (const ferry of p.ferries) {
+        const [a, b] = [of[index(ferry.from)]!, of[index(ferry.to)]!];
+        if (joined.has(a) === joined.has(b)) continue;
+        joined.add(a).add(b);
+        grown = true;
+      }
+    }
+    return new Set([...joined].flatMap((m) => masses[m] ?? []));
+  }
+}
+
+/** Häufigste Gruppennummer. */
+function largest(groups: Int32Array): number {
+  const count = new Map<number, number>();
+  for (const g of groups) if (g >= 0) count.set(g, (count.get(g) ?? 0) + 1);
+  return [...count].reduce((best, entry) => (entry[1] > best[1] ? entry : best), [-1, 0])[0];
+}
+
+/** Küstenfelder, die die gröberen Ländergrenzen nicht abdecken, gehören zum nächsten Land. */
+function fillCountries(near: readonly (readonly number[])[], country: (string | null)[]): void {
+  const queue = country.flatMap((c, f) => (c === null ? [] : [f]));
+  for (const field of queue) {
+    for (const n of near[field]!) {
+      if (country[n] !== null) continue;
+      country[n] = country[field]!;
+      queue.push(n);
+    }
+  }
+}

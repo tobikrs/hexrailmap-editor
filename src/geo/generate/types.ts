@@ -1,0 +1,98 @@
+import type { Point } from '../../core/hex.ts';
+import type { Rect } from '../mercator.ts';
+
+/** Geodaten eines Ausschnitts. Alle Koordinaten in Planmillimetern, auch außerhalb des Plans. */
+export interface GeoData {
+  cols: number;
+  rows: number;
+  /** Breite eines Feldes in der Natur. */
+  metersPerField: number;
+  water: WaterShape[];
+  waterways: Waterway[];
+  settlements: Settlement[];
+  /** Verlauf echter Fährlinien, an Kachelgrenzen geteilt. */
+  ferries: Point[][];
+  elevation: ElevationGrid | null;
+  countries: Country[];
+}
+
+export type WaterKind = 'ocean' | 'lake' | 'river';
+
+export interface WaterShape {
+  kind: WaterKind;
+  rings: Point[][];
+  /** Nur dieser Bereich (die Kachel) gilt; daneben wiederholt sich der Rand der Nachbarkachel. */
+  clip: Rect;
+}
+
+export interface Waterway {
+  name: string;
+  kind: 'river' | 'canal' | 'stream';
+  /** Führt nur zeitweise Wasser. */
+  intermittent: boolean;
+  points: Point[];
+}
+
+export type SettlementKind =
+  | 'city'
+  | 'town'
+  | 'village'
+  | 'hamlet'
+  | 'suburb'
+  | 'quarter'
+  | 'neighbourhood'
+  | 'island';
+
+export interface Settlement {
+  name: string;
+  kind: SettlementKind;
+  /** Rang aus den Kartendaten, 1 = sehr wichtig. */
+  rank: number;
+  /**
+   * Ab welcher Detailstufe er erscheint: 0 = Hauptzoomstufe, -3 = drei Stufen gröber. Dazu kommt
+   * 0..1 für die Reihenfolge in der Kachel, denn dort stehen größere Orte vorn.
+   */
+  detail: number;
+  capital: boolean;
+  at: Point;
+}
+
+/** Höhen in Metern auf einem regelmäßigen Gitter; `left`/`top` ist die Mitte des ersten Punkts. */
+export interface ElevationGrid {
+  left: number;
+  top: number;
+  step: number;
+  width: number;
+  height: number;
+  data: Float32Array;
+}
+
+export interface Country {
+  /** ISO-Ziffern oder der Name, wenn das Gebiet keinen Code hat. */
+  id: string;
+  name: string;
+  /** Je Polygon: Außenring und Löcher. */
+  polygons: Point[][][];
+}
+
+export interface GenerateOptions {
+  /** Anteil der Hügel an den Landfeldern, 0..0.4. */
+  hillShare: number;
+  /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
+  riverDensity: number;
+  /** Gewünschte Zahl der Orte, höchstens 36. */
+  towns: number;
+  ferries: boolean;
+  specials: boolean;
+  /** Heimatländer (`Country.id`). `null`: kein Ausland. */
+  home: readonly string[] | null;
+}
+
+export const DEFAULT_OPTIONS: GenerateOptions = {
+  hillShare: 0.22,
+  riverDensity: 1,
+  towns: 36,
+  ferries: true,
+  specials: true,
+  home: null,
+};

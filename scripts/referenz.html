@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Referenzkarten</title>
+    <style>
+      body {
+        margin: 0;
+        display: flex;
+        gap: 8px;
+        background: #fff;
+      }
+      #plan,
+      #map {
+        width: 960px;
+        height: 623px;
+      }
+      #plan svg {
+        width: 100%;
+        height: 100%;
+        font-family: 'Fira Sans', sans-serif;
+      }
+      .maplibregl-ctrl {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="plan"></div>
+    <div id="map"></div>
+    <script type="module">
+      import '/src/ui/fonts.ts';
+      import { createBasemap, setMapView } from '/src/ui/basemap.ts';
+      const box = document.getElementById('map');
+      const map = createBasemap(box, { interactive: false });
+      window.show = async (svg, rect) => {
+        document.getElementById('plan').innerHTML = svg;
+        const width = rect.right - rect.left;
+        const height = rect.bottom - rect.top;
+        box.style.height = `${(960 * height) / width}px`;
+        map.resize();
+        setMapView(
+          map,
+          { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 },
+          width / 960,
+        );
+        await document.fonts.ready;
+        await new Promise((done) => (map.loaded() ? done() : map.once('idle', done)));
+      };
+      window.ready = true;
+    </script>
+  </body>
+</html>
