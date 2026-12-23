@@ -4,10 +4,9 @@ Spielpläne für Dampfross (Railway Rivals) zeichnen, aus echter Geografie erzeu
 
 ## Starten
 
-Voraussetzung: Node 26.
+Voraussetzung: Node 26. Im Ordner dieses Repositorys:
 
 ```bash
-cd map-editor
 npm install
 npm run dev
 ```

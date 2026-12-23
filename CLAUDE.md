@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von Hand im Editor oder automatisch erzeugt aus der echten Landschaft eines Ortes, mit druckbarem Export.
 
+Dokumentation wird auf Deutsch geschrieben.
+
 ## Stand
 
 Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele. Design-Durchgang der Oberfläche und unabhängige Abnahme sind erledigt. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md), Anleitung für den Nutzer: [`README.md`](README.md).
@@ -38,6 +40,15 @@ npm run test:live # Prüfung gegen die echten Kartendienste, braucht Netz
 npm run build     # Build nach dist/
 npm run verify    # alles nacheinander, vor jedem Commit
 ```
+
+## GitHub
+
+Privates Repository `dampfross-map-editor`. Es entstand am 23.12.2026 aus dem Ordner `map-editor/` eines größeren lokalen Repositorys; die Commits wurden dabei umgerechnet und haben neue Kennungen.
+
+- **`main` auf GitHub ist immer der aktuelle, geprüfte Stand.** Wer `main` ändert, lädt es sofort hoch.
+- **Features entstehen auf `ai/<thema>` und bleiben lokal, bis die Etappe fertig ist.** Dann Branch hochladen und PR anlegen: bereit zum Review, wenn `npm run verify` grün ist und die Doku stimmt, sonst als Entwurf mit einer Liste, was fehlt.
+- **Zusammenführen entscheidet der Nutzer.** Kein Force-Push, keine Branches löschen, Sichtbarkeit nicht ändern.
+- **Vor jedem Hochladen** auf Geheimnisse, private Daten und große Dateien prüfen.
 
 ## Sitzungen, Agenten, Modelle
 
