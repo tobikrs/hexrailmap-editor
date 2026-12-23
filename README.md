@@ -47,6 +47,8 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 
 Die App sichert laufend im Browser. „Speichern“ (`Strg + S`) legt eine Datei `*.dampfross.json` im Download-Ordner ab. Zum Weitergeben und als Sicherung die Datei nehmen: Die Browser-Sicherung verschwindet, wenn die Browserdaten gelöscht werden. „Datei“ > „Datei öffnen“ (`Strg + O`) lädt die Datei wieder, ebenso das Ziehen ins Fenster.
 
+Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan im Editor ohne Rückfrage. Der bisherige geht nicht verloren: „Datei“ > „Frühere Pläne“ zeigt die letzten zehn. Den Editor am besten nur in einem Fenster öffnen, gesichert wird immer nur der letzte Stand.
+
 ### Drucken
 
 1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2. Die Vorschau zeigt die fertigen Seiten.

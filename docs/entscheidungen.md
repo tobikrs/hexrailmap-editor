@@ -97,3 +97,12 @@ Während der Umsetzung selbst getroffen. Die Vorgaben stehen in [`plan.md`](plan
 - **„Leerer Plan“ in der Startansicht legt sofort den Standardplan an.** Andere Größen gibt es über „Datei“ > „Neuer Plan“.
 - **Regler, Kästchen und Auswahlpunkte sind schwarz**, damit das Rot selten bleibt.
 - **Nach einer Fensteränderung wird neu eingepasst**, solange niemand gezoomt oder verschoben hat.
+
+## Abnahme
+
+- **In welchem Land ein Ort liegt**, entscheiden die Länderflächen in seiner Umgebung, aber nur diesseits der genauen Grenzlinien aus den Kartenkacheln. Die Flächen allein sind an Grenzen 1–2 km ungenau und schlügen etwa Passau Österreich zu.
+- **Mit Heimatland wird nachgeladen**, bis 60 inländische Orte zur Wahl stehen, sonst blieben Nummern unvergeben. Nachgeladene Orte bekommen einen Abzug und füllen deshalb vor allem auf, statt etwa Passau zu verdrängen.
+- **Ein Inselort an einer Fähre** hält einen wichtigeren Ort nur zwei Felder auf Abstand, unwichtigere wie bisher bis zu vier.
+- **„Frühere Pläne“ statt Warnabfrage:** Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan weiter ohne Rückfrage. Der bisherige bleibt aber auch nach dem Neuladen erhalten, höchstens zehn, ohne leere Pläne.
+- **Zwei Fenster:** Gesichert wird der letzte Stand, mit Meldung. Der verdrängte kommt zu den früheren Plänen, je Fenster nur einmal. Ein Abgleich beider Pläne wäre für einen einzelnen Nutzer zu viel Aufwand.
+- **Beim Schließen der Seite** schreibt die App in den `localStorage`, weil IndexedDB dann nicht mehr fertig wird. Beim nächsten Start wandert der Stand in die übliche Sicherung.

@@ -8,7 +8,7 @@ Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von 
 
 ## Stand
 
-Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele. Es folgen ein Design-Durchgang der Oberfläche und eine unabhängige Abnahme. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md), Anleitung für den Nutzer: [`README.md`](README.md).
+Alle vier Etappen des Plans sind umgesetzt: Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt und Beispiele. Design-Durchgang der Oberfläche und unabhängige Abnahme sind erledigt. Plan: [`docs/plan.md`](docs/plan.md), Stand und Schnittstellen: [`docs/fortschritt.md`](docs/fortschritt.md), Anleitung für den Nutzer: [`README.md`](README.md).
 
 ## Aufbau
 
