@@ -1,10 +1,15 @@
 /** Jede Oberfläche muss alles können, was der Editor kann, und der Plan übersteht das Wechseln. */
+import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { fieldCenter } from '../../src/core/hex.ts';
+import { parsePlan } from '../../src/core/file.ts';
+import { boardSize, DEFAULT_COLS, DEFAULT_ROWS, fieldCenter, parseField } from '../../src/core/hex.ts';
 import { terrainOf, TERRAIN_NAMES } from '../../src/core/plan.ts';
 import { TERRAIN_KEYS, TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
 import { clickField, FIXTURE, fileMenu, savedPlan, showPlaces, toScreen, VARIANTS } from './map.ts';
+
+const GERMANY = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url).pathname;
+const SIZE = boardSize(DEFAULT_COLS, DEFAULT_ROWS);
 
 let app: App;
 beforeAll(async () => {
@@ -111,7 +116,9 @@ test('Wechseln behält Plan und Verlauf, die Adresse merkt sich die Wahl', async
   for (const { id, name } of VARIANTS) {
     await page.getByRole('radio', { name: new RegExp(`^${name}`) }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe(id);
-    expect(page.url()).toContain(`?ui=${id}`);
+    // Der Standard braucht keine Angabe in der Adresse.
+    if (id === VARIANTS[0]!.id) expect(page.url()).not.toContain('ui=');
+    else expect(page.url()).toContain(`?ui=${id}`);
   }
   await page.keyboard.press('Escape');
   expect(terrainOf(await savedPlan(page), '5,5')).toBe('hill');
@@ -119,10 +126,10 @@ test('Wechseln behält Plan und Verlauf, die Adresse merkt sich die Wahl', async
   expect(terrainOf(await savedPlan(page), '5,5')).toBe('land');
 
   await page.reload();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('d');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('c');
   await button('Oberfläche').click();
   await page.keyboard.press('ArrowDown');
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('z');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.ui)).toBe('d');
   expect(page.url()).not.toContain('ui=');
 });
 
@@ -163,4 +170,48 @@ test('Lotse: Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten
   await page.keyboard.type('magdh');
   await page.keyboard.press('Enter');
   expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Magdheim');
+
+  // Ohne Eingabe stehen die naheliegenden Schritte vorn; Escape zeigt wieder den nächsten Schritt.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('listbox').getByRole('group', { name: 'Als Nächstes' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('schritt').waitFor();
+});
+
+test('Lotse: Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der Auswahl aus', async () => {
+  const { page } = app;
+  await page.goto(app.url);
+  await page.getByTestId('datei').setInputFiles(GERMANY);
+  await page.getByRole('slider', { name: 'Echte Karte' }).waitFor();
+  await page.keyboard.press('b');
+  const board = async () => {
+    const [from, to] = await Promise.all([
+      toScreen(page, { x: 0, y: 0 }),
+      toScreen(page, { x: SIZE.width, y: SIZE.height }),
+    ]);
+    return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+  };
+  const before = await board();
+  expect(parseInt(await page.locator('output').innerText())).toBeGreaterThanOrEqual(80);
+  for (const card of await page.locator('.lotse .card, .lotse .composer').all()) {
+    const box = (await card.boundingBox())!;
+    const apart =
+      box.x + box.width <= before.left || box.x >= before.right || box.y + box.height <= before.top || box.y >= before.bottom;
+    expect([await card.innerText(), apart]).toEqual([expect.any(String), true]);
+  }
+
+  await page.keyboard.press('v');
+  const panel = page.getByRole('complementary', { name: 'Eigenschaften' });
+  const plan = parsePlan(await readFile(GERMANY, 'utf8'));
+  const places = [...plan.places].sort((a, b) => parseField(a.field).col - parseField(b.field).col);
+  for (const place of [places[0]!, places.at(-1)!]) {
+    const { col, row } = parseField(place.field);
+    await clickField(page, col, row);
+    expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe(place.name);
+    const { x } = await toScreen(page, fieldCenter(col, row));
+    const box = (await panel.boundingBox())!;
+    expect(x < box.x || x > box.x + box.width).toBe(true);
+    expect(await board()).toEqual(before);
+    await page.keyboard.press('Escape');
+  }
 });

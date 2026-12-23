@@ -374,11 +374,13 @@
 />
 <svelte:document onvisibilitychange={() => void (document.hidden && flush())} />
 
-{#snippet map({ inset, onmenu }: MapOptions)}
+{#snippet map({ inset, margin, cover, onmenu }: MapOptions)}
   <MapCanvas
     bind:this={canvas}
     {editor}
     inset={{ top: 0, right: 0, bottom: 0, left: 0, ...inset }}
+    {margin}
+    {cover}
     {onmenu}
     bind:hoverField
     bind:preview
@@ -412,5 +414,5 @@
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}
-  <HelpDialog onclose={() => (dialog = null)} />
+  <HelpDialog search={layout === 'd'} onclose={() => (dialog = null)} />
 {/if}

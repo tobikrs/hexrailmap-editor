@@ -199,16 +199,15 @@
     background: linear-gradient(#111, #111) 0 50% / 100% 2px no-repeat #ffd800;
   }
   .mark.d {
-    background: #ffffff;
+    background: #dedee6;
   }
   .mark.d::before {
-    inset: 0 0 0 14px;
-    background: #ececf0;
+    inset: 8px 8px 2px;
   }
   .mark.d i {
-    inset: auto auto 3px 2px;
-    width: 10px;
-    height: 6px;
+    inset: 2px 12px auto;
+    width: auto;
+    height: 4px;
     border-radius: 2px;
     background: linear-gradient(90deg, #2f8fe0, #c026a8, #f0933a);
   }

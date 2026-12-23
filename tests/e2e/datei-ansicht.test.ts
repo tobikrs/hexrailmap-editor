@@ -32,7 +32,7 @@ test('Datei öffnen, automatisch sichern, neu laden', async () => {
   await page.getByText('33 Orte, 36 von 36 Nummern vergeben').waitFor();
   expect(await savedPlan(page)).toEqual(before);
   // Mit Sicherung gibt es keine Startansicht.
-  expect(await page.getByRole('heading', { name: 'Womit möchtest du beginnen?' }).count()).toBe(0);
+  expect(await page.getByRole('heading', { name: 'Welche Landschaft wird dein Spielplan?' }).count()).toBe(0);
 });
 
 test('Datei und Browser-Sicherung im alten Format 2 werden übernommen', async () => {

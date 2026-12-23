@@ -18,7 +18,7 @@ Dann im Windows-Browser `http://localhost:5173` öffnen. Beenden mit `Strg + C` 
 
 ### Beginnen
 
-Beim ersten Start stehen drei Wege zur Wahl: „Leerer Plan“, „Aus echter Landschaft“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
+Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echten Karte. Oder einen der drei Wege wählen: „Leerer Plan“, „Aus echter Landschaft“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
 
 ### Ansehen
 
@@ -38,11 +38,14 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 
 - Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
 - Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel und Füllen lässt er sich ändern, der Radierer setzt ihn zurück.
-- Unten links steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
-- Wer einen Ort oder eine Fähre auswählt, bekommt rechts die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
+- Oben in der Mitte steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
+- Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
+- Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
+- Rechts stehen Generieren, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
 - „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.
 - „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
+- Das Symbol daneben wechselt die Oberfläche. Die vier früheren Entwürfe bleiben vorerst zum Vergleich, der Plan bleibt beim Wechseln erhalten.
 
 ### Speichern
 

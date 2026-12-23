@@ -6,12 +6,13 @@ import type { Plan } from '../../src/core/plan.ts';
 
 export const FIXTURE = new URL('../fixtures/beispiel.dampfross.json', import.meta.url).pathname;
 
-/** Oberflächen neben dem Standard, geöffnet mit `?ui=<id>`. */
+/** Alle Oberflächen, geöffnet mit `?ui=<id>`; die erste ist der Standard. */
 export const VARIANTS = [
+  { id: 'd', name: 'Lotse' },
+  { id: 'z', name: 'Zeichentisch' },
   { id: 'a', name: 'Aurora' },
   { id: 'b', name: 'Wabe' },
   { id: 'c', name: 'Abfahrt' },
-  { id: 'd', name: 'Lotse' },
 ];
 
 /** Bildschirmpunkt zu einem Punkt des Plans in Millimetern. */

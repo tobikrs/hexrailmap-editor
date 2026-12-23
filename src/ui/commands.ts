@@ -12,7 +12,7 @@ export interface Command {
   /** Kleiner Zusatz rechts, etwa das Tastenkürzel. */
   note?: string;
   icon: IconName;
-  group: 'Werkzeuge' | 'Gelände' | 'Plan' | 'Ansicht' | 'Orte auf dem Plan' | 'Echte Karte';
+  group: 'Als Nächstes' | 'Werkzeuge' | 'Gelände' | 'Plan' | 'Ansicht' | 'Orte auf dem Plan' | 'Echte Karte';
   run: () => void;
 }
 
@@ -109,7 +109,13 @@ export function allCommands(shell: Shell): Command[] {
 export function findCommands(shell: Shell, query: string): Command[] {
   const wanted = plain(query.trim());
   const list = allCommands(shell);
-  if (!wanted) return list.filter((c) => c.group !== 'Orte auf dem Plan');
+  if (!wanted) {
+    const next = shell.starting ? [] : suggest(shell);
+    return [
+      ...next.map((idea, i): Command => ({ ...idea, id: `naechstes-${i}`, group: 'Als Nächstes' })),
+      ...list.filter((c) => c.group !== 'Orte auf dem Plan'),
+    ];
+  }
   const terms = wanted.split(/\s+/);
   const rank = (command: Command): number => {
     const label = plain(command.label);

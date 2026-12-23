@@ -44,6 +44,10 @@ export interface LayoutProps {
 export interface MapOptions {
   /** Was die Leisten je Seite verdecken; ohne Angabe nichts. */
   inset?: Partial<Insets>;
+  /** Freier Tisch um das Papier in Bildpunkten. */
+  margin?: number;
+  /** Was eine offene Liste rechts verdeckt, vom Rand gemessen. */
+  cover?: number;
   onmenu?: (at: Point) => void;
 }
 

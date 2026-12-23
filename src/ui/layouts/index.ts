@@ -15,13 +15,13 @@ interface Layout {
   component: Component<LayoutProps>;
 }
 
-/** Oberflächen zur Wahl. Die erste ist der Standard, die übrigen öffnet `?ui=a` bis `?ui=d`. */
+/** Oberflächen zur Wahl. Die erste ist der Standard, die übrigen öffnet `?ui=z`, `?ui=a`, `?ui=b` und `?ui=c`. */
 export const LAYOUTS: readonly Layout[] = [
+  { id: 'd', name: 'Lotse', idea: 'Alles schlank am Rand, oben der nächste Schritt', component: Lotse },
   { id: 'z', name: 'Zeichentisch', idea: 'Werkzeuge links, ruhig und sachlich', component: Zeichentisch },
   { id: 'a', name: 'Aurora', idea: 'Dock aus Glas über der Karte', component: Aurora },
   { id: 'b', name: 'Wabe', idea: 'Spielsteine am Rand und am Zeiger', component: Wabe },
   { id: 'c', name: 'Abfahrt', idea: 'Alle Schritte auf einer Bahnlinie', component: Abfahrt },
-  { id: 'd', name: 'Lotse', idea: 'Eine Spalte sagt den nächsten Schritt an', component: Lotse },
 ];
 
 const PARAMETER = 'ui';

@@ -27,6 +27,10 @@
     editor: Editor;
     /** Was Leisten und Eigenschaftenbereich je Seite verdecken können. Beim Einpassen bleibt es frei. */
     inset: Insets;
+    /** Freier Tisch um das Papier in Bildpunkten. */
+    margin?: number | undefined;
+    /** Was eine offene Liste rechts zusätzlich verdeckt. Ein Sprung zu einem Ort weicht ihr aus. */
+    cover?: number | undefined;
     /** Feld unter dem Zeiger, für die Statuszeile. */
     hoverField: FieldKey | null;
     /** Was ein Klick treffen würde. */
@@ -40,6 +44,8 @@
   let {
     editor,
     inset,
+    margin = 16,
+    cover = 0,
     hoverField = $bindable(),
     preview = $bindable(),
     zoom = $bindable(),
@@ -49,8 +55,6 @@
 
   /** Bildpunkte je Millimeter in CSS (96 dpi). */
   const CSS_MM = 96 / 25.4;
-  /** Freier Tisch um das Papier in Bildpunkten. */
-  const MARGIN = 16;
   /** Weißer Papierrand um den Plan in Millimetern. */
   const PAPER = 5;
 
@@ -80,8 +84,8 @@
     Math.max(
       0.2,
       Math.min(
-        (width - inset.left - inset.right - 2 * MARGIN) / (board.width + 2 * PAPER),
-        (height - inset.top - inset.bottom - 2 * MARGIN) / (board.height + 2 * PAPER),
+        (width - inset.left - inset.right - 2 * margin) / (board.width + 2 * PAPER),
+        (height - inset.top - inset.bottom - 2 * margin) / (board.height + 2 * PAPER),
       ),
     );
 
@@ -102,7 +106,7 @@
 
   /** Mittig, aber nur so weit am Rand, dass Leisten und Eigenschaften nichts verdecken. */
   const settle = (space: number, paper: number, before: number, after: number): number =>
-    Math.max(before + MARGIN, Math.min((space - paper) / 2, space - after - MARGIN - paper));
+    Math.max(before + margin, Math.min((space - paper) / 2, space - after - margin - paper));
 
   export function fit(): void {
     const scale = fitScale();
@@ -144,7 +148,7 @@
     const { col, row } = parseField(target.field);
     const c = fieldCenter(col, row);
     const [px, py] = [(c.x - view.x) * view.scale, (c.y - view.y) * view.scale];
-    const [right, bottom] = [width - inset.right, height - inset.bottom];
+    const [right, bottom] = [width - Math.max(inset.right, cover), height - inset.bottom];
     if (px < inset.left + 40 || py < inset.top + 40 || px > right - 40 || py > bottom - 40) {
       setView(
         c.x - (inset.left + right) / view.scale / 2,
