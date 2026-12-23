@@ -174,7 +174,8 @@
   .preview {
     display: flex;
     flex-wrap: wrap;
-    align-content: center;
+    /* `safe`: Passen nicht alle Seiten hinein, bleibt die erste erreichbar. */
+    align-content: safe center;
     justify-content: center;
     gap: 0.8rem;
     height: min(32rem, calc(100vh - 9rem));

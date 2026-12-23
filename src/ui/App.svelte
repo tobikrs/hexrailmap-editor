@@ -4,6 +4,7 @@
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
   import { Editor } from './editor.svelte.ts';
+  import ExampleDialog from './ExampleDialog.svelte';
   import GenerateDialog from './GenerateDialog.svelte';
   import HelpDialog from './HelpDialog.svelte';
   import Icon from './Icon.svelte';
@@ -18,7 +19,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'generate' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'example' | 'generate' | 'print' | 'help' | null>(null);
   let hoverField = $state<string | null>(null);
   let zoom = $state(1);
   let restored = $state(false);
@@ -203,6 +204,7 @@
     <button type="button" onclick={() => (dialog = 'new')}>Neu</button>
     <button type="button" title="Plan aus echter Karte erzeugen (G)" onclick={() => (dialog = 'generate')}>Erzeugen</button>
     <button type="button" onclick={() => fileInput.click()}>Öffnen</button>
+    <button type="button" onclick={() => (dialog = 'example')}>Beispiel öffnen</button>
     <button type="button" onclick={save}>Speichern</button>
     <button type="button" class="primary" onclick={openPrint}>Drucken</button>
     <button type="button" onclick={() => (dialog = 'help')}>Tastenkürzel</button>
@@ -263,6 +265,8 @@
 
 {#if dialog === 'new'}
   <NewPlanDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'example'}
+  <ExampleDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'generate'}
   <GenerateDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}
