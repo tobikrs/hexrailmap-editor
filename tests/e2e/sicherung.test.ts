@@ -71,7 +71,7 @@ test('ersetzter Plan ist auch nach dem Neuladen unter „Frühere Pläne“', as
 });
 
 test('unlesbare Sicherung: bleibt erhalten, auch wenn danach neu gezeichnet wird', async () => {
-  const text = (await readFile(FIXTURE, 'utf8')).replace('"version": 3', '"version": 9');
+  const text = (await readFile(FIXTURE, 'utf8')).replace(/"version": \d+/, '"version": 9');
   const page = await openApp();
   await openFixture(page);
   await saved(page);

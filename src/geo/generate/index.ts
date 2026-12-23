@@ -1,7 +1,9 @@
 /**
  * Erzeugt aus Geodaten einen Spielplan. Reine Rechnung ohne Netz, Browser und Zufall:
- * Gleiche Daten und Einstellungen ergeben denselben Plan.
+ * Gleiche Daten und Einstellungen ergeben denselben Plan. Das Ausland ist hier eine Fläche und
+ * wird erst im fertigen Plan zur Grenzlinie.
  */
+import { withAbroadAsBorders, type Ground } from '../../core/abroad.ts';
 import { replacePlan } from '../../core/commands.ts';
 import { landAreas } from '../../core/ferries.ts';
 import type { Point } from '../../core/hex.ts';
@@ -96,8 +98,11 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     hills = chooseHills(board, scores, (f) => !isWater(coast.terrain[f]) && !isAbroad(f), share);
   }
   const terrain = coast.terrain.map((t, f): Terrain =>
-    isWater(t) ? t : isAbroad(f) ? 'abroad' : hills.has(f) ? 'hill' : 'land',
+    isWater(t) ? t : hills.has(f) ? 'hill' : 'land',
   );
+  /** Landfeld im Ausland: dort wird nicht gespielt. */
+  const foreign = (f: number) => !isWater(terrain[f]) && isAbroad(f);
+  const ground = terrain.map((t, f): Ground => (foreign(f) ? 'abroad' : t));
 
   const nearWater = (p: Point, distance: number): boolean => {
     const reach = Math.ceil(distance / CELL);
@@ -121,13 +126,12 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     nearWater,
   });
 
-  let plan: Plan = fillRim(
-    { ...createPlan(cols, rows), terrain, rivers: rivers.edges },
-    raster,
-    data.countries,
-    home,
+  let plan: Plan = withAbroadAsBorders(
+    { ...createPlan(cols, rows), rivers: rivers.edges },
+    ground,
+    fillRim(cols, rows, ground, raster, data.countries, home),
   );
-  const buildable = (f: number) => canBuildOn(terrain[f]);
+  const buildable = (f: number) => canBuildOn(terrain[f]) && !foreign(f);
   const allSpots = findSpots(board, coast, domestic, buildable, metersPerField);
   if (options.ferries) {
     const worth = new Float64Array(board.size);
@@ -138,6 +142,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
         board,
         coast,
         plan,
+        buildable,
         lines: data.ferries,
         worth: (fields) => Math.max(0, ...fields.map((f) => worth[f]!)),
       }),
@@ -172,7 +177,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
       // Mit Heimatland führen die Sonderziele in die Nachbarländer, nicht in ferne Städte.
       specials = neighbourSpecials(
         board,
-        borderFields(board, data.countries, home, atReach, (f) => terrain[f] === 'abroad', country),
+        borderFields(board, data.countries, home, atReach, foreign, country),
         (id) => data.countries.find((c) => c.id === id)!.name,
         pickTowns([]).map((t) => t.field),
         SPECIAL_NUMBERS.length,
@@ -185,7 +190,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
     // Ersatz sind Grenz- und Hafenorte mit einer Nummer, aber nur ohne Verlust an Nummern.
     const isRim = (f: number) =>
-      isShore(f) || board.near[f]!.length < 6 || board.near[f]!.some((n) => terrain[n] === 'abroad');
+      isShore(f) || board.near[f]!.length < 6 || board.near[f]!.some(foreign);
     const before = total(towns);
     specials = promoteTowns(
       board,
@@ -215,7 +220,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     notes.push('Ohne Hügel, weil keine Höhendaten vorliegen.');
   }
 
-  const land = terrain.filter((t) => t === 'land' || t === 'hill').length;
+  const land = terrain.filter((_, f) => buildable(f)).length;
   const wet = coast.terrain.map(isWater);
   const agree = (f: number) => wet[f] === coast.waterShare[f]! >= 0.5;
   const waterFields = wet.filter(Boolean).length;
@@ -249,13 +254,13 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
   /** Städte neben den Orten. Fremde liegen im Ausland, heimische diesseits der Grenze. */
   function pickDots(): Special[] {
     const native = new Set(domestic);
-    const foreign = data.settlements.filter((s) => !native.has(s));
+    const others = data.settlements.filter((s) => !native.has(s));
     const taken = [...towns.map((t) => ({ name: t.settlement.name, field: t.field })), ...specials];
     const stops = new Set(plan.ferries.flatMap((f) => [f.from, f.to]));
     return chooseDots(
       board,
       allSpots,
-      findSpots(board, coast, foreign, (f) => terrain[f] === 'abroad', metersPerField),
+      findSpots(board, coast, others, foreign, metersPerField),
       taken,
       metersPerField,
       (f) => !stops.has(keyOf(board, f)),
@@ -265,8 +270,10 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
   /** Alle Felder, die über Land und Fähren mit der größten Landmasse verbunden sind. */
   function reachableFields(p: Plan): Set<number> {
     const { masses, joined } = landAreas(p);
-    const main = masses.reduce((best, m, i) => (m.length > (masses[best]?.length ?? 0) ? i : best), 0);
-    return new Set(masses.flatMap((m, i) => (joined[i] === joined[main] ? m : [])));
+    // Die Grenze trennt ganze Landmassen ab: Jede liegt entweder daheim oder im Ausland.
+    const size = (m: readonly number[]) => (foreign(m[0]!) ? 0 : m.length);
+    const main = masses.reduce((best, m, i) => (size(m) > size(masses[best]!) ? i : best), 0);
+    return new Set(masses.flatMap((m, i) => (joined[i] === joined[main] ? m.filter((f) => !foreign(f)) : [])));
   }
 }
 

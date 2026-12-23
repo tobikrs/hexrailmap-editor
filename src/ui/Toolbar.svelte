@@ -40,12 +40,7 @@
           onclick={() => (editor.terrain = terrain)}
         >
           <svg viewBox="0 0 14 16" aria-hidden="true">
-            <path
-              d="M7 1l6 3.500v7L7 15l-6-3.500v-7z"
-              fill={COLOR_STYLE[terrain]}
-              stroke={terrain === 'abroad' ? COLOR_STYLE.border : 'var(--line-strong)'}
-              stroke-width={terrain === 'abroad' ? 1.8 : 1}
-            />
+            <path d="M7 1l6 3.500v7L7 15l-6-3.500v-7z" fill={COLOR_STYLE[terrain]} stroke="var(--line-strong)" />
           </svg>
           {TERRAIN_NAMES[terrain]}
         </button>

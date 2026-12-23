@@ -1,6 +1,6 @@
 {
   "format": "dampfross-plan",
-  "version": 3,
+  "version": 4,
   "title": "Schweiz",
   "cols": 32,
   "rows": 24,
@@ -305,6 +305,7 @@
     "9,28|10,27",
     "9,28|9,30"
   ],
+  "borders": [],
   "places": [
     {"id":"o1","numbers":[33,34],"kind":"town","name":"Bern","field":"10,10"},
     {"id":"o2","numbers":[23,24],"kind":"town","name":"Genf","field":"2,18"},

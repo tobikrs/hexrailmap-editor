@@ -8,17 +8,20 @@ import {
   removeFerries,
   removePlaces,
   resetRim,
+  setBorders,
   setRivers,
 } from '../core/commands.ts';
 import { isShore } from '../core/ferries.ts';
 import {
   distance,
+  DIRECTIONS,
   distanceToSegment,
   edgeAt,
   edgeBetween,
-  edgeNet,
+  edgeVertices,
   fieldAt,
   fieldCenter,
+  fieldEdge,
   fieldKey,
   fieldLine,
   HEX_RADIUS,
@@ -32,9 +35,9 @@ import {
   type VertexKey,
 } from '../core/hex.ts';
 import {
+  allFields,
+  canBuildOn,
   canCarryRiver,
-  canHold,
-  isWater,
   placeAt,
   terrainAt,
   terrainOf,
@@ -43,7 +46,7 @@ import {
   type PlaceKind,
   type Plan,
 } from '../core/plan.ts';
-import { surfaceAt } from '../core/rim.ts';
+import { canCarryBorder, rimFields, surfaceAt } from '../core/rim.ts';
 import { ferryPoints } from '../render/scene.ts';
 import type { Editor } from './editor.svelte.ts';
 
@@ -53,7 +56,27 @@ interface Drag {
   end(): void;
 }
 
-export const RIM_HINT = 'Der blasse Kartenrand gehört nicht zum Spiel. Hier lässt sich nur Gelände malen.';
+export const RIM_HINT =
+  'Der blasse Kartenrand gehört nicht zum Spiel. Hier lassen sich nur Gelände und Grenzen ändern.';
+
+/** Fluss und Grenze sind Linien auf den Feldkanten und werden gleich gezeichnet. */
+export const LINES = {
+  river: {
+    layer: 'rivers',
+    name: 'Fluss',
+    set: setRivers,
+    canCarry: canCarryRiver,
+    blocked: 'Flüsse liegen nur zwischen zwei Landfeldern.',
+  },
+  border: {
+    layer: 'borders',
+    name: 'Grenze',
+    set: setBorders,
+    canCarry: canCarryBorder,
+    blocked: 'Grenzen liegen nur an Land, nicht am Wasser.',
+  },
+} as const;
+type LineKind = keyof typeof LINES;
 
 /** Bis zum roten Rand des Orts; dahinter liegen Flüsse und Grenzen auf der Feldkante. */
 const PLACE_REACH = 5;
@@ -99,7 +122,8 @@ export function startDrag(editor: Editor, point: Point, remove: boolean): Drag |
       if (surface) editor.run(fillTerrain({ col, row }, editor.terrain));
       return still;
     case 'river':
-      return river(editor, point, remove);
+    case 'border':
+      return drawLine(editor, point, remove, editor.tool);
     case 'town':
     case 'special':
     case 'dot':
@@ -139,7 +163,7 @@ function dragPlace(editor: Editor, place: Place): Drag {
     },
     end() {
       editor.endStroke();
-      if (target !== place.field && !canHold(place.kind, terrainOf(editor.plan, target))) {
+      if (target !== place.field && !canBuildOn(terrainOf(editor.plan, target))) {
         editor.notify(whereAllowed(place.kind));
       }
     },
@@ -160,14 +184,28 @@ function brush(editor: Editor, start: Point): Drag {
   return { move: paint, end: () => editor.endStroke() };
 }
 
-function river(editor: Editor, start: Point, remove: boolean): Drag {
+/** Alle Kanten, die diese Linie tragen können, als Netz aus Ecken. */
+function lineNet(plan: Plan, canCarry: (plan: Plan, edge: EdgeKey) => boolean): EdgeNet {
+  const net: EdgeNet = new Map();
+  const link = (a: VertexKey, b: VertexKey) => net.set(a, [...(net.get(a) ?? []), b]);
+  const fields = [...allFields(plan), ...rimFields(plan.cols, plan.rows)];
+  const edges = new Set(fields.flatMap(({ col, row }) => DIRECTIONS.map((d) => fieldEdge(col, row, d))));
+  for (const edge of edges) {
+    if (!canCarry(plan, edge)) continue;
+    const [a, b] = edgeVertices(edge);
+    link(a, b);
+    link(b, a);
+  }
+  return net;
+}
+
+function drawLine(editor: Editor, start: Point, remove: boolean, kind: LineKind): Drag {
+  const { layer, name, set, canCarry, blocked } = LINES[kind];
   const base = editor.plan;
-  const net: EdgeNet = edgeNet(base.cols, base.rows, (a, b) =>
-    [a, b].every((f) => !isWater(terrainAt(base, f.col, f.row))),
-  );
+  const net = lineNet(base, canCarry);
   const trail: VertexKey[] = [];
   let last = start;
-  editor.beginStroke(remove ? 'Fluss löschen' : 'Fluss zeichnen');
+  editor.beginStroke(`${name} ${remove ? 'löschen' : 'zeichnen'}`);
 
   const visit = (point: Point) => {
     const near = vertexAt(point);
@@ -195,7 +233,7 @@ function river(editor: Editor, start: Point, remove: boolean): Drag {
         visit({ x: last.x + (point.x - last.x) * t, y: last.y + (point.y - last.y) * t });
       }
       last = point;
-      editor.redrawStroke(setRivers(edges(), !remove));
+      editor.redrawStroke(set(edges(), !remove));
     },
     end() {
       editor.endStroke();
@@ -203,11 +241,11 @@ function river(editor: Editor, start: Point, remove: boolean): Drag {
       // Kein Zug, sondern ein Klick: einzelne Kante umschalten.
       const { key, distance: away } = edgeAt(start);
       if (away > LINE_REACH) return;
-      if (!canCarryRiver(base, key)) {
-        editor.notify('Flüsse liegen nur zwischen zwei Landfeldern.');
+      if (!canCarry(base, key)) {
+        editor.notify(blocked);
         return;
       }
-      editor.run(setRivers([key], !remove && !base.rivers.has(key)));
+      editor.run(set([key], !remove && !base[layer].has(key)));
     },
   };
 }
@@ -217,7 +255,7 @@ function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
   if (existing) return dragPlace(editor, existing);
   const { col, row } = fieldAt(point);
   const field = fieldKey(col, row);
-  if (!canHold(kind, terrainOf(editor.plan, field))) {
+  if (!canBuildOn(terrainOf(editor.plan, field))) {
     editor.notify(whereAllowed(kind));
     return still;
   }
@@ -260,15 +298,20 @@ function ferry(editor: Editor, field: string): void {
 type EraseTarget =
   | { type: 'place'; place: Place }
   | { type: 'river'; edge: EdgeKey }
+  | { type: 'border'; edge: EdgeKey }
   | { type: 'ferry'; ferry: Ferry }
   | { type: 'rim'; field: Field };
 
-/** Was der Radierer an diesem Punkt löscht: Orte vor Flüssen vor Fähren vor gemaltem Kartenrand. */
+/** Was der Radierer an diesem Punkt löscht: Orte, Flüsse, Grenzen, Fähren, gemalter Kartenrand. */
 export function eraseTarget(plan: Plan, point: Point): EraseTarget | null {
   const place = placeNear(plan, point);
   if (place) return { type: 'place', place };
   const edge = edgeAt(point);
-  if (edge.distance <= LINE_REACH && plan.rivers.has(edge.key)) return { type: 'river', edge: edge.key };
+  if (edge.distance <= LINE_REACH) {
+    for (const type of ['river', 'border'] as const) {
+      if (plan[LINES[type].layer].has(edge.key)) return { type, edge: edge.key };
+    }
+  }
   const line = ferryNear(plan, point);
   if (line) return { type: 'ferry', ferry: line };
   const field = fieldAt(point);
@@ -278,11 +321,16 @@ export function eraseTarget(plan: Plan, point: Point): EraseTarget | null {
 function erase(editor: Editor, start: Point): Drag {
   editor.beginStroke('Radieren');
   let last = start;
+  /** Fluss und Grenze auf derselben Kante: Ein Zug nimmt nur eines von beiden. */
+  const erased = new Set<EdgeKey>();
   const at = (point: Point) => {
     const target = eraseTarget(editor.plan, point);
     if (target?.type === 'place') editor.run(removePlaces([target.place.id]));
-    else if (target?.type === 'river') editor.run(setRivers([target.edge], false));
-    else if (target?.type === 'ferry') editor.run(removeFerries([target.ferry.id]));
+    else if (target?.type === 'river' || target?.type === 'border') {
+      if (erased.has(target.edge)) return;
+      erased.add(target.edge);
+      editor.run(LINES[target.type].set([target.edge], false));
+    } else if (target?.type === 'ferry') editor.run(removeFerries([target.ferry.id]));
     else if (target) editor.run(resetRim(target.field));
   };
   at(start);

@@ -28,7 +28,7 @@ Beim ersten Start stehen drei Wege zur Wahl: „Leerer Plan“, „Aus echter La
 
 1. „Generieren“ (Taste G) öffnet die echte Karte.
 2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
-3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen.
+3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen; im Plan steht um sie eine rote Grenze.
 4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
 5. „In den Editor übernehmen“.
 
@@ -36,8 +36,9 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 
 ### Bearbeiten
 
-- Links die Werkzeuge: Gelände malen und füllen, Flüsse entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
-- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel und Füllen lässt er sich ändern, der Radierer setzt ihn zurück.
+- Links die Werkzeuge: Gelände malen und füllen, Flüsse und Grenzen entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen, radieren. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
+- Über eine Grenze (Werkzeug „Grenze“, Taste L) wird nicht gebaut. Riegelt sie zusammen mit Wasser und Kartenrand ein Gebiet ab, ist es unerreichbar, und die Prüfung nennt die Orte darin; eine offene Linie trennt nichts ab. Fluss und Grenze dürfen auf derselben Kante liegen.
+- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel und Füllen lässt er sich ändern, der Radierer setzt ihn zurück. Grenzen lassen sich auch dort ziehen und radieren.
 - Unten links steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
 - Wer einen Ort oder eine Fähre auswählt, bekommt rechts die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
 - „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden.

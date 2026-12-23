@@ -98,31 +98,31 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
     if (!place.name) {
       warn(`${PLACE_NAMES[place.kind]} auf ${describeField(place.field)} hat keinen Namen.`, atPlace(place));
     }
-    const terrain = terrainOf(plan, place.field);
-    if (canBuildOn(terrain)) reachable.push(place);
-    else {
-      const where = terrain === 'abroad' ? 'im Ausland' : 'im Wasser';
-      error(`${nameOf(place)} liegt ${where}.`, atPlace(place));
-    }
+    if (canBuildOn(terrainOf(plan, place.field))) reachable.push(place);
+    else error(`${nameOf(place)} liegt im Wasser.`, atPlace(place));
   }
 
   // Hauptnetz ist der Verbund mit den meisten Orten, bei Gleichstand der größere.
   const { masses, joined } = landAreas(plan);
-  const groupOf = new Map<number, number>();
-  masses.forEach((mass, m) => mass.forEach((f) => groupOf.set(f, joined[m]!)));
-  const group = (place: Place) => {
-    const { col, row } = parseField(place.field);
-    return groupOf.get(row * plan.cols + col)!;
-  };
+  const group = groupsOf(plan, masses, joined);
   const weight = new Map<number, number>();
   masses.forEach((mass, m) => {
     weight.set(joined[m]!, (weight.get(joined[m]!) ?? 0) + mass.length / (plan.terrain.length + 1));
   });
   for (const place of reachable) weight.set(group(place), weight.get(group(place))! + 1);
   const main = [...weight].sort(([, a], [, b]) => b - a)[0]?.[0];
-  for (const place of reachable) {
-    if (group(place) === main) continue;
-    error(`${nameOf(place)} ist weder über Land noch per Fähre erreichbar.`, atPlace(place));
+  const cut = reachable.filter((place) => group(place) !== main);
+  if (cut.length) {
+    // Was ohne Grenzen verbunden wäre, trennt die Grenze ab, nicht das Wasser.
+    const open = landAreas({ ...plan, borders: new Set() });
+    const openGroup = groupsOf(plan, open.masses, open.joined);
+    const home = new Set(reachable.filter((place) => group(place) === main).map(openGroup));
+    for (const place of cut) {
+      const reason = home.has(openGroup(place))
+        ? 'liegt hinter einer Grenze und ist nicht erreichbar.'
+        : 'ist weder über Land noch per Fähre erreichbar.';
+      error(`${nameOf(place)} ${reason}`, atPlace(place));
+    }
   }
 
   places.forEach((place, i) => {
@@ -133,6 +133,16 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
       warn(`${nameOf(place)} und ${nameOf(other)} liegen direkt nebeneinander.`, atPlace(place));
     }
   });
+}
+
+/** Der Verbund, zu dem ein Ort gehört. */
+function groupsOf(plan: Plan, masses: number[][], joined: number[]): (place: Place) => number {
+  const groupOf = new Map<number, number>();
+  masses.forEach((mass, m) => mass.forEach((f) => groupOf.set(f, joined[m]!)));
+  return (place) => {
+    const { col, row } = parseField(place.field);
+    return groupOf.get(row * plan.cols + col)!;
+  };
 }
 
 function checkFerries(plan: Plan, error: Report, warn: Report): void {

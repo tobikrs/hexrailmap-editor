@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { addFerry, addPlace, paintTerrain, setRivers } from '../../src/core/commands.ts';
+import { addFerry, addPlace, paintTerrain, setBorders, setRivers } from '../../src/core/commands.ts';
 import { parsePlan } from '../../src/core/file.ts';
 import {
   edgeVertices,
@@ -138,9 +138,10 @@ test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => 
 });
 
 test('Fluss und Grenze auf derselben Kante laufen nebeneinander', () => {
-  const abroad = paintTerrain([{ col: 3, row: 3 }], 'abroad').apply(createPlan(7, 7));
+  // Die Grenze schließt das Feld ein; dorthin weicht sie dem Fluss aus.
+  const enclosed = setBorders([0, 1, 2, 3, 4, 5].map((d) => fieldEdge(3, 3, d)), true).apply(createPlan(7, 7));
   const edge = fieldEdge(3, 3, 1);
-  const scene = buildScene(setRivers([edge], true).apply(abroad));
+  const scene = buildScene(setRivers([edge], true).apply(enclosed));
   const positions = (color: string) =>
     scene.flatMap((s) => (s.type === 'path' && s.stroke === color ? s.path.map((p) => Number(p[1])) : []));
   const x = fieldCenter(3, 3).x + 6;
@@ -155,7 +156,7 @@ test('SVG enthält Orte, maskiert Sonderzeichen und keine ungültigen Zahlen', (
 });
 
 test('jedes einheitliche Gelände und winzige Pläne lassen sich zeichnen', () => {
-  for (const terrain of ['land', 'hill', 'sea', 'lake', 'abroad'] as const) {
+  for (const terrain of ['land', 'hill', 'sea', 'lake'] as const) {
     expect(shapesToSvg(buildScene(createPlan(3, 3, { terrain })))).not.toMatch(/NaN|undefined/);
   }
 });

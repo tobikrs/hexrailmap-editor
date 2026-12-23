@@ -96,7 +96,7 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   expect(plan.title).toBe('Ostfriesland');
   expect(plan.places.filter((p) => p.kind === 'town').flatMap((p) => p.numbers)).toHaveLength(12);
   expect(plan.places.filter((p) => p.kind === 'dot')).toEqual([]);
-  expect(plan.terrain).toContain('abroad');
+  expect(plan.borders.size).toBeGreaterThan(0);
   expect(plan.geo).toMatchObject({ metersPerField: expect.closeTo(6000, 0) });
   expect(plan.sources?.join()).toMatch(/OpenStreetMap.*Natural Earth/);
 

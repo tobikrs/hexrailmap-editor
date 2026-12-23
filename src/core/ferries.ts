@@ -2,6 +2,7 @@ import {
   distanceToSegment,
   fieldCenter,
   fieldDistance,
+  fieldEdge,
   fieldKey,
   HEX_MM,
   neighbors,
@@ -83,7 +84,10 @@ export interface LandAreas {
   joined: number[];
 }
 
-/** Meer, See und Ausland sind nicht bebaubar; dazwischen verbinden nur intakte Fähren. */
+/**
+ * Meer und See sind nicht bebaubar, eine Grenze lässt sich nicht überbauen; dazwischen verbinden
+ * nur intakte Fähren.
+ */
 export function landAreas(plan: Plan): LandAreas {
   const { cols, rows } = plan;
   const of = new Int32Array(cols * rows).fill(-1);
@@ -93,13 +97,15 @@ export function landAreas(plan: Plan): LandAreas {
     const mass = [start];
     of[start] = masses.length;
     for (const field of mass) {
-      for (const n of neighbors(field % cols, Math.floor(field / cols))) {
-        if (!canBuildOn(terrainAt(plan, n.col, n.row))) continue;
+      const [col, row] = [field % cols, Math.floor(field / cols)];
+      neighbors(col, row).forEach((n, direction) => {
+        if (!canBuildOn(terrainAt(plan, n.col, n.row))) return;
+        if (plan.borders.has(fieldEdge(col, row, direction))) return;
         const next = n.row * cols + n.col;
-        if (of[next] !== -1) continue;
+        if (of[next] !== -1) return;
         of[next] = masses.length;
         mass.push(next);
-      }
+      });
     }
     masses.push(mass);
   }

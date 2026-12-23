@@ -9,8 +9,7 @@ import {
   type Point,
 } from '../core/hex.ts';
 import {
-  canCarryRiver,
-  canHold,
+  canBuildOn,
   isWater,
   placeAt,
   TERRAIN_NAMES,
@@ -19,7 +18,7 @@ import {
   type Terrain,
 } from '../core/plan.ts';
 import { ferryPoints } from '../render/scene.ts';
-import { eraseTarget, ferryNear, LINE_REACH, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
+import { eraseTarget, ferryNear, LINE_REACH, LINES, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
 import { TOOLS, type ToolId } from './tools.ts';
 
 /** Was ein Klick an dieser Stelle treffen würde. */
@@ -50,23 +49,24 @@ interface State {
 
 /** Werkzeuge, die einen Punkt treffen und nicht nur ein Feld. */
 export const aimsAtPoint = (tool: ToolId): boolean =>
-  tool === 'select' || tool === 'river' || tool === 'eraser';
+  tool === 'select' || tool === 'river' || tool === 'border' || tool === 'eraser';
 
 export function previewPoint({ plan, tool }: State, point: Point, remove: boolean): Preview | null {
-  if (tool === 'river') {
+  if (tool === 'river' || tool === 'border') {
+    const { layer, canCarry, blocked } = LINES[tool];
     const { key, distance } = edgeAt(point);
     if (distance > LINE_REACH) return null;
-    if (plan.rivers.has(key)) return { kind: 'remove', fields: [], edge: key };
+    if (plan[layer].has(key)) return { kind: 'remove', fields: [], edge: key };
     if (remove) return null;
-    return canCarryRiver(plan, key)
+    return canCarry(plan, key)
       ? { kind: 'add', fields: [], edge: key }
-      : { kind: 'blocked', fields: [], edge: key, reason: 'Flüsse liegen nur zwischen zwei Landfeldern.' };
+      : { kind: 'blocked', fields: [], edge: key, reason: blocked };
   }
   if (tool === 'eraser') {
     const target = eraseTarget(plan, point);
     if (!target) return null;
     if (target.type === 'place') return { kind: 'remove', fields: [target.place.field] };
-    if (target.type === 'river') return { kind: 'remove', fields: [], edge: target.edge };
+    if (target.type === 'river' || target.type === 'border') return { kind: 'remove', fields: [], edge: target.edge };
     if (target.type === 'rim') return { kind: 'remove', fields: [fieldKey(target.field.col, target.field.row)] };
     return { kind: 'remove', fields: [], route: ferryPoints(plan, target.ferry) };
   }
@@ -96,7 +96,7 @@ export function previewField(state: State, field: FieldKey): Preview | null {
     case 'dot':
       if (!terrainOf(plan, field)) return { kind: 'blocked', fields: [field], reason: RIM_HINT };
       if (placeAt(plan, field)) return { kind: 'pick', fields: [field] };
-      return canHold(tool, terrainOf(plan, field))
+      return canBuildOn(terrainOf(plan, field))
         ? { kind: 'add', fields: [field] }
         : { kind: 'blocked', fields: [field], reason: whereAllowed(tool) };
     case 'ferry':
@@ -130,6 +130,6 @@ export function nextStep(state: State, selected: 'place' | 'ferry' | null): stri
   }
   if (tool === 'select' && selected === 'place') return 'Ziehen verschiebt den Ort, Entf löscht ihn.';
   if (tool === 'select' && selected === 'ferry') return 'Entf löscht die Fähre.';
-  if (tool === 'fill') return `Fläche anklicken, sie wird ganz zu ${TERRAIN_NAMES[terrain]}. Gelände mit 1–5 wählen.`;
+  if (tool === 'fill') return `Fläche anklicken, sie wird ganz zu ${TERRAIN_NAMES[terrain]}. Gelände mit 1–4 wählen.`;
   return TOOLS.find((t) => t.id === tool)?.hint ?? '';
 }

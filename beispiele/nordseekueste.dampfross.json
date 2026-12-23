@@ -1,6 +1,6 @@
 {
   "format": "dampfross-plan",
-  "version": 3,
+  "version": 4,
   "title": "Nordseeküste",
   "cols": 32,
   "rows": 24,
@@ -143,6 +143,7 @@
     "62,63|63,64",
     "63,64|64,63"
   ],
+  "borders": [],
   "places": [
     {"id":"o1","numbers":[11],"kind":"town","name":"Borkum","field":"2,14"},
     {"id":"o2","numbers":[31],"kind":"town","name":"Helgoland","field":"14,1"},

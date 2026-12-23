@@ -102,7 +102,7 @@
   const painting = $derived(TERRAIN_TOOLS.includes(editor.tool));
   const rimOf = (terrain: Terrain): string | undefined => {
     if (painting && editor.terrain === terrain) return 'var(--ink)';
-    return terrain === 'abroad' ? COLOR_STYLE.border : undefined;
+    return undefined;
   };
 </script>
 

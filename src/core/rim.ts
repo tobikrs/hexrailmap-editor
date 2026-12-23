@@ -1,11 +1,14 @@
 /**
  * Der Kartenrand: angeschnittene Felder zwischen dem Plan und seinem rechteckigen Rahmen. Sie
  * gehören nicht zum Spiel und zeigen nur, wie Meer, Gebirge, Grenzen und Flüsse weitergehen.
+ * Gelände und Grenzen lassen sich dort trotzdem ändern.
  */
 import {
   boardSize,
   distance,
   edgeBetween,
+  edgeFields,
+  edgeMidpoint,
   edgeVertices,
   fieldKey,
   fieldVertices,
@@ -17,6 +20,7 @@ import {
   type EdgeKey,
   type Field,
   type Point,
+  type VertexKey,
 } from './hex.ts';
 import { isWater, terrainAt, type Plan, type Terrain } from './plan.ts';
 
@@ -37,19 +41,28 @@ export function rimFields(cols: number, rows: number): Field[] {
 }
 
 /** Bei Gleichstand gewinnt das Auffälligere, damit am Meer keine weißen Zacken entstehen. */
-const PRIORITY: readonly Terrain[] = ['sea', 'lake', 'hill', 'abroad', 'land'];
+const PRIORITY: readonly Terrain[] = ['sea', 'lake', 'hill', 'land'];
 
-/** Was ein Randfeld von allein zeigt: das Gelände, das die meisten Nachbarn im Plan haben. */
-export function automaticRim(plan: Plan, col: number, row: number): Terrain {
-  const votes = new Map<Terrain, number>();
+/** Was die meisten Nachbarn im Plan haben. `priority` nennt alle Arten, die wichtigste zuerst. */
+export function rimVote<T>(
+  inside: (col: number, row: number) => T | undefined,
+  priority: readonly T[],
+  col: number,
+  row: number,
+): T {
+  const votes = new Map<T, number>();
   for (const n of neighbors(col, row)) {
-    const terrain = terrainAt(plan, n.col, n.row);
+    const kind = inside(n.col, n.row);
     // Der Nachbar in derselben Zeile entscheidet, wenn alle verschieden sind.
-    if (terrain) votes.set(terrain, (votes.get(terrain) ?? 0) + (n.row === row ? 1.5 : 1));
+    if (kind !== undefined) votes.set(kind, (votes.get(kind) ?? 0) + (n.row === row ? 1.5 : 1));
   }
-  const count = (terrain: Terrain) => votes.get(terrain) ?? 0;
-  return PRIORITY.reduce((best, terrain) => (count(terrain) > count(best) ? terrain : best));
+  const count = (kind: T) => votes.get(kind) ?? 0;
+  return priority.reduce((best, kind) => (count(kind) > count(best) ? kind : best));
 }
+
+/** Was ein Randfeld von allein zeigt. */
+export const automaticRim = (plan: Plan, col: number, row: number): Terrain =>
+  rimVote((c, r) => terrainAt(plan, c, r), PRIORITY, col, row);
 
 /** Gelände im Plan oder am Rand, `undefined` außerhalb des Rahmens. */
 export function surfaceAt(plan: Plan, col: number, row: number): Terrain | undefined {
@@ -74,29 +87,73 @@ export function withRim(plan: Plan, cells: Iterable<readonly [Field, Terrain]>):
 }
 
 /**
- * Flüsse, die an der Plankante enden, laufen noch bis zum Rahmen: je Fluss eine Kante zwischen
- * letztem Feld und Randfeld. Führen zwei dorthin, die, die das Zickzack fortsetzt. Am Wasser ist
- * er schon angekommen.
+ * Eine Grenze liegt auf jeder Kante innerhalb des Rahmens, auch am Kartenrand, nur nicht am
+ * Wasser. Sie darf offen enden.
  */
-export function riverTails(plan: Plan): EdgeKey[] {
+export function canCarryBorder(plan: Plan, edge: EdgeKey): boolean {
+  const fields = edgeFields(edge);
+  const dry = fields.every(({ col, row }) => {
+    const terrain = surfaceAt(plan, col, row);
+    return terrain !== undefined && !isWater(terrain);
+  });
+  if (!dry) return false;
+  if (fields.some(({ col, row }) => inBoard(plan.cols, plan.rows, col, row))) return true;
+  // Zwischen zwei Randfeldern liegt die Kante meist hinter dem Rahmen.
+  const { width, height } = boardSize(plan.cols, plan.rows);
+  const { x, y } = edgeMidpoint(edge);
+  return x > 0 && y > 0 && x < width && y < height;
+}
+
+/**
+ * Linien, die an der Plankante enden, laufen noch bis zum Rahmen: je Ende eine Kante zwischen
+ * letztem Feld und Randfeld. Führen zwei dorthin, die, die das Zickzack fortsetzt. Am Wasser ist
+ * die Linie schon angekommen.
+ */
+function tails(
+  plan: Plan,
+  lines: ReadonlySet<EdgeKey>,
+  edges: readonly EdgeKey[],
+  done: (end: VertexKey, edge: EdgeKey) => boolean = () => false,
+): EdgeKey[] {
   const { width, height } = boardSize(plan.cols, plan.rows);
   const onFrame = (v: string) => {
     const { x, y } = vertexPoint(v);
     return Math.min(x, y, width - x, height - y) < 1e-6;
   };
-  return [...plan.rivers].flatMap((edge) => {
+  return edges.flatMap((edge) => {
     const ends = edgeVertices(edge);
     return ends.flatMap((end, i) => {
       const outside = vertexFields(end).filter((f) => !inBoard(plan.cols, plan.rows, f.col, f.row));
       const [rim] = outside;
-      if (outside.length !== 1 || isWater(surfaceAt(plan, rim!.col, rim!.row))) return [];
+      if (outside.length !== 1 || isWater(surfaceAt(plan, rim!.col, rim!.row)) || done(end, edge)) return [];
       const start = ends[1 - i]!;
-      const before = vertexNeighbors(start).find((v) => v !== end && plan.rivers.has(edgeBetween(start, v)));
+      const before = vertexNeighbors(start).find((v) => v !== end && lines.has(edgeBetween(start, v)));
       const origin = vertexPoint(before ?? start);
       const reach = (v: string) => distance(origin, vertexPoint(v));
       const [a, b] = vertexNeighbors(end).filter((v) => v !== start && onFrame(v));
       if (!a) return [];
       return [edgeBetween(end, b && reach(b) > reach(a) + 1e-6 ? b : a)];
+    });
+  });
+}
+
+export const riverTails = (plan: Plan): EdgeKey[] => tails(plan, plan.rivers, [...plan.rivers]);
+
+/**
+ * Verlängerungen der Grenzen aus dem Spielfeld. Geht dort am Rand schon eine gezeichnete Grenze
+ * weiter (Generator, alte Dateien, von Hand), bleibt es bei dieser.
+ */
+export function borderTails(plan: Plan): EdgeKey[] {
+  const inside = [...plan.borders].filter((edge) =>
+    edgeFields(edge).every((f) => inBoard(plan.cols, plan.rows, f.col, f.row)),
+  );
+  const { width, height } = boardSize(plan.cols, plan.rows);
+  return tails(plan, plan.borders, inside, (end, edge) => {
+    const { x, y } = vertexPoint(end);
+    if (Math.min(x, y, width - x, height - y) < 1e-6) return true;
+    return vertexNeighbors(end).some((v) => {
+      const other = edgeBetween(end, v);
+      return other !== edge && plan.borders.has(other);
     });
   });
 }

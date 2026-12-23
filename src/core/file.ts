@@ -1,4 +1,13 @@
-import { edgeBetween, edgeVertices, fieldKey, inBoard, vertexNeighbors, type FieldKey } from './hex.ts';
+import { withAbroadAsBorders, type Ground } from './abroad.ts';
+import {
+  edgeBetween,
+  edgeVertices,
+  fieldKey,
+  inBoard,
+  vertexNeighbors,
+  type EdgeKey,
+  type FieldKey,
+} from './hex.ts';
 import {
   canCarryRiver,
   MAX_COLS,
@@ -16,14 +25,17 @@ import {
   type Plan,
   type Terrain,
 } from './plan.ts';
-import { inRim } from './rim.ts';
+import { canCarryBorder, inRim } from './rim.ts';
 
 export const FILE_FORMAT = 'dampfross-plan';
 /**
  * 1: anderes Raster, wird abgelehnt. 2: Felder mit der Spitze nach oben, je Ort eine Nummer
- * (`number`). 3: je Ort eine Liste (`numbers`).
+ * (`number`). 3: je Ort eine Liste (`numbers`). 4: Grenzen als Kanten (`borders`); bis 3 war
+ * Ausland ein Gelände.
  */
-export const FILE_VERSION = 3;
+export const FILE_VERSION = 4;
+/** Ab hier gibt es `borders` statt Auslandsfeldern. */
+const BORDERS_VERSION = 4;
 const OLDEST_VERSION = 2;
 export const FILE_EXTENSION = '.dampfross.json';
 
@@ -32,8 +44,10 @@ export class PlanFileError extends Error {
   override name = 'PlanFileError';
 }
 
-const LETTERS: Record<Terrain, string> = { land: 'F', hill: 'H', sea: 'M', lake: 'S', abroad: 'A' };
-const TERRAIN_OF = new Map(TERRAINS.map((t) => [LETTERS[t], t]));
+const LETTERS: Record<Terrain, string> = { land: 'F', hill: 'H', sea: 'M', lake: 'S' };
+const TERRAIN_OF = new Map<string, Ground>(TERRAINS.map((t) => [LETTERS[t], t]));
+/** Ältere Formate kennen dazu `A` für Ausland. */
+const GROUND_OF = new Map<string, Ground>([...TERRAIN_OF, ['A', 'abroad']]);
 
 /** Lesbares JSON; Gelände als eine Buchstabenzeile je Feldreihe. */
 export function serializePlan(plan: Plan): string {
@@ -57,6 +71,7 @@ export function serializePlan(plan: Plan): string {
     // Nur der von Hand oder vom Generator gesetzte Kartenrand; der übrige folgt den Nachbarfeldern.
     ...(plan.rim.size > 0 && { rim: [...plan.rim].map(([k, t]) => [k, LETTERS[t]]).sort() }),
     rivers: [...plan.rivers].sort(),
+    borders: [...plan.borders].sort(),
     places: plan.places,
     harbours: plan.harbours,
     ferries: plan.ferries,
@@ -107,7 +122,9 @@ export function parsePlan(text: string): Plan {
 
   const cols = size(data['cols'], 'Spalten', MAX_COLS);
   const rows = size(data['rows'], 'Zeilen', MAX_ROWS);
-  const terrain = readTerrain(data['terrain'], cols, rows);
+  const letters = version < BORDERS_VERSION ? GROUND_OF : TERRAIN_OF;
+  const ground = readTerrain(data['terrain'], cols, rows, letters);
+  const rim = new Map(list(data, 'rim', 'Kartenrand').map((r) => readRim(r, cols, rows, letters)));
   const field = (value: unknown, what: string): FieldKey => {
     const match = typeof value === 'string' ? /^(\d+),(\d+)$/.exec(value) : null;
     if (!match) fail(`${what}: Die Feldangabe ${JSON.stringify(value)} ist ungültig.`);
@@ -121,9 +138,11 @@ export function parsePlan(text: string): Plan {
     title: optionalText(data['title'], 'Der Titel'),
     cols,
     rows,
-    terrain,
-    rim: new Map(list(data, 'rim', 'Kartenrand').map((r) => readRim(r, cols, rows))),
+    // Ausland wird erst unten aufgelöst, in neuen Dateien gibt es keines.
+    terrain: ground as Terrain[],
+    rim: rim as Map<FieldKey, Terrain>,
     rivers: new Set(),
+    borders: new Set(),
     places,
     harbours: list(data, 'harbours', 'Häfen').map((h, i): Harbour => {
       const what = `Hafen ${i + 1}`;
@@ -147,8 +166,11 @@ export function parsePlan(text: string): Plan {
     ...readGeo(data['geo']),
     ...readSources(data['sources']),
   };
-  const rivers = list(data, 'rivers', 'Flüsse').map((r) => readEdge(r, base));
-  return { ...base, rivers: new Set(rivers) };
+  const plan = version < BORDERS_VERSION ? withAbroadAsBorders(base, ground, rim) : base;
+  const rivers = list(data, 'rivers', 'Flüsse').map((r) => readRiver(r, plan));
+  const borders =
+    version < BORDERS_VERSION ? plan.borders : new Set(list(data, 'borders', 'Grenzen').map((b) => readBorder(b, plan)));
+  return { ...plan, rivers: new Set(rivers), borders };
 }
 
 function size(value: unknown, what: string, max: number): number {
@@ -170,7 +192,7 @@ function optionalText(value: unknown, what: string): string {
   return value;
 }
 
-function readTerrain(value: unknown, cols: number, rows: number): Terrain[] {
+function readTerrain(value: unknown, cols: number, rows: number, letters: Map<string, Ground>): Ground[] {
   if (!Array.isArray(value) || value.length !== rows) {
     fail(`Das Gelände muss aus genau ${rows} Zeilen bestehen.`);
   }
@@ -180,16 +202,21 @@ function readTerrain(value: unknown, cols: number, rows: number): Terrain[] {
     }
     return [...line].map(
       (letter) =>
-        TERRAIN_OF.get(letter) ??
+        letters.get(letter) ??
         fail(`Geländezeile ${row + 1} enthält das unbekannte Zeichen „${letter}“.`),
     );
   });
 }
 
-function readRim(value: unknown, cols: number, rows: number): [FieldKey, Terrain] {
+function readRim(
+  value: unknown,
+  cols: number,
+  rows: number,
+  letters: Map<string, Ground>,
+): [FieldKey, Ground] {
   const [key, letter] = Array.isArray(value) ? (value as unknown[]) : [];
   const match = typeof key === 'string' ? /^(-?\d+),(-?\d+)$/.exec(key) : null;
-  const terrain = typeof letter === 'string' ? TERRAIN_OF.get(letter) : undefined;
+  const terrain = typeof letter === 'string' ? letters.get(letter) : undefined;
   if (!match || !terrain || !inRim(cols, rows, Number(match[1]), Number(match[2]))) {
     fail(`Kartenrand: Der Eintrag ${JSON.stringify(value)} ist ungültig.`);
   }
@@ -245,16 +272,23 @@ function readNumbers(place: Json, kind: PlaceKind, what: string, version: number
   return numbers.sort((a, b) => a - b);
 }
 
-function readEdge(value: unknown, plan: Plan): string {
-  if (typeof value === 'string' && /^-?\d+,-?\d+\|-?\d+,-?\d+$/.test(value)) {
-    const [a, b] = edgeVertices(value);
-    if (vertexNeighbors(a).includes(b)) {
-      const edge = edgeBetween(a, b);
-      if (canCarryRiver(plan, edge)) return edge;
-      fail(`Der Fluss auf der Kante ${value} liegt am Wasser oder am Rand des Plans.`);
-    }
-  }
-  return fail(`Die Flusskante ${JSON.stringify(value)} ist ungültig.`);
+/** Die Kante in Normalform, `null`, wenn die Angabe keine Feldkante ist. */
+function readEdge(value: unknown): EdgeKey | null {
+  if (typeof value !== 'string' || !/^-?\d+,-?\d+\|-?\d+,-?\d+$/.test(value)) return null;
+  const [a, b] = edgeVertices(value);
+  return vertexNeighbors(a).includes(b) ? edgeBetween(a, b) : null;
+}
+
+function readRiver(value: unknown, plan: Plan): EdgeKey {
+  const edge = readEdge(value) ?? fail(`Die Flusskante ${JSON.stringify(value)} ist ungültig.`);
+  if (canCarryRiver(plan, edge)) return edge;
+  return fail(`Der Fluss auf der Kante ${value} liegt am Wasser oder am Rand des Plans.`);
+}
+
+function readBorder(value: unknown, plan: Plan): EdgeKey {
+  const edge = readEdge(value) ?? fail(`Die Grenzkante ${JSON.stringify(value)} ist ungültig.`);
+  if (canCarryBorder(plan, edge)) return edge;
+  return fail(`Die Grenze auf der Kante ${value} liegt am Wasser oder außerhalb des Rahmens.`);
 }
 
 function readGeo(value: unknown): { geo?: GeoReference } {

@@ -173,10 +173,6 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
       });
       shapes.push({ type: 'path', path, stroke: style.waves, width: 0.18 });
     }
-    if (terrain === 'abroad') {
-      const path = [hex[3]!, hex[4]!, hex[5]!].map((s, i) => [i ? 'L' : 'M', s[1], s[2]] as const);
-      shapes.push({ type: 'path', path: path as never, stroke: style.border, width: 0.8 });
-    }
     return shapes;
   };
   const stripe = (width: number, stroke: string): Shape => ({
@@ -228,8 +224,8 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
       items.push({ name: TERRAIN_NAMES[terrain], detail: 'nur mit Fähre', symbol: field(terrain) });
     }
   }
-  if (used.has('abroad')) {
-    items.push({ name: 'Ausland', detail: 'hinter der roten Grenze', symbol: field('abroad') });
+  if (plan.borders.size > 0) {
+    items.push({ name: 'Grenze', detail: 'nicht überbaubar', symbol: [stripe(0.95, style.border)] });
   }
   if (plan.ferries.some((f) => f.path.length > 0)) {
     items.push({

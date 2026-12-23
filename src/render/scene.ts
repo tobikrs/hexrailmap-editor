@@ -14,6 +14,7 @@ import {
   parseField,
   vertexPoint,
   type EdgeKey,
+  type Field,
   type FieldKey,
   type Point,
 } from '../core/hex.ts';
@@ -30,7 +31,14 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
-import { rimFields, riverTails, surfaceAt, visibleOutline } from '../core/rim.ts';
+import {
+  borderTails,
+  canCarryBorder,
+  rimFields,
+  riverTails,
+  surfaceAt,
+  visibleOutline,
+} from '../core/rim.ts';
 import { DOT_RADIUS, overlap, placeLabels, RING, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
@@ -68,9 +76,13 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const lines = classifyEdges(plan);
   const rim = rimLines(plan);
   const tails = new Set(riverTails(plan));
+  const extensions = borderTails(plan);
+  const rimBorder = [...new Set([...rim.border, ...extensions])];
 
   const shared = new Set(lines.border.filter((edge) => plan.rivers.has(edge)));
-  const rimShared = new Set(rim.border.filter((edge) => tails.has(edge)));
+  const rimShared = new Set(rimBorder.filter((edge) => tails.has(edge)));
+  // Nur wo sich beide eine Kante teilen, muss die Seite bestimmt werden.
+  const far = shared.size + rimShared.size > 0 ? farSides(plan, extensions) : () => false;
   const names = placeLabels(plan);
   const { width, height } = planSize(plan);
 
@@ -80,14 +92,13 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const courses = [
     { path: straight, edges: lines.border.filter((e) => !shared.has(e)), color: style.border, width: 0.95 },
     { path: straight, edges: [...plan.rivers].filter((e) => !shared.has(e)), color: style.river, width: 1.3 },
-    { path: (e: EdgeKey[]) => beside(plan, e, true), edges: [...shared], color: style.border, width: 0.95 },
-    { path: (e: EdgeKey[]) => beside(plan, e, false), edges: [...shared], color: style.river, width: 1.3 },
+    { path: (e: EdgeKey[]) => beside(e, far, true), edges: [...shared], color: style.border, width: 0.95 },
+    { path: (e: EdgeKey[]) => beside(e, far, false), edges: [...shared], color: style.river, width: 1.3 },
   ];
 
   const shapes: Shape[] = [
     { type: 'path', path: rect(0, 0, width, height), fill: style.land },
     ...rimAreas(plan, style),
-    ...filled(loops((t) => t === 'abroad'), style.abroad),
     ...filled(loops((t) => t === 'hill'), style.hill),
     ...filled(loops((t) => t === 'lake'), style.lake),
     ...filled(loops((t) => t === 'sea'), style.sea),
@@ -99,10 +110,10 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...towns.flatMap((place) => placeRing(place, centerOf(place.field), style)),
     ...stroked(straight(rim.limit), style.limit, 0.35),
     ...stroked(straight(rim.outline), style.rimOutline, 0.4),
-    ...stroked(straight(rim.border.filter((e) => !rimShared.has(e))), style.rimBorder, 0.95),
+    ...stroked(straight(rimBorder.filter((e) => !rimShared.has(e))), style.rimBorder, 0.95),
     ...stroked(straight([...tails].filter((e) => !rimShared.has(e))), style.rimRiver, 1.3),
-    ...stroked(beside(plan, rimShared, true), style.rimBorder, 0.95),
-    ...stroked(beside(plan, rimShared, false), style.rimRiver, 1.3),
+    ...stroked(beside(rimShared, far, true), style.rimBorder, 0.95),
+    ...stroked(beside(rimShared, far, false), style.rimRiver, 1.3),
     ...stroked(straight(boundary(plan, (t) => t === 'hill')), style.outline, 0.5),
     ...stroked(straight(boundary(plan, isWater)), style.outline, 0.5),
     ...courses.flatMap((c) =>
@@ -136,13 +147,49 @@ const stroked = (path: Path, stroke: string, width: number): Shape[] =>
 const straight = (edges: Iterable<EdgeKey>): Path =>
   chains(edges).flatMap((chain) => line(...chain.map(vertexPoint)));
 
-/** Grenze und Fluss auf derselben Kante: beide rücken auseinander, die Grenze zum Ausland hin. */
-function beside(plan: Plan, edges: Iterable<EdgeKey>, towardsAbroad: boolean): Path {
+/** Ob diese Seite einer Kante die abgeschnittene ist. */
+type FarSide = (side: Field, other: Field) => boolean;
+
+/**
+ * Welche Seite einer Grenze man als jenseits sieht: die Fläche mit weniger Orten, sonst die
+ * kleinere. Eine offene Linie trennt nichts, dann gilt die erste Seite.
+ */
+function farSides(plan: Plan, extensions: readonly EdgeKey[]): FarSide {
+  const closed = new Set([...plan.borders, ...extensions]);
+  const towns = new Set(plan.places.filter(inGame).map((p) => p.field));
+  const rank = new Map<FieldKey, number>();
+  const dry = ({ col, row }: Field) => {
+    const terrain = surfaceAt(plan, col, row);
+    return terrain !== undefined && !isWater(terrain);
+  };
+  for (const start of [...allFields(plan), ...rimFields(plan.cols, plan.rows)]) {
+    if (rank.has(fieldKey(start.col, start.row)) || !dry(start)) continue;
+    const area = [start];
+    const seen = new Set([fieldKey(start.col, start.row)]);
+    for (const { col, row } of area) {
+      for (let d = 0; d < 6; d++) {
+        const n = neighbor(col, row, d);
+        const key = fieldKey(n.col, n.row);
+        const edge = fieldEdge(col, row, d);
+        // Nur durch sichtbares Land, sonst führte der Weg hinter dem Rahmen um die Grenze herum.
+        if (seen.has(key) || closed.has(edge) || !canCarryBorder(plan, edge)) continue;
+        seen.add(key);
+        area.push(n);
+      }
+    }
+    // Ein Ort wiegt mehr als jede Zahl von Feldern.
+    const weight = [...seen].reduce((sum, key) => sum + (towns.has(key) ? plan.cols * plan.rows * 2 : 1), 0);
+    for (const key of seen) rank.set(key, weight);
+  }
+  return (side, other) => rank.get(fieldKey(side.col, side.row))! <= rank.get(fieldKey(other.col, other.row))!;
+}
+
+/** Grenze und Fluss auf derselben Kante: beide rücken auseinander, die Grenze nach jenseits. */
+function beside(edges: Iterable<EdgeKey>, far: FarSide, border: boolean): Path {
   const shift = 0.62;
   return [...edges].flatMap((edge) => {
     const [first, second] = edgeFields(edge);
-    const foreignFirst = surfaceAt(plan, first.col, first.row) === 'abroad';
-    const target = foreignFirst === towardsAbroad ? first : second;
+    const target = far(first, second) === border ? first : second;
     const c = fieldCenter(target.col, target.row);
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
     const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * shift;
@@ -190,9 +237,8 @@ function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: E
       if (inBoard(plan.cols, plan.rows, n.col, n.row)) lines.limit.add(edge);
       // Zwischen zwei Randfeldern liegt die Kante meist hinter dem Rahmen.
       else if (x <= 0 || y <= 0 || x >= width || y >= height) continue;
-      const wet = isWater(own) || isWater(other);
       if (isWater(own) !== isWater(other) || (own === 'hill') !== (other === 'hill')) lines.outline.add(edge);
-      if (!wet && (own === 'abroad') !== (other === 'abroad')) lines.border.add(edge);
+      if (plan.borders.has(edge)) lines.border.add(edge);
     }
   }
   return { outline: [...lines.outline], border: [...lines.border], limit: [...lines.limit] };
@@ -205,7 +251,7 @@ function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle)
   return allFields(plan).flatMap(({ col, row }): Shape[] => {
     const terrain = terrainAt(plan, col, row);
     const field = fieldKey(col, row);
-    if ((terrain !== 'land' && terrain !== 'abroad') || taken.has(field)) return [];
+    if (terrain !== 'land' || taken.has(field)) return [];
     const { x, y } = fieldCenter(col, row);
     const box = { x1: x - 2.2, y1: y - 1, x2: x + 2.2, y2: y + 1 };
     if (names.some((name) => overlap(name.box, box) > 0)) return [];
@@ -237,7 +283,7 @@ function classifyEdges(plan: Plan) {
       if (a === undefined || b === undefined) continue;
       if (isWater(a) !== isWater(b)) continue;
       if (isWater(a)) lines.water.push(edge);
-      else if ((a === 'abroad') !== (b === 'abroad')) lines.border.push(edge);
+      else if (plan.borders.has(edge)) lines.border.push(edge);
       else if (a === 'hill' && b === 'hill') lines.hill.push(edge);
       else if (a !== 'hill' && b !== 'hill') lines.land.push(edge);
     }
