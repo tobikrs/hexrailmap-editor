@@ -1,5 +1,5 @@
 import type { Plan } from '../core/plan.ts';
-import { buildCanvas, canvasSize } from './sheet.ts';
+import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
 
 export type Paper = 'A3' | 'A4';
@@ -18,6 +18,8 @@ export interface PrintOptions {
   /** Karte so weit verkleinern, dass sie auf 1 × A3 bzw. 2 × A4 passt. */
   fit: boolean;
   inkSaving?: boolean;
+  /** Beiblatt als letzte Seite (A4 hoch), unabhängig vom Papier der Karte. */
+  supplement?: boolean;
 }
 
 /** Aufteilung der Zeichenfläche auf Blätter. */
@@ -118,7 +120,7 @@ export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
     ...(options.inkSaving !== undefined && { inkSaving: options.inkSaving }),
   });
   const { pageWidth, pageHeight } = layout;
-  return tiles(layout).map((tile, index) => {
+  const map: Sheet[] = tiles(layout).map((tile, index) => {
     const x = (pageWidth - tile.width) / 2;
     const y = (pageHeight - tile.height) / 2;
     const single = pageCount(layout) === 1;
@@ -136,6 +138,8 @@ export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
       shapes: single ? [content] : [content, ...marks(plan, layout, index, x, y, tile)],
     };
   });
+  if (!options.supplement) return map;
+  return [...map, buildSupplement(plan, { inkSaving: options.inkSaving === true })];
 }
 
 const INK = '#222222';

@@ -1,5 +1,16 @@
 import { HEX_MM } from '../core/hex.ts';
-import { planSize, TERRAIN_NAMES, type Plan, type Terrain } from '../core/plan.ts';
+import {
+  fieldName,
+  numberLabel,
+  numberOwners,
+  numbersFor,
+  planSize,
+  TERRAIN_NAMES,
+  type Place,
+  type PlaceKind,
+  type Plan,
+  type Terrain,
+} from '../core/plan.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
 import { buildScene, hexagon, placeSymbol, ship } from './scene.ts';
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
@@ -137,6 +148,8 @@ export function wrap(text: string, width: number, size: number, font: FontName):
 interface LegendItem {
   name: string;
   detail: string;
+  /** Die Erläuterung nennt nur Kosten; auf dem Beiblatt stehen diese in eigener Tabelle. */
+  costOnly?: boolean;
   symbol: Shape[];
 }
 
@@ -179,20 +192,23 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
   const used = new Set(plan.terrain);
   const costs = BUILD_COSTS;
   const items: LegendItem[] = [
-    { name: TERRAIN_NAMES.land, detail: `Bauen ${costs.land}`, symbol: field('land') },
+    { name: TERRAIN_NAMES.land, detail: `Bauen ${costs.land}`, costOnly: true, symbol: field('land') },
     {
       name: TERRAIN_NAMES.hill,
       detail: `Bauen ${costs.hill}, Hügel zu Hügel ${costs.hillToHill}`,
+      costOnly: true,
       symbol: field('hill'),
     },
     {
       name: 'Fluss',
       detail: `Bauen ${costs.river}, mit Hügel ${costs.hillWithRiver}`,
+      costOnly: true,
       symbol: [stripe(1.3, style.river)],
     },
     {
       name: 'Ort',
       detail: `Bauen ${costs.place}`,
+      costOnly: true,
       symbol: scaled(placeSymbol({ kind: 'town', numbers: [11] }, { x: 0, y: 0 }, style)),
     },
   ];
@@ -200,6 +216,7 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
     items.push({
       name: 'Sonderziel',
       detail: `Bauen ${costs.place}`,
+      costOnly: true,
       symbol: scaled(placeSymbol({ kind: 'special', numbers: [1] }, { x: 0, y: 0 }, style)),
     });
   }
@@ -215,13 +232,14 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
     items.push({
       name: 'Fähre',
       detail: `Kauf ${FERRY_PURCHASE}, Nutzung ${FERRY_USE}`,
+      costOnly: true,
       symbol: [stripe(1.7, style.ferry), stripe(1.05, '#ffffff'), ...ship(CELL, style)],
     });
   }
   return items;
 }
 
-function legendBlock(plan: Plan, width: number, style: MapStyle): Block {
+function legendBlock(plan: Plan, width: number, style: MapStyle, costs = true): Block {
   const items = legendItems(plan, style);
   const columns = Math.max(1, Math.floor(width / LEGEND_COLUMN));
   const step = width / columns;
@@ -237,8 +255,9 @@ function legendBlock(plan: Plan, width: number, style: MapStyle): Block {
       y: (i % rows) * LEGEND_ROW,
       children: [
         ...item.symbol,
-        text(2.9, item.name, 2.6, 'bold'),
-        text(5.5, item.detail, 2.1, 'medium'),
+        ...(costs || !item.costOnly
+          ? [text(2.9, item.name, 2.6, 'bold'), text(5.5, item.detail, 2.1, 'medium')]
+          : [text(4.1, item.name, 2.6, 'bold')]),
       ],
     })),
   };
@@ -283,6 +302,113 @@ function controlBar(scale: number, style: MapStyle): Block {
     shapes.push({ type: 'text', x: at, y: 12.4, text: `${at}`, size: 2.3, font: 'medium', fill: style.ink, anchor });
   }
   return { height: 13.5, shapes };
+}
+
+const A4 = { width: 210, height: 297 };
+const PAGE_MARGIN = 14;
+const TEXT_WIDTH = A4.width - 2 * PAGE_MARGIN;
+const COLUMN_GAP = 8;
+const COLUMN = (TEXT_WIDTH - COLUMN_GAP) / 2;
+const ENTRY_ROW = 5.3;
+const ENTRY_SIZE = 3.6;
+
+/** Beiblatt auf A4 hoch: Orte nach Würfelnummern, Sonderziele, Legende, Baukosten, Quellen. */
+export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {}): Sheet {
+  const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
+  const shapes: Shape[] = [];
+  const text = (
+    x: number,
+    y: number,
+    content: string,
+    size: number,
+    font: FontName = 'medium',
+    anchor: 'start' | 'end' = 'start',
+  ) => shapes.push({ type: 'text', x, y, text: content, size, font, fill: style.ink, anchor });
+  const fitted = (content: string, size: number, font: FontName, width: number) =>
+    Math.min(size, (size * width) / textWidth(content, size, font));
+  let y = PAGE_MARGIN;
+  const heading = (content: string) => {
+    y += 9;
+    text(PAGE_MARGIN, y, content, 4.4, 'bold');
+    y += 2;
+    shapes.push({
+      type: 'path',
+      path: line({ x: PAGE_MARGIN, y }, { x: A4.width - PAGE_MARGIN, y }),
+      stroke: style.ink,
+      width: 0.3,
+    });
+    y += 1;
+  };
+
+  /** Eine Zeile der Ortsliste: Nummer, Name, Feld. Lange Namen werden kleiner gesetzt. */
+  const entry = (x: number, baseline: number, kind: PlaceKind, number: number, place?: Place) => {
+    text(x + 9, baseline, numberLabel(kind, number), ENTRY_SIZE, 'bold', 'end');
+    if (!place) {
+      text(x + 12, baseline, 'nicht vergeben', 3, 'italic');
+      return;
+    }
+    const name = place.name || 'ohne Namen';
+    const font = place.name ? 'medium' : 'italic';
+    text(x + 12, baseline, name, fitted(name, ENTRY_SIZE, font, COLUMN - 22), font);
+    text(x + COLUMN, baseline, fieldName(place.field), 2.8, 'medium', 'end');
+  };
+
+  const title = plan.title || 'Dampfross-Spielplan';
+  y += 7;
+  text(PAGE_MARGIN, y, title, fitted(title, 7, 'bold', TEXT_WIDTH), 'bold');
+  y += 5;
+  text(PAGE_MARGIN, y, 'Beiblatt zum Spielplan', 3.2);
+
+  heading('Orte nach Würfelnummern');
+  const towns = numberOwners(plan, 'town');
+  // Links die Zehner 1 bis 3, rechts 4 bis 6, zwischen den Gegenden etwas Luft.
+  const top = y;
+  const groupHeight = 6 * ENTRY_ROW + 2.5;
+  numbersFor('town').forEach((number, i) => {
+    const column = Math.floor(i / 18);
+    const inColumn = i % 18;
+    const baseline = top + 4.6 + Math.floor(inColumn / 6) * groupHeight + (inColumn % 6) * ENTRY_ROW;
+    entry(PAGE_MARGIN + column * (COLUMN + COLUMN_GAP), baseline, 'town', number, towns.get(number));
+  });
+  y = top + 3 * groupHeight - 2;
+
+  heading('Sonderziele');
+  const specials = numberOwners(plan, 'special');
+  numbersFor('special').forEach((number, i) => {
+    const x = PAGE_MARGIN + Math.floor(i / 3) * (COLUMN + COLUMN_GAP);
+    entry(x, y + 4.6 + (i % 3) * ENTRY_ROW, 'special', number, specials.get(number));
+  });
+  y += 3 * ENTRY_ROW;
+
+  heading('Baukosten');
+  const costs: [string, number][] = [
+    [TERRAIN_NAMES.land, BUILD_COSTS.land],
+    ['Ort oder Sonderziel', BUILD_COSTS.place],
+    [TERRAIN_NAMES.hill, BUILD_COSTS.hill],
+    ['Von Hügel zu Hügel', BUILD_COSTS.hillToHill],
+    ['Fluss', BUILD_COSTS.river],
+    ['Hügel mit Fluss', BUILD_COSTS.hillWithRiver],
+    ['Fähre kaufen', FERRY_PURCHASE],
+    ['Fremde Fähre nutzen, je Fahrt', FERRY_USE],
+  ];
+  costs.forEach(([name, cost], i) => {
+    const x = PAGE_MARGIN + Math.floor(i / 4) * (COLUMN + COLUMN_GAP);
+    const baseline = y + 4.2 + (i % 4) * 4.8;
+    text(x, baseline, name, 3.2);
+    text(x + COLUMN, baseline, `${cost}`, 3.2, 'bold', 'end');
+  });
+  y += 4 * 4.8;
+
+  heading('Legende');
+  const legend = legendBlock(plan, TEXT_WIDTH, style, false);
+  shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 1.5, children: legend.shapes });
+  y += 1.5 + legend.height;
+
+  if (plan.sources?.length) {
+    const sources = sourceBlock(plan, TEXT_WIDTH, style, 2.6);
+    shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 4, children: sources.shapes });
+  }
+  return { ...A4, shapes };
 }
 
 /** Zeichenfläche mit weißem Rand, für PNG und SVG. */

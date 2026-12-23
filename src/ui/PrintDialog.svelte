@@ -27,11 +27,14 @@
 
   let choice = $state(variants[0]!.id);
   let inkSaving = $state(false);
+  let supplement = $state(false);
   let busy = $state<'pdf' | 'png' | 'svg' | null>(null);
   let error = $state('');
 
   const variant = $derived(variants.find((v) => v.id === choice)!);
-  const pages = $derived(buildPages(plan, { paper: variant.paper, fit: variant.fit, inkSaving }));
+  const pages = $derived(
+    buildPages(plan, { paper: variant.paper, fit: variant.fit, inkSaving, supplement }),
+  );
 
   const describe = ({ layout, fit }: (typeof variants)[number]): string => {
     const count = pageCount(layout);
@@ -46,7 +49,7 @@
       const name = fileName(plan, `.${kind}`);
       if (kind === 'pdf') {
         const { paper, fit } = variant;
-        const bytes = await exportPdf(plan, { paper, fit, inkSaving });
+        const bytes = await exportPdf(plan, { paper, fit, inkSaving, supplement });
         download(bytes as Uint8Array<ArrayBuffer>, name, 'application/pdf');
         editor.notify(`„${name}“ gespeichert. Beim Drucken „Tatsächliche Größe“ wählen.`);
       } else if (kind === 'svg') {
@@ -81,6 +84,10 @@
       <label class="choice">
         <input type="checkbox" bind:checked={inkSaving} />
         <span><b>Tintensparend</b><br />Wasser und Hügel ohne kräftige Flächen</span>
+      </label>
+      <label class="choice">
+        <input type="checkbox" bind:checked={supplement} />
+        <span><b>Mit Beiblatt</b><br />Ortsliste und Baukosten als zusätzliche A4-Seite im PDF</span>
       </label>
       {#if large}
         <p class="note">Der Plan ist größer als ein A3-Blatt und wird deshalb aufgeteilt oder verkleinert.</p>
