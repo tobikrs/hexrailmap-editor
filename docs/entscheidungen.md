@@ -252,3 +252,18 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Zur Suche und zum Zurückspringen** geht die Karte sofort an die neue Stelle, ohne Flug.
 - **Messwerte mit Taste M** in der App, damit Bildrate und Blockzeit im eigenen Browser messbar sind.
 - **Flüsse und der Zuschnitt des alten Plans stecken in fertigen Bildern,** Blockbilder entstehen ohne Grafikkarte. Anlass: Mit Grafikkarte fiel die Bildrate in Tirol auf 20 je Sekunde.
+
+## Ein Einstieg für echte Landschaft
+
+Umsetzung am 24.12.2026 nach freigegebenen Entwürfen.
+
+- **Ein Weg statt zwei:** „Echte Landschaft“ und „Ausschnitt ändern“ führen in den Kartenmodus, dessen Spalte links alle Einstellungen trägt. Der Dialog „Generieren“ entfällt erst in einem eigenen Schritt.
+- **Der Plan merkt sich seine Einstellungen,** ohne neue Formatnummer.
+
+### Selbst entschieden
+
+- **Die Länderliste zeigt auch gewählte Länder außerhalb des Rahmens,** mit dem Zusatz „nicht im Rahmen“, damit man sie abwählen kann.
+- **Ein Plan mit Ort öffnet auch über „Neuer Plan aus Landschaft“ an seiner Stelle,** nur mit dem Zeiger in der Ortssuche.
+- **Der Dialog bleibt über `?dialog=generieren` erreichbar,** damit seine Tests bis zum Entfernen laufen.
+- **Alle Hinweise des Generators stehen unter den Orten,** mit einem eigenen Zeichen.
+- **Die Messwerte nennen die Zeit bis zum fertigen Plan,** damit sie sich auf einem Rechner mit Grafikkarte nachmessen lässt.
