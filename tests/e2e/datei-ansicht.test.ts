@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { parsePlan } from '../../src/core/file.ts';
 import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
 import { FIXTURE, newPlan, savedPlan, toScreen } from './map.ts';
@@ -19,13 +21,45 @@ test('Datei öffnen, automatisch sichern, neu laden', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles(FIXTURE);
   await page.getByText('„beispiel.dampfross.json“ geöffnet.').waitFor();
-  await page.getByText('Orte (36 von 36)').waitFor();
+  await page.getByText('33 Orte, 36 von 36 Nummern vergeben').waitFor();
+  await page.getByRole('button', { name: '34/35/36 Magdheim' }).waitFor();
   await page.getByTestId('sicherung').getByText('Im Browser gesichert').waitFor();
   const before = await savedPlan(page);
   await app.screenshot('editor-beispiel');
   await page.reload();
-  await page.getByText('Orte (36 von 36)').waitFor();
+  await page.getByText('33 Orte, 36 von 36 Nummern vergeben').waitFor();
   expect(await savedPlan(page)).toEqual(before);
+});
+
+test('Datei und Browser-Sicherung im alten Format 2 werden übernommen', async () => {
+  const { page } = app;
+  const path = FIXTURE.replace('beispiel.', 'beispiel-format2.');
+  const text = await readFile(path, 'utf8');
+  await page.getByTestId('datei').setInputFiles(path);
+  await page.getByText('36 Orte, 36 von 36 Nummern vergeben').waitFor();
+  expect(await savedPlan(page)).toEqual(parsePlan(text));
+
+  // Die Sicherung im Browser durch eine alte ersetzen, wie sie vor der Umstellung entstand.
+  await newPlan(page);
+  await page.getByTestId('sicherung').getByText('Im Browser gesichert').waitFor();
+  await page.waitForTimeout(1500);
+  await page.evaluate(
+    (old) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const change = open.result.transaction('keyval', 'readwrite');
+          change.objectStore('keyval').put(old, 'aktueller-plan');
+          change.oncomplete = () => resolve();
+          change.onerror = () => reject(change.error);
+        };
+      }),
+    text,
+  );
+  await page.reload();
+  await page.getByText('36 Orte, 36 von 36 Nummern vergeben').waitFor();
+  expect(await savedPlan(page)).toEqual(parsePlan(text));
 });
 
 test('beschädigte Datei: verständliche Meldung, Plan bleibt', async () => {

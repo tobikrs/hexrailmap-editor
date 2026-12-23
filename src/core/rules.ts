@@ -19,5 +19,7 @@ export const FERRY_USE = 5;
 export const TOWN_NUMBERS: readonly number[] = [1, 2, 3, 4, 5, 6].flatMap((tens) =>
   [1, 2, 3, 4, 5, 6].map((ones) => tens * 10 + ones),
 );
+/** Große Städte haben mehrere Nummern und werden dadurch öfter ausgelost. */
+export const MAX_TOWN_NUMBERS = 3;
 /** Sonderziele, auf dem Plan als S1–S6. */
 export const SPECIAL_NUMBERS: readonly number[] = [1, 2, 3, 4, 5, 6];

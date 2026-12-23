@@ -1,6 +1,14 @@
 // Erzeugt tests/fixtures/beispiel.dampfross.json. Aufruf: node scripts/beispielplan.ts
 import { writeFileSync } from 'node:fs';
-import { addFerry, addPlace, renumberPlaces, replacePlan, setRivers, type Command } from '../src/core/commands.ts';
+import {
+  addFerry,
+  addNumber,
+  addPlace,
+  renumberPlaces,
+  replacePlan,
+  setRivers,
+  type Command,
+} from '../src/core/commands.ts';
 import { serializePlan } from '../src/core/file.ts';
 import {
   distance,
@@ -13,6 +21,7 @@ import {
   vertexPoint,
   type VertexKey,
 } from '../src/core/hex.ts';
+import { nextNumber } from '../src/core/numbering.ts';
 import { canCarryRiver, createPlan, type Plan, type Terrain } from '../src/core/plan.ts';
 
 // F Flachland, H Hügel, M Meer, S See, A Ausland
@@ -49,13 +58,15 @@ const TOWNS: [number, number, string][] = [
   [5, 5, 'Süderoog'], [14, 4, 'Brünsbek'], [17, 6, 'Großenhude'], [23, 4, 'Warnitz'],
   [27, 1, 'Kap Arholm'], [30, 4, 'Østerby'], [11, 7, 'Neuhaven'], [8, 7, 'Cuxmünde'],
   [5, 10, 'Emsfähr'], [2, 12, 'Leegden'], [13, 7, 'Heiderade'], [19, 9, 'Bad Lünestein'],
-  [22, 7, 'Güstrin'], [29, 6, 'Seehausen'], [24, 9, 'Mölnau'], [30, 10, 'Prenzel'],
+  [22, 7, 'Güstrin'], [29, 6, 'Seehausen'], [24, 9, 'Mölnau'],
   [8, 11, 'Osterburg'], [5, 14, 'Teutberg'], [3, 16, 'Münsterwald'], [11, 12, 'Celle an der Aue'],
-  [14, 13, 'Braunfels'], [18, 12, 'Magdheim'], [20, 13, 'Dessenburg'], [24, 12, 'Hoher Fläming'],
-  [27, 12, 'Cottbrück'], [8, 16, 'Paderstedt'], [11, 16, 'Göttenau'], [14, 16, 'Nordhäuser'],
+  [14, 13, 'Braunfels'], [18, 12, 'Magdheim'], [24, 12, 'Hoher Fläming'],
+  [27, 12, 'Cottbrück'], [8, 16, 'Paderstedt'], [11, 16, 'Göttenau'],
   [18, 18, 'Hällestadt'], [21, 17, 'Leipnitz'], [26, 16, 'Görlau'], [4, 20, 'Siegtal'],
   [9, 20, 'Kässelbach'], [15, 20, 'Eisenrode'], [21, 21, 'Chemlitz'], [26, 20, 'Bautz'],
 ];
+/** Weitere Nummern großer Städte. */
+const EXTRA = ['Magdheim', 'Magdheim', 'Großenhude'];
 const SPECIALS: [number, number, string][] = [
   [31, 1, 'Skagenhafen'], [30, 11, 'Ostgrenze'], [0, 14, 'Amstelveen'], [0, 20, 'Köln'],
   [12, 23, 'Frankfurt'], [26, 23, 'Prag'],
@@ -103,6 +114,9 @@ for (const stops of RIVERS) {
 }
 for (const [kind, list] of [['town', TOWNS], ['special', SPECIALS]] as const) {
   for (const [col, row, name] of list) run(addPlace(fieldKey(col, row), kind, name));
+}
+for (const name of EXTRA) {
+  run(addNumber(plan.places.find((p) => p.name === name)!.id, nextNumber(plan, 'town')!));
 }
 run(renumberPlaces());
 run(addFerry('5,5', '8,7')); // Insel zum Festland, zwei Orte

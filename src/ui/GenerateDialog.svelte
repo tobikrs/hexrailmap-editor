@@ -34,7 +34,7 @@
   let title = $state('');
   let hills = $state(DEFAULT_OPTIONS.hillShare * 100);
   let rivers = $state(DEFAULT_OPTIONS.riverDensity);
-  let towns = $state(DEFAULT_OPTIONS.towns);
+  let numbers = $state(DEFAULT_OPTIONS.numbers);
   let abroad = $state(false);
   let home = $state<string[]>([]);
   let atlas = $state.raw<WorldAtlas | null>(null);
@@ -205,7 +205,7 @@
       ...DEFAULT_OPTIONS,
       hillShare: hills / 100,
       riverDensity: rivers,
-      towns,
+      numbers,
       home: abroad ? chosen : null,
     };
     const borders = abroad ? countries : [];
@@ -312,9 +312,9 @@
         <span>Flüsse <b>{rivers === 0 ? 'keine' : `${Math.round(rivers * 100)} %`}</b></span>
         <input type="range" min="0" max="2" step="0.25" bind:value={rivers} />
       </label>
-      <label class="slider">
-        <span>Orte <b>{towns}</b></span>
-        <input type="range" min="6" max="36" bind:value={towns} />
+      <label class="slider" title="Jeder Ort bekommt eine Nummer, große Städte zwei oder drei">
+        <span>Ortsnummern <b>{numbers}</b></span>
+        <input type="range" min="6" max="36" bind:value={numbers} />
       </label>
 
       <label class="check">
@@ -335,7 +335,7 @@
       {#if error}<p class="warning" role="alert">{error}</p>{/if}
       {#if result}
         <p data-testid="ergebnis">
-          {result.stats.towns} Orte, {result.stats.specials} Sonderziele, {result.stats.ferries}
+          {result.stats.towns} Orte mit {result.stats.numbers} Nummern, {result.stats.specials} Sonderziele, {result.stats.ferries}
           {result.stats.ferries === 1 ? 'Fähre' : 'Fähren'}, {Math.round(result.stats.hillShare * 100)} % Hügel
         </p>
         {#each result.notes as note (note)}<p class="warning">{note}</p>{/each}

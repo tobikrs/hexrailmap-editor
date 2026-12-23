@@ -210,7 +210,7 @@ function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
   if (!editor.run(addPlace(field, kind))) return still;
   const place = placeAt(editor.plan, field)!;
   editor.selection = { type: 'place', id: place.id };
-  if (place.number === null) {
+  if (place.numbers.length === 0) {
     editor.notify(
       kind === 'town'
         ? 'Alle Nummern von 11 bis 66 sind vergeben. Der Ort bleibt ohne Nummer.'

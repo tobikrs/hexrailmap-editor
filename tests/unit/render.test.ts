@@ -6,14 +6,15 @@ import {
   edgeVertices,
   fieldCenter,
   fieldEdge,
+  HEX_RADIUS,
   parseField,
   vertexNeighbors,
   vertexPoint,
 } from '../../src/core/hex.ts';
 import { createPlan } from '../../src/core/plan.ts';
-import { mapName, placeLabels, SYMBOL_HALF_WIDTH, SYMBOL_RADIUS } from '../../src/render/labels.ts';
+import { hexHalfWidth, mapName, placeLabels, symbolRadius } from '../../src/render/labels.ts';
 import { chains, outline } from '../../src/render/outline.ts';
-import { buildScene } from '../../src/render/scene.ts';
+import { buildScene, placeSymbol } from '../../src/render/scene.ts';
 import { textWidth } from '../../src/render/shapes.ts';
 import { COLOR_STYLE } from '../../src/render/style.ts';
 import { shapesToSvg } from '../../src/render/svg.ts';
@@ -53,11 +54,11 @@ test('Namen verdecken im Beispielplan weder Nummern noch einander', () => {
     const w = Math.max(...l.lines.map((t) => textWidth(t, l.size, l.font)));
     return { x1: l.x - w / 2, x2: l.x + w / 2, y1: l.y - 2.1, y2: l.y + (l.lines.length - 1) * 3.06 + 0.5, text: l.lines.join(' ') };
   });
-  expect(boxes).toHaveLength(42);
+  expect(boxes).toHaveLength(39);
   const discs = plan.places.map((p) => {
     const { col, row } = parseField(p.field);
     const c = fieldCenter(col, row);
-    const [w, h] = [SYMBOL_HALF_WIDTH - 0.1, SYMBOL_RADIUS - 0.1];
+    const [w, h] = [hexHalfWidth(symbolRadius(p)) - 0.1, symbolRadius(p) - 0.1];
     return { x1: c.x - w, x2: c.x + w, y1: c.y - h, y2: c.y + h, text: `Zeichen ${p.name}` };
   });
   const hits = boxes.flatMap((a, i) =>
@@ -66,6 +67,31 @@ test('Namen verdecken im Beispielplan weder Nummern noch einander', () => {
       .map((b) => `${a.text} / ${b.text}`),
   );
   expect(hits).toEqual([]);
+});
+
+test('Mehrere Nummern stehen mit Schrägstrich lesbar im Ring und bleiben im Feld', () => {
+  for (const [numbers, lines] of [
+    [[25], ['25']],
+    [[25, 26], ['25/26']],
+    [[44, 45, 46], ['44/', '45/46']],
+  ] as const) {
+    const place = { kind: 'town' as const, numbers };
+    const shapes = placeSymbol(place, { x: 0, y: 0 }, COLOR_STYLE);
+    const texts = shapes.filter((s) => s.type === 'text');
+    expect(texts.map((t) => t.text)).toEqual(lines);
+    const inner = symbolRadius(place) - 0.6 - 0.95 / Math.sqrt(3);
+    for (const t of texts) {
+      // Auf dem verkleinerten A4-Ausdruck (Feld 11,3 mm) noch mindestens 6 Punkt groß.
+      expect((t.size * (11.3 / 12) * 72) / 25.4).toBeGreaterThan(6);
+      // Alle vier Ecken der Zeile liegen innerhalb des Rings.
+      const x = textWidth(t.text, t.size, 'bold') / 2;
+      for (const y of [t.y, t.y - 0.69 * t.size]) {
+        expect(x).toBeLessThan(hexHalfWidth(inner));
+        expect(Math.abs(y) + x / Math.sqrt(3)).toBeLessThan(inner);
+      }
+    }
+    expect(symbolRadius(place)).toBeLessThan(HEX_RADIUS - 1);
+  }
 });
 
 test('Namen stehen in Großbuchstaben, ß wird zu ẞ', () => {

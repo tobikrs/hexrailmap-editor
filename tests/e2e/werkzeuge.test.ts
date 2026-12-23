@@ -60,14 +60,46 @@ test('Ort setzen, benennen, verschieben, umnummerieren', async () => {
   await page.keyboard.type('Gießen');
   await press('Enter');
   await dragMap(page, [fieldCenter(6, 3), fieldCenter(8, 5)]);
-  await page.getByLabel(/^Nummer/).selectOption('11');
+  await page.getByLabel('Nummer 12 ändern').selectOption('11');
+  await page.getByText('Nummern getauscht: Gießen hat jetzt 11, Köln 12.').waitFor();
   const plan = await savedPlan(page);
   expect(plan.places).toMatchObject([
-    { name: 'Köln', number: 12, field: '3,3' },
-    { name: 'Gießen', number: 11, field: '8,5' },
+    { name: 'Köln', numbers: [12], field: '3,3' },
+    { name: 'Gießen', numbers: [11], field: '8,5' },
   ]);
   await press('Delete');
   expect((await savedPlan(page)).places).toHaveLength(1);
+});
+
+test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () => {
+  const { page } = app;
+  await press('o');
+  await clickField(page, 3, 3);
+  await page.keyboard.type('Köln');
+  await clickField(page, 6, 3);
+  await page.keyboard.type('Berlin');
+  await press('Enter');
+  const numbers = async () => (await savedPlan(page)).places.map((p) => p.numbers);
+  const add = page.getByLabel('Nummer hinzufügen');
+
+  await add.selectOption('13');
+  await page.getByText('2 Orte, 3 von 36 Nummern vergeben').waitFor();
+  await page.getByRole('button', { name: '12/13 Berlin' }).waitFor();
+  await add.selectOption('11');
+  await page.getByText('Nummer 11 übernommen. Köln hat jetzt keine Nummer mehr.').waitFor();
+  expect(await numbers()).toEqual([[], [11, 12, 13]]);
+  expect(await add.count()).toBe(0);
+  await app.screenshot('mehrfachnummern');
+
+  await page.getByRole('button', { name: 'Nummer 12 entfernen' }).click();
+  expect(await numbers()).toEqual([[], [11, 13]]);
+  await page.getByRole('button', { name: 'Neu nummerieren' }).click();
+  const renumbered = await numbers();
+  expect(renumbered.map((n) => n.length)).toEqual([1, 2]);
+  expect(renumbered[1]![1]).toBe(renumbered[1]![0]! + 1);
+
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Rückgängig' }).click();
+  expect(await numbers()).toEqual([[11], [12, 13]]);
 });
 
 test('Fähre anlegen, Hafen erscheint, Hinweis ohne Wasserverbindung', async () => {

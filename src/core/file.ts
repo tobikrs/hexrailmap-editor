@@ -3,20 +3,27 @@ import {
   canCarryRiver,
   MAX_COLS,
   MAX_ROWS,
+  maxNumbers,
   MIN_SIZE,
+  numberLabel,
   numbersFor,
   TERRAINS,
   type Ferry,
   type GeoReference,
   type Harbour,
   type Place,
+  type PlaceKind,
   type Plan,
   type Terrain,
 } from './plan.ts';
 
 export const FILE_FORMAT = 'dampfross-plan';
-/** 2: Felder mit der Spitze nach oben. Version 1 hatte ein anderes Raster. */
-export const FILE_VERSION = 2;
+/**
+ * 1: anderes Raster, wird abgelehnt. 2: Felder mit der Spitze nach oben, je Ort eine Nummer
+ * (`number`). 3: je Ort eine Liste (`numbers`).
+ */
+export const FILE_VERSION = 3;
+const OLDEST_VERSION = 2;
 export const FILE_EXTENSION = '.dampfross.json';
 
 /** Meldung ist für den Nutzer bestimmt. */
@@ -89,7 +96,7 @@ export function parsePlan(text: string): Plan {
     );
   }
 
-  if (version < FILE_VERSION) {
+  if (version < OLDEST_VERSION) {
     fail(
       'Der Plan stammt aus einer älteren Programmversion mit anders ausgerichteten Feldern und lässt sich nicht mehr öffnen.',
     );
@@ -106,7 +113,7 @@ export function parsePlan(text: string): Plan {
     return fieldKey(col, row);
   };
 
-  const places = readPlaces(list(data, 'places', 'Orte'), field);
+  const places = readPlaces(list(data, 'places', 'Orte'), field, version);
   const base: Plan = {
     title: optionalText(data['title'], 'Der Titel'),
     cols,
@@ -175,32 +182,52 @@ function readTerrain(value: unknown, cols: number, rows: number): Terrain[] {
   });
 }
 
-function readPlaces(items: unknown[], field: (v: unknown, what: string) => FieldKey): Place[] {
+function readPlaces(
+  items: unknown[],
+  field: (v: unknown, what: string) => FieldKey,
+  version: number,
+): Place[] {
   const fields = new Set<FieldKey>();
-  const numbers = new Set<string>();
+  const owners = new Map<string, string>();
   return items.map((p, i): Place => {
-    const what = `Ort ${i + 1}`;
-    if (!isObject(p)) fail(`${what} ist ungültig.`);
+    if (!isObject(p)) fail(`Ort ${i + 1} ist ungültig.`);
+    const name = optionalText(p['name'], `Ort ${i + 1}: Der Name`);
+    const what = `Ort ${i + 1}${name && ` („${name}“)`}`;
     const kind = p['kind'];
     if (kind !== 'town' && kind !== 'special') fail(`${what} hat eine unbekannte Art.`);
-    const number = p['number'] ?? null;
-    if (number !== null && !(typeof number === 'number' && numbersFor(kind).includes(number))) {
-      fail(`${what} hat die ungültige Nummer ${JSON.stringify(number)}.`);
-    }
-    if (number !== null && numbers.size === numbers.add(`${kind}${number}`).size) {
-      fail(`Die Nummer ${kind === 'special' ? 'S' : ''}${number} ist doppelt vergeben.`);
+    const numbers = readNumbers(p, kind, what, version);
+    for (const number of numbers) {
+      const label = numberLabel(kind, number);
+      const other = owners.get(label);
+      if (other === what) fail(`${what} hat die Nummer ${label} doppelt.`);
+      if (other) fail(`Die Nummer ${label} ist doppelt vergeben: ${other} und ${what}.`);
+      owners.set(label, what);
     }
     const at = field(p['field'], what);
     if (fields.has(at)) fail(`Auf dem Feld ${at} liegen zwei Orte.`);
     fields.add(at);
-    return {
-      id: `o${i + 1}`,
-      kind,
-      name: optionalText(p['name'], `${what}: Der Name`),
-      number,
-      field: at,
-    };
+    return { id: `o${i + 1}`, kind, name, numbers, field: at };
   });
+}
+
+function readNumbers(place: Json, kind: PlaceKind, what: string, version: number): number[] {
+  // Format 2 kannte nur eine Nummer je Ort, `null` hieß ohne Nummer.
+  const single = place['number'] ?? null;
+  const value = version === 2 ? (single === null ? [] : [single]) : place['numbers'];
+  if (!Array.isArray(value)) fail(`${what}: Der Eintrag „numbers“ muss eine Liste sein.`);
+  const numbers = value.map((number: unknown): number => {
+    if (typeof number === 'number' && numbersFor(kind).includes(number)) return number;
+    return fail(
+      `${what} hat die ungültige Nummer ${JSON.stringify(number)}. Erlaubt sind ${
+        kind === 'special' ? '1 bis 6' : '11 bis 66 mit den Ziffern 1 bis 6'
+      }.`,
+    );
+  });
+  const most = maxNumbers(kind);
+  if (numbers.length > most) {
+    fail(`${what} hat ${numbers.length} Nummern, möglich ${most === 1 ? 'ist eine' : `sind ${most}`}.`);
+  }
+  return numbers.sort((a, b) => a - b);
 }
 
 function readEdge(value: unknown, plan: Plan): string {

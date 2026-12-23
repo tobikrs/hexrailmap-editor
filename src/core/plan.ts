@@ -7,7 +7,7 @@ import {
   type Field,
   type FieldKey,
 } from './hex.ts';
-import { SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
+import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
 
 export const TERRAINS = ['land', 'hill', 'sea', 'lake', 'abroad'] as const;
 export type Terrain = (typeof TERRAINS)[number];
@@ -26,8 +26,11 @@ export interface Place {
   id: string;
   kind: PlaceKind;
   name: string;
-  /** Ort: 11–66, Sonderziel: 1–6 (S1–S6). `null`, wenn keine Nummer mehr frei war. */
-  number: number | null;
+  /**
+   * Aufsteigend, jede Nummer im Plan nur einmal je Art. Ort: bis zu drei aus 11–66, Sonderziel:
+   * höchstens eine aus 1–6 (S1–S6). Leer, wenn keine Nummer mehr frei war.
+   */
+  numbers: readonly number[];
   field: FieldKey;
 }
 
@@ -124,11 +127,29 @@ export function canCarryRiver(plan: Plan, edge: EdgeKey): boolean {
 export const placeAt = (plan: Plan, field: FieldKey): Place | undefined =>
   plan.places.find((p) => p.field === field);
 
-export const placeLabel = (place: Pick<Place, 'kind' | 'number'>): string =>
-  place.number === null ? '' : place.kind === 'special' ? `S${place.number}` : `${place.number}`;
+/** Eine Nummer, wie sie auf dem Plan steht: 11 oder S1. */
+export const numberLabel = (kind: PlaceKind, number: number): string =>
+  kind === 'special' ? `S${number}` : `${number}`;
 
+/** Alle Nummern eines Ortes, z. B. „25/26“. Leer, wenn er keine hat. */
+export const placeLabel = (place: Pick<Place, 'kind' | 'numbers'>): string =>
+  place.numbers.map((n) => numberLabel(place.kind, n)).join('/');
+
+/** Alle Nummern, die es für diese Art gibt. */
 export const numbersFor = (kind: PlaceKind): readonly number[] =>
   kind === 'special' ? SPECIAL_NUMBERS : TOWN_NUMBERS;
+
+/** So viele Nummern darf ein Ort dieser Art höchstens haben. */
+export const maxNumbers = (kind: PlaceKind): number => (kind === 'special' ? 1 : MAX_TOWN_NUMBERS);
+
+/** Vergebene Nummern einer Art mit ihrem Ort, aufsteigend. */
+export const numberOwners = (plan: Plan, kind: PlaceKind): Map<number, Place> =>
+  new Map(
+    plan.places
+      .filter((p) => p.kind === kind)
+      .flatMap((p) => p.numbers.map((n) => [n, p] as const))
+      .sort(([a], [b]) => a - b),
+  );
 
 /** Koordinate wie auf dem Original: Buchstabe der Zeile und Nummer der Spalte, z. B. „C5“. */
 export function fieldName(field: FieldKey): string {

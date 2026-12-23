@@ -80,8 +80,8 @@ export interface GenerateOptions {
   hillShare: number;
   /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
   riverDensity: number;
-  /** Gewünschte Zahl der Orte, höchstens 36. */
-  towns: number;
+  /** Gewünschte Zahl vergebener Nummern, höchstens 36. Große Städte bekommen mehrere davon. */
+  numbers: number;
   ferries: boolean;
   specials: boolean;
   /** Heimatländer (`Country.id`). `null`: kein Ausland. */
@@ -91,7 +91,7 @@ export interface GenerateOptions {
 export const DEFAULT_OPTIONS: GenerateOptions = {
   hillShare: 0.22,
   riverDensity: 1,
-  towns: 36,
+  numbers: 36,
   ferries: true,
   specials: true,
   home: null,

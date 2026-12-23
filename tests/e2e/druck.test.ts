@@ -8,7 +8,7 @@ let app: App;
 beforeAll(async () => {
   app = await startApp({ width: 1440, height: 900 });
   await app.page.getByTestId('datei').setInputFiles(FIXTURE);
-  await app.page.getByText('Orte (36 von 36)').waitFor();
+  await app.page.getByText('36 von 36 Nummern vergeben').waitFor();
   await app.page.keyboard.press('Control+p');
   await app.page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor();
 });

@@ -11,6 +11,9 @@ import { nextNumber, numberPlaces } from './numbering.ts';
 import {
   canBuildOn,
   canCarryRiver,
+  maxNumbers,
+  numberOwners,
+  numbersFor,
   placeAt,
   terrainAt,
   terrainOf,
@@ -125,42 +128,82 @@ export const addPlace = (field: FieldKey, kind: PlaceKind, name = ''): Command =
       id: newId('o', plan.places),
       kind,
       name,
-      number: nextNumber(plan, kind),
+      numbers: firstNumber(plan, kind),
       field,
     };
     return settle({ ...plan, places: [...plan.places, place] });
   },
 });
 
-/**
- * Ändert Name, Nummer oder Art. Ist die Nummer schon vergeben, tauschen beide Orte.
- * Ein Wechsel der Art vergibt eine neue Nummer.
- */
+const firstNumber = (plan: Plan, kind: PlaceKind): number[] => {
+  const number = nextNumber(plan, kind);
+  return number === null ? [] : [number];
+};
+
+/** Ändert Name oder Art. Ein Wechsel der Art vergibt eine neue Nummer. */
 export const updatePlace = (
   id: string,
-  change: { name?: string; number?: number | null; kind?: PlaceKind },
+  change: { name?: string; kind?: PlaceKind },
 ): Command => ({
-  label: change.kind ? 'Ortsart ändern' : change.number !== undefined ? 'Nummer ändern' : 'Umbenennen',
+  label: change.kind ? 'Ortsart ändern' : 'Umbenennen',
   apply(plan) {
     const old = plan.places.find((p) => p.id === id);
     if (!old) return plan;
     const next: Place = { ...old, ...change };
-    if (next.kind !== old.kind && change.number === undefined) {
-      next.number = nextNumber(plan, next.kind);
-    }
-    if (next.name === old.name && next.number === old.number && next.kind === old.kind) return plan;
-    const clash =
-      next.number === null
-        ? undefined
-        : plan.places.find((p) => p.id !== id && p.kind === next.kind && p.number === next.number);
+    if (next.name === old.name && next.kind === old.kind) return plan;
+    if (next.kind !== old.kind) next.numbers = firstNumber(plan, next.kind);
+    return { ...plan, places: plan.places.map((p) => (p === old ? next : p)) };
+  },
+});
+
+const swapNumber = (place: Place, remove: number | null, add: number | null): Place => ({
+  ...place,
+  numbers: [...place.numbers.filter((n) => n !== remove), ...(add === null ? [] : [add])].sort(
+    (a, b) => a - b,
+  ),
+});
+
+/** Gibt einem Ort eine weitere Nummer. Gehört sie schon einem anderen Ort, verliert er sie. */
+export const addNumber = (id: string, number: number): Command => ({
+  label: 'Nummer hinzufügen',
+  apply(plan) {
+    const place = plan.places.find((p) => p.id === id);
+    if (!place || place.numbers.length >= maxNumbers(place.kind)) return plan;
+    if (place.numbers.includes(number) || !numbersFor(place.kind).includes(number)) return plan;
+    const owner = numberOwners(plan, place.kind).get(number);
     return {
       ...plan,
       places: plan.places.map((p) =>
-        p.id === id
-          ? next
-          : p === clash
-            ? { ...p, number: next.kind === old.kind ? old.number : null }
-            : p,
+        p === place ? swapNumber(p, null, number) : p === owner ? swapNumber(p, number, null) : p,
+      ),
+    };
+  },
+});
+
+export const removeNumber = (id: string, number: number): Command => ({
+  label: 'Nummer entfernen',
+  apply(plan) {
+    const place = plan.places.find((p) => p.id === id);
+    if (!place?.numbers.includes(number)) return plan;
+    return {
+      ...plan,
+      places: plan.places.map((p) => (p === place ? swapNumber(p, number, null) : p)),
+    };
+  },
+});
+
+/** Ersetzt eine Nummer. Gehört die neue schon einem anderen Ort, tauschen beide. */
+export const changeNumber = (id: string, from: number, to: number): Command => ({
+  label: 'Nummer ändern',
+  apply(plan) {
+    const place = plan.places.find((p) => p.id === id);
+    if (!place?.numbers.includes(from) || place.numbers.includes(to)) return plan;
+    if (!numbersFor(place.kind).includes(to)) return plan;
+    const owner = numberOwners(plan, place.kind).get(to);
+    return {
+      ...plan,
+      places: plan.places.map((p) =>
+        p === place ? swapNumber(p, from, to) : p === owner ? swapNumber(p, to, from) : p,
       ),
     };
   },

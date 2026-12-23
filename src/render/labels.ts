@@ -1,12 +1,17 @@
 import { edgeVertices, fieldCenter, parseField, vertexPoint, type Point } from '../core/hex.ts';
-import { allFields, planSize, terrainAt, type Plan } from '../core/plan.ts';
+import { allFields, planSize, terrainAt, type Place, type Plan } from '../core/plan.ts';
 import { textWidth, type FontName } from './shapes.ts';
 
 export const LABEL_SIZE = 2.8;
 const LINE_HEIGHT = 1.02;
-/** Außenradius des sechseckigen Ortszeichens (halbe Höhe) und seine halbe Breite. */
-export const SYMBOL_RADIUS = 4.4;
-export const SYMBOL_HALF_WIDTH = (SYMBOL_RADIUS * Math.sqrt(3)) / 2;
+/**
+ * Außenradius des sechseckigen Ortszeichens, also seine halbe Höhe. Mit mehreren Nummern ist es
+ * größer, damit sie lesbar bleiben.
+ */
+export const symbolRadius = (place: Pick<Place, 'numbers'>): number =>
+  place.numbers.length > 1 ? 5.3 : 4.4;
+/** Halbe Breite eines stehenden Sechsecks. */
+export const hexHalfWidth = (radius: number): number => (radius * Math.sqrt(3)) / 2;
 
 export interface PlacedLabel {
   lines: string[];
@@ -29,7 +34,9 @@ export interface Box {
 interface Request {
   text: string;
   at: Point;
+  /** Halbe Breite und halbe Höhe des Zeichens, zu dem der Name gehört. */
   half: number;
+  radius: number;
   font: FontName;
 }
 
@@ -61,13 +68,13 @@ function wrappings(text: string): string[][] {
 }
 
 function options(request: Request, obstacles: readonly { box: Box; weight: number }[], board: Box) {
-  const { at, half, font } = request;
+  const { at, half, radius, font } = request;
   const result: Option[] = [];
   wrappings(request.text).forEach((lines, wrap) => {
     const width = Math.max(...lines.map((l) => textWidth(l, LABEL_SIZE, font)));
     const height = lines.length * LABEL_SIZE * LINE_HEIGHT;
     const side = half + 0.7 + width / 2;
-    const above = SYMBOL_RADIUS + 0.35 + height / 2;
+    const above = radius + 0.35 + height / 2;
     // Bevorzugt rechts, dann oben und unten; Schrägen als Ausweg.
     const spots: [number, number, number][] = [
       [side, 0, 0],
@@ -127,15 +134,19 @@ export function placeLabels(plan: Plan): PlacedLabel[] {
 
   for (const place of plan.places) {
     const at = centerOf(place.field);
-    const half = SYMBOL_HALF_WIDTH;
-    obstacles.push({ box: boxAround(at, half + 0.15, SYMBOL_RADIUS + 0.15), weight: 40 });
+    const radius = symbolRadius(place);
+    const half = hexHalfWidth(radius);
+    obstacles.push({ box: boxAround(at, half + 0.15, radius + 0.15), weight: 40 });
     const text = mapName(place.name);
-    if (text) requests.push({ text, at, half, font: place.kind === 'special' ? 'bold' : 'medium' });
+    const font = place.kind === 'special' ? 'bold' : 'medium';
+    if (text) requests.push({ text, at, half, radius, font });
   }
   for (const harbour of plan.harbours) {
     const at = centerOf(harbour.field);
     obstacles.push({ box: boxAround(at, 2.6), weight: 25 });
-    if (harbour.name) requests.push({ text: mapName(harbour.name), at, half: 2.6, font: 'italic' });
+    if (harbour.name) {
+      requests.push({ text: mapName(harbour.name), at, half: 2.6, radius: 4.4, font: 'italic' });
+    }
   }
   for (const edge of plan.rivers) {
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];

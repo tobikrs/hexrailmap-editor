@@ -193,14 +193,14 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
     {
       name: 'Ort',
       detail: `Bauen ${costs.place}`,
-      symbol: scaled(placeSymbol({ kind: 'town', number: 11 }, { x: 0, y: 0 }, style)),
+      symbol: scaled(placeSymbol({ kind: 'town', numbers: [11] }, { x: 0, y: 0 }, style)),
     },
   ];
   if (plan.places.some((p) => p.kind === 'special')) {
     items.push({
       name: 'Sonderziel',
       detail: `Bauen ${costs.place}`,
-      symbol: scaled(placeSymbol({ kind: 'special', number: 1 }, { x: 0, y: 0 }, style)),
+      symbol: scaled(placeSymbol({ kind: 'special', numbers: [1] }, { x: 0, y: 0 }, style)),
     });
   }
   for (const terrain of ['sea', 'lake'] as const) {

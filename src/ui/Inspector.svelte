@@ -1,6 +1,21 @@
 <script lang="ts">
-  import { renumberPlaces, updatePlace } from '../core/commands.ts';
-  import { describeField, numbersFor, placeAt, placeLabel, type Place } from '../core/plan.ts';
+  import {
+    addNumber,
+    changeNumber,
+    removeNumber,
+    renumberPlaces,
+    updatePlace,
+  } from '../core/commands.ts';
+  import {
+    describeField,
+    maxNumbers,
+    numberLabel,
+    numberOwners,
+    numbersFor,
+    placeAt,
+    placeLabel,
+    type Place,
+  } from '../core/plan.ts';
   import type { Editor } from './editor.svelte.ts';
 
   let { editor }: { editor: Editor } = $props();
@@ -10,9 +25,15 @@
   const ferry = $derived(editor.selectedFerry);
 
   const byNumber = (a: Place, b: Place) =>
-    (a.number ?? 99) - (b.number ?? 99) || a.name.localeCompare(b.name, 'de');
+    (a.numbers[0] ?? 99) - (b.numbers[0] ?? 99) || a.name.localeCompare(b.name, 'de');
   const towns = $derived(editor.plan.places.filter((p) => p.kind === 'town').sort(byNumber));
   const specials = $derived(editor.plan.places.filter((p) => p.kind === 'special').sort(byNumber));
+  const usedNumbers = $derived(numberOwners(editor.plan, 'town').size);
+
+  // Auswahl für die Nummern des gewählten Ortes.
+  const owners = $derived(numberOwners(editor.plan, place?.kind ?? 'town'));
+  const free = $derived(numbersFor(place?.kind ?? 'town').filter((n) => !owners.has(n)));
+  const taken = $derived([...owners].filter(([, owner]) => owner !== place));
 
   let seen = 0;
   $effect(() => {
@@ -22,15 +43,23 @@
     nameInput?.select();
   });
 
-  function setNumber(target: Place, value: string): void {
-    const number = value === '' ? null : Number(value);
-    const other = editor.plan.places.find(
-      (p) => p.id !== target.id && p.kind === target.kind && p.number === number,
+  const nameOf = (p: Place): string => p.name || `Ort ohne Namen (${describeField(p.field)})`;
+
+  function replaceNumber(target: Place, from: number, to: number): void {
+    const other = numberOwners(editor.plan, target.kind).get(to);
+    if (!editor.run(changeNumber(target.id, from, to)) || !other) return;
+    const [mine, theirs] = [to, from].map((n) => numberLabel(target.kind, n));
+    editor.notify(`Nummern getauscht: ${nameOf(target)} hat jetzt ${mine}, ${nameOf(other)} ${theirs}.`);
+  }
+
+  function giveNumber(target: Place, number: number): void {
+    const other = numberOwners(editor.plan, target.kind).get(number);
+    if (!editor.run(addNumber(target.id, number)) || !other) return;
+    const left = editor.plan.places.find((p) => p.id === other.id)!;
+    editor.notify(
+      `Nummer ${numberLabel(target.kind, number)} übernommen. ` +
+        `${nameOf(other)} hat jetzt ${left.numbers.length ? `nur noch ${placeLabel(left)}` : 'keine Nummer mehr'}.`,
     );
-    editor.run(updatePlace(target.id, { number }));
-    if (number !== null && other) {
-      editor.notify(`Nummern getauscht mit ${other.name || 'einem Ort ohne Namen'}.`);
-    }
   }
 
   function onNameKey(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
@@ -54,7 +83,7 @@
 {#snippet list(title: string, places: Place[])}
   {#if places.length}
     <h3>{title}</h3>
-    <ul>
+    <ul style:--numbers="{Math.max(2, ...places.map((p) => placeLabel(p).length))}ch">
       {#each places as p (p.id)}
         <li>
           <button type="button" aria-pressed={place?.id === p.id} onclick={() => choose(p)}>
@@ -64,6 +93,22 @@
         </li>
       {/each}
     </ul>
+  {/if}
+{/snippet}
+
+<!-- Freie Nummern zuerst, dann die anderer Orte mit deren Namen. -->
+{#snippet numberOptions(target: Place)}
+  {#if free.length}
+    <optgroup label="Frei">
+      {#each free as n (n)}<option value={String(n)}>{numberLabel(target.kind, n)}</option>{/each}
+    </optgroup>
+  {/if}
+  {#if taken.length}
+    <optgroup label="Vergeben an">
+      {#each taken as [n, owner] (n)}
+        <option value={String(n)}>{numberLabel(target.kind, n)} – {nameOf(owner)}</option>
+      {/each}
+    </optgroup>
   {/if}
 {/snippet}
 
@@ -83,28 +128,52 @@
           onkeydown={onNameKey}
         />
       </label>
-      <div class="pair">
-        <label>
-          Nummer
-          <select value={String(place.number ?? '')} onchange={(e) => setNumber(place, e.currentTarget.value)}>
-            <option value="">keine</option>
-            {#each numbersFor(place.kind) as number (number)}
-              <option value={String(number)}>{place.kind === 'special' ? `S${number}` : number}</option>
-            {/each}
-          </select>
-        </label>
-        <label>
-          Art
+      <label>
+        Art
+        <select
+          value={place.kind}
+          onchange={(e) =>
+            editor.run(updatePlace(place.id, { kind: e.currentTarget.value as Place['kind'] }))}
+        >
+          <option value="town">Ort</option>
+          <option value="special">Sonderziel</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>{maxNumbers(place.kind) === 1 ? 'Nummer' : 'Nummern'}</legend>
+        {#each place.numbers as number, i (i)}
+          <div class="number">
+            <select
+              aria-label="Nummer {numberLabel(place.kind, number)} ändern"
+              value={String(number)}
+              onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
+            >
+              <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+              {@render numberOptions(place)}
+            </select>
+            <button
+              type="button"
+              aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
+              title="Nummer {numberLabel(place.kind, number)} entfernen"
+              onclick={() => editor.run(removeNumber(place.id, number))}>✕</button
+            >
+          </div>
+        {/each}
+        {#if place.numbers.length < maxNumbers(place.kind)}
           <select
-            value={place.kind}
-            onchange={(e) =>
-              editor.run(updatePlace(place.id, { kind: e.currentTarget.value as Place['kind'] }))}
+            aria-label="Nummer hinzufügen"
+            value=""
+            onchange={(e) => {
+              const number = Number(e.currentTarget.value);
+              e.currentTarget.value = '';
+              giveNumber(place, number);
+            }}
           >
-            <option value="town">Ort</option>
-            <option value="special">Sonderziel</option>
+            <option value="">Nummer hinzufügen …</option>
+            {@render numberOptions(place)}
           </select>
-        </label>
-      </div>
+        {/if}
+      </fieldset>
       <p>{describeField(place.field)}</p>
       <button type="button" class="danger" onclick={() => editor.deleteSelection()}>
         {place.kind === 'town' ? 'Ort löschen' : 'Sonderziel löschen'}
@@ -134,7 +203,7 @@
       {#if editor.plan.places.length > 1}
         <button
           type="button"
-          title="Vergibt 11–66 neu: je sechs benachbarte Orte teilen die erste Ziffer"
+          title="Vergibt 11–66 neu: Orte einer Gegend teilen die erste Ziffer. Jeder Ort behält die Anzahl seiner Nummern."
           onclick={() => editor.run(renumberPlaces())}>Neu nummerieren</button
         >
       {/if}
@@ -142,7 +211,7 @@
     {#if editor.plan.places.length === 0}
       <p>Noch keine Orte. Mit dem Werkzeug „Ort“ ein Feld anklicken.</p>
     {/if}
-    {@render list(`Orte (${towns.length} von 36)`, towns)}
+    {@render list(`${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${usedNumbers} von ${numbersFor('town').length} Nummern vergeben`, towns)}
     {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
   </section>
   {#if editor.plan.sources?.length}
@@ -207,10 +276,25 @@
     width: 100%;
     margin-top: 0.15rem;
   }
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1.4fr;
-    gap: 0.6rem;
+  fieldset {
+    margin: 0.6rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .number {
+    display: flex;
+    gap: 0.3rem;
+    margin: 0.15rem 0 0.3rem;
+  }
+  .number select {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
   }
   .head {
     display: flex;
@@ -245,8 +329,8 @@
     color: #fff;
   }
   li b {
-    width: 1.5rem;
-    text-align: right;
+    flex: none;
+    width: var(--numbers);
     font-variant-numeric: tabular-nums;
   }
   li span {

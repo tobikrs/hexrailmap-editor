@@ -133,6 +133,61 @@ export function chooseTowns(
   return best;
 }
 
+/** Höchstens so viele Städte je Plan mit 36 Nummern bekommen zwei Nummern. */
+const MAX_DOUBLES = 4;
+/** Vorsprung in `stature`, ab dem die erste Stadt klar herausragt und drei Nummern bekommt. */
+const TRIPLE_LEAD = 4;
+
+/**
+ * Stellung einer Stadt nur nach Rang, Hauptstadt und Art. Anders als `importance` ohne die
+ * Detailstufe: Die trennt auch Orte, zwischen denen die Kartendaten keinen Unterschied machen.
+ */
+function stature({ kind, rank, capital }: Settlement): number {
+  const base = kind === 'city' ? 0 : kind === 'town' ? -10 : -20;
+  return base + (capital ? 3 : 0) - Math.min(rank, 20);
+}
+
+export interface NumberedSpot extends Spot {
+  /** Zahl der Nummern, die der Ort bekommt. */
+  count: number;
+}
+
+/**
+ * Verteilt `numbers` Nummern auf die gewählten Orte. Nur Großstädte und Hauptstädte kommen für
+ * mehrere in Frage, und nur bis zu der Stelle, an der die Stellung am stärksten sinkt:
+ * Gleichrangige Städte werden gleich behandelt. Für die zusätzlichen Nummern entfallen die zuletzt gewählten Orte.
+ */
+export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedSpot[] {
+  const ranked = [...towns].sort((a, b) => stature(b.settlement) - stature(a.settlement));
+  const value = (i: number) => (ranked[i] ? stature(ranked[i].settlement) : -Infinity);
+  const big = ranked.findIndex(({ settlement: s }) => s.kind !== 'city' && !s.capital);
+  const cities = big < 0 ? ranked.length : big;
+
+  const triple = numbers >= 24 && cities > 0 && ranked.length > 1 && value(0) - value(1) >= TRIPLE_LEAD;
+  const doubles = Math.min(MAX_DOUBLES, Math.floor(numbers / 9));
+  // Schnitt hinter der Stadt mit dem größten Abstand zur nächsten, bei Gleichstand der spätere.
+  const first = triple ? 1 : 0;
+  const most = Math.min(cities, first + doubles);
+  let several = first;
+  let widest = 1;
+  for (let k = first + 1; k <= most; k++) {
+    const gap = value(k - 1) - value(k);
+    if (gap < widest) continue;
+    widest = gap;
+    several = k;
+  }
+
+  const counts = new Map(ranked.slice(0, several).map((spot, i) => [spot, triple && i === 0 ? 3 : 2]));
+  const chosen = towns.map((spot) => ({ ...spot, count: counts.get(spot) ?? 1 }));
+  let total = chosen.reduce((sum, spot) => sum + spot.count, 0);
+  while (total > numbers) {
+    const last = chosen.findLastIndex((spot) => spot.count === 1);
+    chosen.splice(last, 1);
+    total--;
+  }
+  return chosen;
+}
+
 /** Mindestabstand der Sonderziele, damit sie sich rund um den Plan verteilen. */
 const specialSpacing = (board: Board) => Math.max(3, Math.round((board.cols + board.rows) / 9));
 
@@ -229,5 +284,5 @@ export function toPlaces(
   return [
     ...towns.map((t) => ({ kind: 'town' as const, name: t.settlement.name, field: t.field })),
     ...specials.map((s) => ({ kind: 'special' as const, name: s.name, field: s.field })),
-  ].map((p, i) => ({ id: `o${i + 1}`, number: null, ...p, field: keyOf(board, p.field) }));
+  ].map((p, i) => ({ id: `o${i + 1}`, numbers: [], ...p, field: keyOf(board, p.field) }));
 }

@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import {
   addFerry,
+  addNumber,
   addPlace,
+  changeNumber,
   fillTerrain,
   movePlace,
   paintTerrain,
   removeFerries,
+  removeNumber,
   removePlaces,
   renumberPlaces,
   replacePlan,
@@ -16,11 +19,25 @@ import {
 import { fileName, parsePlan, PlanFileError, serializePlan } from '../../src/core/file.ts';
 import { fieldEdge, fieldDistance, parseField } from '../../src/core/hex.ts';
 import { History } from '../../src/core/history.ts';
-import { balancedGroups } from '../../src/core/numbering.ts';
-import { createPlan, fieldName, placeAt, terrainOf, type Plan } from '../../src/core/plan.ts';
+import { numberPlaces, regionGroups } from '../../src/core/numbering.ts';
+import {
+  createPlan,
+  fieldName,
+  numberOwners,
+  placeAt,
+  placeLabel,
+  terrainOf,
+  type Place,
+  type Plan,
+} from '../../src/core/plan.ts';
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 
 const fixture = readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8');
+/** Derselbe Beispielplan im alten Format 2 mit 36 Orten zu je einer Nummer. */
+const oldFixture = readFileSync(
+  new URL('../fixtures/beispiel-format2.dampfross.json', import.meta.url),
+  'utf8',
+);
 const column = (col: number, rows: number) => Array.from({ length: rows }, (_, row) => ({ col, row }));
 
 /** Zwei Landstreifen mit drei Spalten Meer dazwischen. */
@@ -93,46 +110,138 @@ describe('Orte', () => {
     let plan = addPlace('0,0', 'town').apply(strait());
     plan = addPlace('0,1', 'town').apply(plan);
     plan = addPlace('0,2', 'special').apply(plan);
-    expect(plan.places.map((p) => p.number)).toEqual([11, 12, 1]);
+    expect(plan.places.map((p) => p.numbers)).toEqual([[11], [12], [1]]);
     expect(addPlace('4,1', 'town').apply(plan)).toBe(plan);
     expect(addPlace('0,0', 'special').apply(plan)).toBe(plan);
     const freed = removePlaces([plan.places[0]!.id]).apply(plan);
-    expect(addPlace('1,1', 'town').apply(freed).places.at(-1)?.number).toBe(11);
+    expect(addPlace('1,1', 'town').apply(freed).places.at(-1)?.numbers).toEqual([11]);
   });
 
-  test('vergebene Nummer wird getauscht', () => {
+  const numbersOf = (plan: Plan) => plan.places.map((p) => p.numbers);
+
+  test('Nummern hinzufügen, ändern, entfernen: vergebene wechseln den Ort, keine ist doppelt', () => {
     let plan = addPlace('0,0', 'town', 'A').apply(createPlan(6, 6));
     plan = addPlace('0,1', 'town', 'B').apply(plan);
-    plan = updatePlace(plan.places[0]!.id, { number: 12 }).apply(plan);
-    expect(plan.places.map((p) => p.number)).toEqual([12, 11]);
+    plan = addPlace('0,2', 'special', 'S').apply(plan);
+    const [a, b, s] = plan.places.map((p) => p.id) as [string, string, string];
+
+    const swapped = changeNumber(a, 11, 12).apply(plan);
+    expect(numbersOf(swapped)).toEqual([[12], [11], [1]]);
+    expect(numbersOf(changeNumber(a, 11, 66).apply(plan))).toEqual([[66], [12], [1]]);
+
+    plan = addNumber(b, 25).apply(plan);
+    plan = addNumber(b, 13).apply(plan);
+    expect(numbersOf(plan)).toEqual([[11], [12, 13, 25], [1]]);
+    expect(placeLabel(plan.places[1]!)).toBe('12/13/25');
+    // Mehr als drei, ungültig, schon eigene, Sonderziel mit zweien: keine Wirkung.
+    expect(addNumber(b, 14).apply(plan)).toBe(plan);
+    expect(addNumber(a, 17).apply(plan)).toBe(plan);
+    expect(addNumber(a, 11).apply(plan)).toBe(plan);
+    expect(changeNumber(b, 12, 13).apply(plan)).toBe(plan);
+    expect(addNumber(s, 2).apply(plan)).toBe(plan);
+    expect(removeNumber(a, 12).apply(plan)).toBe(plan);
+
+    const taken = addNumber(a, 13).apply(plan);
+    expect(numbersOf(taken)).toEqual([[11, 13], [12, 25], [1]]);
+    expect([...numberOwners(taken, 'town')].map(([n, p]) => `${n}${p.name}`)).toEqual(['11A', '12B', '13A', '25B']);
+    expect(numbersOf(removeNumber(a, 11).apply(plan))).toEqual([[], [12, 13, 25], [1]]);
+
+    const history = new History(plan);
+    history.run(addNumber(a, 13));
+    history.run(removeNumber(a, 11));
+    history.undo();
+    history.undo();
+    expect(history.plan).toBe(plan);
   });
 
   test('Artwechsel vergibt eine Nummer der neuen Art', () => {
     let plan = addPlace('0,0', 'special').apply(createPlan(6, 6));
     plan = addPlace('0,1', 'town').apply(plan);
     plan = updatePlace(plan.places[1]!.id, { kind: 'special' }).apply(plan);
-    expect(plan.places[1]).toMatchObject({ kind: 'special', number: 2 });
+    expect(plan.places[1]).toMatchObject({ kind: 'special', numbers: [2] });
+    plan = addNumber(plan.places[0]!.id, 5).apply(plan);
+    expect(plan.places[0]!.numbers).toEqual([1]);
   });
 
-  test('36 Orte bekommen jede Nummer einmal, je sechs in räumlichen Gruppen', () => {
-    const plan = renumberPlaces().apply(parsePlan(fixture));
+  /** Eine Zehnergruppe, lückenlos aufeinanderfolgend. */
+  const isBlock = (numbers: readonly number[]) =>
+    numbers.every((n, i) => n === numbers[0]! + i && Math.floor(n / 10) === Math.floor(numbers[0]! / 10));
+
+  test.each([
+    ['36 Orte', oldFixture, 36],
+    ['33 Orte, zwei davon mit mehreren Nummern', fixture, 33],
+  ])('%s bekommen jede Nummer einmal, je sechs in räumlichen Gruppen', (_, text, count) => {
+    const before = parsePlan(text);
+    const plan = renumberPlaces().apply(before);
     const towns = plan.places.filter((p) => p.kind === 'town');
-    expect(towns.map((p) => p.number).sort()).toEqual([...TOWN_NUMBERS]);
+    expect(towns).toHaveLength(count);
+    expect(towns.flatMap((p) => p.numbers).sort()).toEqual([...TOWN_NUMBERS]);
+    expect(numbersOf(plan).map((n) => n.length)).toEqual(numbersOf(before).map((n) => n.length));
+    for (const p of towns) expect(isBlock(p.numbers)).toBe(true);
     const spread = (numbers: number[]) => {
-      const f = towns.filter((p) => numbers.includes(p.number!)).map((p) => parseField(p.field));
+      const f = towns
+        .filter((p) => p.numbers.some((n) => numbers.includes(n)))
+        .map((p) => parseField(p.field));
       return Math.max(...f.flatMap((a) => f.map((b) => fieldDistance(a, b))));
     };
     for (let tens = 1; tens <= 6; tens++) {
       expect(spread([1, 2, 3, 4, 5, 6].map((o) => tens * 10 + o))).toBeLessThan(20);
     }
-    expect(terrainOf(plan, towns.find((p) => p.number === 11)!.field)).toBeDefined();
+    expect(terrainOf(plan, towns.find((p) => p.numbers.includes(11))!.field)).toBeDefined();
   });
 
   test('Gruppen sind gleich groß', () => {
     const points = Array.from({ length: 20 }, (_, i) => ({ x: (i * 37) % 100, y: (i * 53) % 90 }));
     const sizes = [0, 0, 0, 0, 0, 0];
-    for (const g of balancedGroups(points, 6)) sizes[g]!++;
+    for (const g of regionGroups(points, points.map(() => 1))) sizes[g]!++;
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+  });
+
+  test('jede Mischung aus ein, zwei und drei Nummern geht auf', () => {
+    let mixes = 0;
+    for (let threes = 0; threes <= 12; threes++) {
+      for (let twos = 0; 3 * threes + 2 * twos <= 36; twos++) {
+        const rest = 36 - 3 * threes - 2 * twos;
+        for (const ones of new Set([0, 1, Math.floor(rest / 2), rest])) {
+          if (ones > rest) continue;
+          const sizes = [
+            ...new Array<number>(threes).fill(3),
+            ...new Array<number>(twos).fill(2),
+            ...new Array<number>(ones).fill(1),
+          ];
+          // Verstreut, aber immer gleich; große und kleine Orte liegen durcheinander.
+          const places = sizes.map((size, i): Place => ({
+            id: `o${i}`,
+            kind: 'town',
+            name: '',
+            numbers: TOWN_NUMBERS.slice(0, size),
+            field: `${(i * 7 + threes) % 31},${(i * 11 + twos) % 23}`,
+          }));
+          const numbered = numberPlaces(places);
+          expect(numbered.map((p) => p.numbers.length)).toEqual(sizes);
+          expect(numbered.every((p) => isBlock(p.numbers))).toBe(true);
+          expect(new Set(numbered.flatMap((p) => p.numbers)).size).toBe(36 - rest + ones);
+          mixes++;
+        }
+      }
+    }
+    expect(mixes).toBeGreaterThan(300);
+  });
+
+  test('zu viele Orte: vorhandene Nummern gehen vor, der Rest bleibt ohne', () => {
+    const town = (i: number, count: number): Place => ({
+      id: `o${i}`,
+      kind: 'town',
+      name: '',
+      numbers: TOWN_NUMBERS.slice(0, count),
+      field: `${i % 8},${Math.floor(i / 8)}`,
+    });
+    const places = [town(0, 0), town(1, 0), ...Array.from({ length: 34 }, (_, i) => town(i + 2, 1)), town(36, 0)];
+    places[5] = town(5, 2);
+    expect(numberPlaces(places).map((p) => p.numbers.length)).toEqual(
+      places.map((p, i) => (i === 0 ? 1 : p.numbers.length)),
+    );
+    expect(numberPlaces([])).toEqual([]);
   });
 });
 
@@ -187,6 +296,26 @@ describe('Plandatei', () => {
     expect(serializePlan(parsePlan(fixture))).toBe(fixture);
   });
 
+  test('Format 2 wird verlustfrei umgewandelt', () => {
+    const raw = JSON.parse(oldFixture) as Record<string, unknown> & { places: Record<string, unknown>[] };
+    expect(raw['version']).toBe(2);
+    const plan = parsePlan(oldFixture);
+    const { places, version, ...rest } = JSON.parse(serializePlan(plan)) as typeof raw;
+    expect(version).toBe(3);
+    const { places: oldPlaces, version: _, ...oldRest } = raw;
+    expect(rest).toEqual(oldRest);
+    expect(places).toEqual(oldPlaces.map(({ number, ...place }) => ({ ...place, numbers: [number] })));
+    expect(parsePlan(serializePlan(plan))).toEqual(plan);
+    // Ohne Nummer hieß `null`.
+    raw.places[0]!['number'] = null;
+    expect(parsePlan(JSON.stringify(raw)).places[0]!.numbers).toEqual([]);
+  });
+
+  test('Nummern in der Datei dürfen in beliebiger Folge stehen', () => {
+    const text = broken({ places: [{ kind: 'town', name: 'A', numbers: [26, 25], field: '0,0' }] });
+    expect(parsePlan(text).places[0]!.numbers).toEqual([25, 26]);
+  });
+
   const broken = (change: Record<string, unknown>) =>
     JSON.stringify({ ...JSON.parse(serializePlan(createPlan(4, 3))), ...change });
 
@@ -199,13 +328,29 @@ describe('Plandatei', () => {
     [broken({ terrain: ['FFFF', 'FFXF', 'FFFF'] }), /Geländezeile 2.*„X“/],
     [broken({ terrain: ['FFFF'] }), /3 Zeilen/],
     [broken({ rivers: ['1,1|9,9'] }), /Flusskante/],
-    [broken({ places: [{ kind: 'town', name: 'A', number: 17, field: '0,0' }] }), /Nummer 17/],
-    [broken({ places: [{ kind: 'town', name: 'A', number: 11, field: '9,0' }] }), /außerhalb/],
+    [broken({ places: [{ kind: 'town', name: 'A', numbers: [11, 17], field: '0,0' }] }), /„A“.*Nummer 17/],
+    [broken({ places: [{ kind: 'town', name: 'A', numbers: ['11'], field: '0,0' }] }), /Nummer "11"/],
+    [broken({ places: [{ kind: 'town', name: 'A', number: 11, field: '0,0' }] }), /Liste/],
+    [broken({ places: [{ kind: 'town', name: 'A', numbers: [11], field: '9,0' }] }), /außerhalb/],
+    [broken({ places: [{ kind: 'town', name: 'A', numbers: [11, 11], field: '0,0' }] }), /11 doppelt/],
+    [broken({ places: [{ kind: 'town', name: 'A', numbers: [11, 12, 13, 14], field: '0,0' }] }), /4 Nummern/],
+    [broken({ places: [{ kind: 'special', name: 'A', numbers: [1, 2], field: '0,0' }] }), /2 Nummern/],
     [
       broken({
-        places: ['0,0', '1,1'].map((field) => ({ kind: 'town', name: '', number: 11, field })),
+        places: ['0,0', '1,1'].map((field) => ({ kind: 'town', name: field, numbers: [11], field })),
       }),
-      /doppelt/,
+      /11 ist doppelt vergeben: Ort 1 \(„0,0“\) und Ort 2/,
+    ],
+    [
+      broken({ version: 2, places: [{ kind: 'town', name: 'A', number: 17, field: '0,0' }] }),
+      /Nummer 17/,
+    ],
+    [
+      broken({
+        version: 2,
+        places: ['0,0', '1,1'].map((field) => ({ kind: 'special', name: '', number: 3, field })),
+      }),
+      /S3 ist doppelt/,
     ],
     [broken({ geo: { lat: 200 } }), /Geo-Bezug/],
   ])('verständliche Meldung bei Fehlern (%#)', (text, message) => {

@@ -69,7 +69,7 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await page.getByRole('button', { name: 'Plan erzeugen' }).click();
   const summary = page.getByTestId('ergebnis');
   await summary.waitFor({ timeout: 20_000 });
-  expect(await summary.innerText()).toMatch(/36 Orte, 6 Sonderziele, \d Fähren/);
+  expect(await summary.innerText()).toMatch(/34 Orte mit 36 Nummern, 6 Sonderziele, \d Fähren/);
   await page.getByTestId('vorschau').waitFor();
   await app.screenshot('erzeugen-vorschau');
 
@@ -77,8 +77,8 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await page.getByRole('slider', { name: 'Hügel' }).fill('0');
   await summary.getByText('0 % Hügel').waitFor();
   await page.getByRole('slider', { name: 'Hügel' }).fill('22');
-  await page.getByRole('slider', { name: 'Orte' }).fill('12');
-  await summary.getByText('12 Orte').waitFor();
+  await page.getByRole('slider', { name: 'Ortsnummern' }).fill('12');
+  await summary.getByText('mit 12 Nummern').waitFor();
 
   await page.getByLabel('Ausland abgrenzen').check();
   await page.getByLabel('Niederlande').waitFor();
@@ -89,7 +89,7 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await page.locator('dialog').waitFor({ state: 'detached' });
   const plan = await savedPlan(page);
   expect(plan.title).toBe('Ostfriesland');
-  expect(plan.places.filter((p) => p.kind === 'town')).toHaveLength(12);
+  expect(plan.places.filter((p) => p.kind === 'town').flatMap((p) => p.numbers)).toHaveLength(12);
   expect(plan.terrain).toContain('abroad');
   expect(plan.geo).toMatchObject({ metersPerField: expect.closeTo(6000, 0) });
   expect(plan.sources?.join()).toMatch(/OpenStreetMap.*Natural Earth/);

@@ -8,6 +8,7 @@ import { createBoard, fieldDistances, groupFields } from '../../src/geo/generate
 import { buildCourses } from '../../src/geo/generate/courses.ts';
 import { chooseHills, MAX_HILL_GROUP } from '../../src/geo/generate/hills.ts';
 import { generatePlan } from '../../src/geo/generate/index.ts';
+import { shareNumbers, type Spot } from '../../src/geo/generate/places.ts';
 import { buildRaster } from '../../src/geo/generate/raster.ts';
 import { layRivers } from '../../src/geo/generate/rivers.ts';
 import { DEFAULT_OPTIONS, type GeoData, type Waterway } from '../../src/geo/generate/types.ts';
@@ -200,6 +201,30 @@ describe('Flüsse', () => {
   });
 });
 
+test('Zahl der Nummern richtet sich nach Rang und Abstand zur nächsten Stadt', () => {
+  const share = (cities: [name: string, rank: number, capital?: boolean][], numbers = 36) => {
+    const spot = (name: string, kind: 'city' | 'town', rank: number, capital = false): Spot => ({
+      settlement: { name, kind, rank, detail: 0, capital, at: { x: 0, y: 0 } },
+      field: 0,
+      value: 0,
+    });
+    const towns = Array.from({ length: 36 - cities.length }, (_, i) => spot(`Ort ${i}`, 'town', 11));
+    const all = shareNumbers([...cities.map(([n, r, c]) => spot(n, 'city', r, c)), ...towns], numbers);
+    expect(all.reduce((sum, s) => sum + s.count, 0)).toBe(numbers);
+    return all.filter((s) => s.count > 1).map((s) => `${s.settlement.name} ${s.count}`);
+  };
+  const german: [string, number, boolean?][] = [
+    ['Berlin', 2, true], ['Hamburg', 3], ['München', 3], ['Frankfurt', 3], ['Dresden', 5], ['Köln', 6],
+  ];
+  expect(share(german)).toEqual(['Berlin 3', 'Hamburg 2', 'München 2', 'Frankfurt 2']);
+  // Wenige Nummern: Gleichrangige gehen nur gemeinsam.
+  expect(share(german, 18)).toEqual(['Berlin 2']);
+  // Kein klarer Vorsprung, zu viele Gleichrangige, gar keine Großstadt.
+  expect(share([['A', 4], ['B', 5], ['C', 8]])).toEqual(['A 2', 'B 2', 'C 2']);
+  expect(share(['A', 'B', 'C', 'D', 'E'].map((name) => [name, 7]))).toEqual([]);
+  expect(share([])).toEqual([]);
+});
+
 test('andere Plangrößen und leere Gegenden brechen nicht', () => {
   const empty: GeoData = {
     cols: 3,
@@ -214,7 +239,7 @@ test('andere Plangrößen und leere Gegenden brechen nicht', () => {
   };
   const { plan, notes } = generatePlan(empty, DEFAULT_OPTIONS);
   expect(plan.places).toEqual([]);
-  expect(notes[0]).toMatch(/Nur 0 statt 36 Orte/);
+  expect(notes[0]).toMatch(/Nur 0 statt 36 Nummern/);
   const ocean = { kind: 'ocean' as const, rings: [box(-500, -500, 2000, 2000)], clip: everywhere };
   const sea = generatePlan({ ...empty, cols: 40, rows: 30, water: [ocean] }, DEFAULT_OPTIONS);
   expect(new Set(sea.plan.terrain)).toEqual(new Set(['sea']));

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { serializePlan } from '../src/core/file.ts';
-import { planSize } from '../src/core/plan.ts';
+import { placeLabel, planSize } from '../src/core/plan.ts';
 import { countriesIn } from '../src/geo/borders.ts';
 import { generatePlan } from '../src/geo/generate/index.ts';
 import { DEFAULT_OPTIONS } from '../src/geo/generate/types.ts';
@@ -60,7 +60,13 @@ for (const region of regions) {
       `  Land ${stats.landFields}, Wasser ${stats.waterFields}; Küste stimmt ${percent(stats.coastMatch)}, Wasserfelder ${percent(stats.waterMatch)}`,
       `  Hügel ${percent(stats.hillShare)} in ${stats.hillGroups} Gruppen, größte ${stats.largestHillGroup}`,
       `  Flüsse ${stats.rivers.length} (${stats.riverEdges} Kanten), Mündungen ${stats.mouths.reached}/${stats.mouths.expected}${stats.mouths.missed.length ? ` (fehlt: ${stats.mouths.missed.join(', ')})` : ''}: ${stats.rivers.join(', ')}`,
-      `  Orte ${stats.towns}, Sonderziele ${stats.specials}, Fähren ${stats.ferries}, unerreichbar ${stats.unreachable}`,
+      `  Orte ${stats.towns}, Nummern ${stats.numbers}, mehrfach: ${
+        plan.places
+          .filter((p) => p.numbers.length > 1)
+          .map((p) => `${p.name} ${placeLabel(p)}`)
+          .join(', ') || 'keine'
+      }`,
+      `  Sonderziele ${stats.specials}, Fähren ${stats.ferries}, unerreichbar ${stats.unreachable}`,
       `  ${plan.places.map((p) => p.name + (p.kind === 'special' ? '*' : '')).join(', ')}`,
       `  Länder: ${data.countries.map((c) => c.name).join(', ')}`,
       ...notes.map((n) => `  Hinweis: ${n}`),

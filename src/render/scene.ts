@@ -26,9 +26,19 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
-import { overlap, placeLabels, SYMBOL_RADIUS, type PlacedLabel } from './labels.ts';
+import { hexHalfWidth, overlap, placeLabels, symbolRadius, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
-import { circle, line, middle, polygon, rect, type Path, type Segment, type Shape } from './shapes.ts';
+import {
+  circle,
+  line,
+  middle,
+  polygon,
+  rect,
+  textWidth,
+  type Path,
+  type Segment,
+  type Shape,
+} from './shapes.ts';
 import { COLOR_STYLE, type MapStyle } from './style.ts';
 
 export interface SceneOptions {
@@ -265,35 +275,53 @@ export const hexagon = ({ x, y }: Point, r: number): Path =>
     })),
   );
 
+/** Nummern als Zeilen: eine oder zwei nebeneinander, drei auf zwei Zeilen („11/“, „12/13“). */
+function numberLines(place: Pick<Place, 'kind' | 'numbers'>): string[] {
+  if (place.numbers.length < 3) return [placeLabel(place)];
+  const first = { ...place, numbers: place.numbers.slice(0, 1) };
+  const rest = { ...place, numbers: place.numbers.slice(1) };
+  return [`${placeLabel(first)}/`, placeLabel(rest)];
+}
+
 export function placeSymbol(
-  place: Pick<Place, 'kind' | 'number'>,
+  place: Pick<Place, 'kind' | 'numbers'>,
   at: Point,
   style: MapStyle,
 ): Shape[] {
+  const radius = symbolRadius(place);
   const special = place.kind === 'special';
   const solid = special && style.specialFilled;
   const shapes: Shape[] = [
-    { type: 'path', path: hexagon(at, SYMBOL_RADIUS), fill: '#ffffff' },
+    { type: 'path', path: hexagon(at, radius), fill: '#ffffff' },
     {
       type: 'path',
-      path: hexagon(at, SYMBOL_RADIUS - 0.6),
+      path: hexagon(at, radius - 0.6),
       fill: solid ? style.town : '#ffffff',
       stroke: style.town,
       width: 0.95,
     },
   ];
   if (special && !solid) {
-    shapes.push({ type: 'path', path: hexagon(at, SYMBOL_RADIUS - 1.5), stroke: style.town, width: 0.25 });
+    shapes.push({ type: 'path', path: hexagon(at, radius - 1.5), stroke: style.town, width: 0.25 });
   }
-  const text = placeLabel(place);
   const fill = solid ? '#ffffff' : style.ink;
-  if (text) {
-    const size = special ? 3.7 : 4;
-    const y = at.y + middle(size);
-    shapes.push({ type: 'text', x: at.x, y, text, size, font: 'bold', fill, anchor: 'middle' });
-  } else {
-    shapes.push({ type: 'path', path: circle(at.x, at.y, 0.8), fill });
+  if (place.numbers.length === 0) {
+    return [...shapes, { type: 'path', path: circle(at.x, at.y, 0.8), fill }];
   }
+  const lines = numberLines(place);
+  // Mehrere Nummern füllen die Breite innerhalb des Rings bis auf einen schmalen Rand.
+  const room = 2 * hexHalfWidth(radius - 0.6) - 0.95 - 0.5;
+  const size =
+    place.numbers.length > 1
+      ? Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')))
+      : special
+        ? 3.7
+        : 4;
+  const pitch = size * 1.05;
+  lines.forEach((text, i) => {
+    const y = at.y + middle(size) + (i - (lines.length - 1) / 2) * pitch;
+    shapes.push({ type: 'text', x: at.x, y, text, size, font: 'bold', fill, anchor: 'middle' });
+  });
   return shapes;
 }
 

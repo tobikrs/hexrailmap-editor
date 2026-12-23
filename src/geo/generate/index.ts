@@ -16,6 +16,7 @@ import {
   chooseSpecials,
   chooseTowns,
   findSpots,
+  shareNumbers,
   toPlaces,
   type Special,
   type Spot,
@@ -39,6 +40,8 @@ export interface Stats {
   riverEdges: number;
   mouths: Mouths;
   towns: number;
+  /** Vergebene Nummern 11–66; mehr als `towns`, wenn Städte mehrere haben. */
+  numbers: number;
   specials: number;
   ferries: number;
   /** Orte, die weder über Land noch per Fähre erreichbar sind. */
@@ -146,20 +149,26 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
     const mass = massOf[spot.field]!;
     if (mass !== mainland && !islanders.has(mass)) islanders.set(mass, spot);
   }
-  const towns = chooseTowns(board, spots, options.towns, [...islanders.values()], specials);
+  const towns = shareNumbers(
+    chooseTowns(board, spots, options.numbers, [...islanders.values()], specials),
+    options.numbers,
+  );
   if (options.specials) {
     specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
   }
-  plan = { ...plan, places: numberPlaces(toPlaces(board, towns, specials)) };
+  const places = toPlaces(board, towns, specials);
+  const counts = new Map(places.map((place, i) => [place, towns[i]?.count ?? 1]));
+  plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!) };
+  const numbers = towns.reduce((sum, town) => sum + town.count, 0);
   // Dieselben Regeln wie im Editor, etwa Häfen an Fährenden ohne Ort.
   plan = replacePlan(plan).apply(plan);
 
-  if (towns.length < options.towns) {
-    notes.push(
-      reachable.size < options.towns * 5
-        ? `Nur ${towns.length} statt ${options.towns} Orte: Auf dem Plan ist zu wenig zusammenhängendes Land.`
-        : `Nur ${towns.length} statt ${options.towns} Orte: Die Kartendaten nennen hier nicht mehr.`,
-    );
+  if (numbers < options.numbers) {
+    const reason =
+      reachable.size < options.numbers * 5
+        ? 'Auf dem Plan ist zu wenig zusammenhängendes Land für mehr Orte.'
+        : 'Die Kartendaten nennen hier nicht mehr Orte.';
+    notes.push(`Nur ${numbers} statt ${options.numbers} Nummern vergeben: ${reason}`);
   }
   if (!data.elevation && options.hillShare > 0) {
     notes.push('Ohne Hügel, weil keine Höhendaten vorliegen.');
@@ -185,6 +194,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions): Generated
       riverEdges: rivers.edges.size,
       mouths: rivers.mouths,
       towns: towns.length,
+      numbers,
       specials: specials.length,
       ferries: plan.ferries.length,
       unreachable: plan.places.filter((p) => {

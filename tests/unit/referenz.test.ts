@@ -9,6 +9,7 @@ import { brokenFerries } from '../../src/core/ferries.ts';
 import { parsePlan, serializePlan } from '../../src/core/file.ts';
 import { edgeVertices } from '../../src/core/hex.ts';
 import { createPlan, terrainOf, type Plan } from '../../src/core/plan.ts';
+import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
@@ -66,8 +67,13 @@ describe.each(REGIONS)('$title', ({ id }) => {
   test('hält die Mindestwerte ein', async () => {
     const { plan, stats, notes } = await generate(id);
     expect(plan.terrain).toHaveLength(32 * 24);
-    expect(stats.towns === 36 || notes.length > 0).toBe(true);
-    expect(stats.towns).toBe(36);
+    expect(notes).toEqual([]);
+    expect(stats.numbers).toBe(36);
+    // Höchstens eine Stadt mit drei und vier mit zwei Nummern, also mindestens 30 Orte.
+    expect(stats.towns).toBeGreaterThanOrEqual(30);
+    const sizes = plan.places.filter((p) => p.kind === 'town').map((p) => p.numbers.length);
+    expect(sizes.filter((n) => n === 3).length).toBeLessThanOrEqual(1);
+    expect(sizes.filter((n) => n === 2).length).toBeLessThanOrEqual(4);
     expect(stats.specials).toBe(6);
     expect(stats.unreachable).toBe(0);
     expect(stats.hillShare).toBeGreaterThanOrEqual(0.1);
@@ -85,8 +91,8 @@ describe.each(REGIONS)('$title', ({ id }) => {
     expect(brokenFerries(plan)).toEqual([]);
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
 
-    const towns = plan.places.filter((p) => p.kind === 'town').map((p) => p.number);
-    expect(new Set(towns).size).toBe(towns.length);
+    const numbers = plan.places.filter((p) => p.kind === 'town').flatMap((p) => p.numbers);
+    expect(numbers.sort()).toEqual([...TOWN_NUMBERS]);
     expect(new Set(plan.places.map((p) => p.field)).size).toBe(plan.places.length);
     for (const p of plan.places) expect(['land', 'hill']).toContain(terrainOf(plan, p.field));
   });
@@ -143,13 +149,28 @@ test('Regler wirken', async () => {
     generate('schweiz', { hillShare: 0.35 }),
     generate('schweiz', { riverDensity: 0 }),
     generate('schweiz', { riverDensity: 2 }),
-    generate('schweiz', { towns: 12, specials: false }),
+    generate('schweiz', { numbers: 12, specials: false }),
   ]);
   expect(flat!.stats.hillShare).toBe(0);
   expect(hilly!.stats.hillShare).toBeGreaterThan(0.3);
   expect(dry!.stats.riverEdges).toBe(0);
   expect(wet!.stats.riverEdges).toBeGreaterThan(200);
-  expect(few!.plan.places).toHaveLength(12);
+  expect(few!.stats.numbers).toBe(12);
+  expect(few!.plan.places.flatMap((p) => p.numbers)).toHaveLength(12);
+});
+
+test('Mehrere Nummern nur für die bedeutendsten Städte', async () => {
+  const several = async (id: string) =>
+    Object.fromEntries(
+      (await generate(id)).plan.places
+        .filter((p) => p.numbers.length > 1)
+        .map((p) => [p.name, p.numbers.length]),
+    );
+  expect(await several('hamburg')).toEqual({ Hamburg: 3 });
+  expect(await several('nordsee')).toEqual({ Groningen: 2, Bremerhaven: 2 });
+  expect(await several('saechsische-schweiz')).toEqual({});
+  expect(await several('schweiz')).toMatchObject({ Bern: 2, Genf: 2, Zürich: 2 });
+  expect(await several('israel')).toMatchObject({ Jerusalem: 2 });
 });
 
 test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
