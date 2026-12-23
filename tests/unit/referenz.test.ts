@@ -13,6 +13,8 @@ import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { generatePlan, type Generated } from '../../src/geo/generate/index.ts';
 import { DEFAULT_OPTIONS, type GenerateOptions, type GeoData } from '../../src/geo/generate/types.ts';
 import { loadGeoData, TILEJSON_URL } from '../../src/geo/load.ts';
+import { planSources } from '../../src/geo/sources.ts';
+import { layoutPages, pageCount } from '../../src/render/tiling.ts';
 
 const font = fontkit.create(
   readFileSync(
@@ -116,6 +118,9 @@ test('Nordseeküste: Inseln mit Fähre und Ort', async () => {
   expect(plan.ferries.length).toBeGreaterThanOrEqual(1);
   expect(plan.ferries.length).toBeLessThanOrEqual(8);
   expect(names(plan)).toEqual(expect.arrayContaining(['Borkum', 'Helgoland', 'Emden']));
+  // Beide Linien enden auf Helgoland; keine fährt an der Insel vorbei von Küste zu Küste.
+  const helgoland = plan.places.find((p) => p.name === 'Helgoland')!.field;
+  expect(plan.ferries.filter((f) => f.from === helgoland || f.to === helgoland)).toHaveLength(2);
 });
 
 test('Bekannte Flüsse und Orte sind dabei', async () => {
@@ -157,6 +162,18 @@ test('Ausland: nur die gewählten Heimatländer sind bebaubar', async () => {
   expect(names(plan)).toContain('Bern');
   for (const p of plan.places) expect(terrainOf(plan, p.field)).not.toBe('abroad');
   expect((await generate('schweiz')).plan.terrain).not.toContain('abroad');
+});
+
+test('mit allen Quellen passt der Plan in voller Größe auf ein A3-Blatt', async () => {
+  const { plan } = await generate('nordsee');
+  const all = { elevation: true, borders: true };
+  // Ganz Europa berührt die meisten Gebiete mit eigener Angabe zu den Höhen.
+  const europe = { lat: 54, lon: 10, metersPerField: 100_000, cols: 32, rows: 24 };
+  for (const frame of [...REGIONS, europe]) {
+    const sources = planSources(frame, all);
+    const layout = layoutPages({ ...plan, title: 'Nordseeküste', sources }, { paper: 'A3', fit: false });
+    expect(pageCount(layout), JSON.stringify(frame)).toBe(1);
+  }
 });
 
 test('ohne Höhendaten entsteht ein Plan ohne Hügel mit Hinweis', async () => {

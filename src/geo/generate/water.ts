@@ -29,6 +29,8 @@ const MAX_ISLETS = 6;
 const MIN_LAKE = 0.45;
 /** Kürzere Flussaufweitungen bleiben Land; dort läuft der Fluss auf den Kanten. */
 const MIN_RIVER_WATER = 4;
+/** Seen bis zu so vielen Feldern werden Teil des Meeres, wenn sie daran grenzen. */
+const MAX_LAGOON = 2;
 
 const WATER = -1;
 
@@ -287,6 +289,13 @@ function waterTerrain(
     const lake = around.some((n) => kind[n] === LAKE);
     const keep = sea || lake || group.length >= MIN_RIVER_WATER;
     for (const f of group) terrain[f] = !keep ? 'land' : sea ? 'sea' : 'lake';
+  }
+  // Kleine Lagunen direkt am Meer sähen als einzelnes Seefeld wie ein Fehler aus.
+  for (const group of groupFields(board, (f) => terrain[f] === 'lake').groups) {
+    if (group.length > MAX_LAGOON) continue;
+    if (group.some((f) => board.near[f]!.some((n) => terrain[n] === 'sea'))) {
+      for (const f of group) terrain[f] = 'sea';
+    }
   }
   return terrain;
 }

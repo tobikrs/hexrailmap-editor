@@ -61,17 +61,26 @@ function strip(plan: Plan, width: number, scale: number, style: MapStyle): Block
     const legendX = titleWidth + 5;
     const barX = width - CONTROL_LENGTH - 1;
     const title = titleBlock(plan, titleWidth, style);
+    let sources = sourceBlock(plan, titleWidth, style);
+    // Lange Quellenangaben laufen quer unter dem ganzen Streifen, statt die Titelspalte hoch zu machen.
+    const wide = sources.size < 2;
+    if (wide) sources = sourceBlock(plan, width, style, 2);
     const legend = legendBlock(plan, barX - legendX - 3, style);
+    const above = Math.max(title.height + (wide ? 0 : sources.height), legend.height, bar.height);
     return {
-      height: Math.max(title.height, legend.height, bar.height),
+      height: above + (wide ? sources.height : 0),
       shapes: [
         ...title.shapes,
+        { type: 'group', y: wide ? above : title.height, children: sources.shapes },
         { type: 'group', x: legendX, children: legend.shapes },
         { type: 'group', x: barX, children: bar.shapes },
       ],
     };
   }
   const title = titleBlock(plan, width, style);
+  const sources = sourceBlock(plan, width, style);
+  title.shapes.push({ type: 'group', y: title.height, children: sources.shapes });
+  title.height += sources.height;
   const legend = legendBlock(plan, width, style);
   return {
     height: title.height + legend.height + 1 + bar.height,
@@ -94,20 +103,24 @@ function titleBlock(plan: Plan, width: number, style: MapStyle): Block {
   ];
   const kind = `${plan.title ? 'Dampfross-Spielplan, ' : ''}${plan.cols} × ${plan.rows} Felder`;
   shapes.push({ type: 'text', x: 0, y: 10.2, text: kind, size: 2.8, font: 'medium', fill: style.ink });
-  let bottom = 11.5;
-  if (plan.sources?.length) {
-    const text = `Quellen: ${plan.sources.join(', ')}`;
-    // Lange Quellenangaben werden kleiner gesetzt, aber nie weggelassen.
-    let small = 2.3;
-    let lines = wrap(text, width, small, 'medium');
-    while (lines.length > 3 && small > 1.5) lines = wrap(text, width, (small -= 0.1), 'medium');
-    lines.forEach((part, i) => {
-      const y = 13.8 + i * small * 1.2;
-      shapes.push({ type: 'text', x: 0, y, text: part, size: small, font: 'medium', fill: style.ink });
-      bottom = y + 1;
-    });
-  }
-  return { height: bottom, shapes };
+  return { height: 11.5, shapes };
+}
+
+/** Quellenangaben: lange werden kleiner gesetzt, aber nie weggelassen. */
+function sourceBlock(plan: Plan, width: number, style: MapStyle, largest = 2.3): Block & { size: number } {
+  if (!plan.sources?.length) return { height: 0, shapes: [], size: largest };
+  const text = `Quellen: ${plan.sources.join(', ')}`;
+  let size = largest;
+  let lines = wrap(text, width, size, 'medium');
+  while (lines.length > 3 && size > 1.5) lines = wrap(text, width, (size -= 0.1), 'medium');
+  const y = (i: number) => 2.3 + i * size * 1.2;
+  return {
+    size,
+    height: y(lines.length - 1) + 1,
+    shapes: lines.map((part, i) => ({
+      type: 'text', x: 0, y: y(i), text: part, size, font: 'medium', fill: style.ink,
+    })),
+  };
 }
 
 export function wrap(text: string, width: number, size: number, font: FontName): string[] {

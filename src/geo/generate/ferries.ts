@@ -12,6 +12,9 @@ export const MAX_FERRIES = 8;
 export const MIN_DETOUR = 12;
 /** Enden, die näher beieinanderliegen (mm), gelten als verbunden. */
 const JOIN = 1;
+/** So nah (mm) an einer Anlegestelle gehört ein Punkt zu deren Hafen. */
+const PORT_RADIUS = 0.75 * HEX_MM;
+
 export interface FerryInput {
   board: Board;
   coast: Coast;
@@ -40,8 +43,26 @@ export function chooseFerries(input: FerryInput): Ferry[] {
   const mainland = groups.reduce((best, g, i) => (g.length > groups[best]!.length ? i : best), 0);
   const connected = new Set([mainland]);
 
-  /** Günstigste Linie von einer Gruppe von Anlegestellen zu einer anderen. */
-  const crossing = (from: Landing[], to: Landing[]) => {
+  /** Landmasse, in deren Hafennähe ein Punkt der Linien liegt; Linien treffen sich oft kurz vor dem Hafen. */
+  const portOf = nodes.map((p) => {
+    let [mass, nearest] = [-1, PORT_RADIUS];
+    for (const l of landings) {
+      const d = distance(nodes[l.node]!, p);
+      if (d < nearest) [mass, nearest] = [massOf[l.field]!, d];
+    }
+    return mass;
+  });
+  /** Im Hafen einer fremden Landmasse endet die Fahrt: Von dort fährt eine eigene Linie weiter. */
+  const sailsOn = (node: number, next: number, home: number): boolean => {
+    const port = portOf[node]!;
+    return port < 0 || port === home || portOf[next] === port;
+  };
+
+  /**
+   * Günstigste Linie von einer Gruppe von Anlegestellen zu einer anderen; `home` ist die
+   * Landmasse der ersten. Ohne `home` darf die Fahrt an fremden Häfen vorbeiführen.
+   */
+  const crossing = (from: Landing[], to: Landing[], home: number | null) => {
     if (from.length === 0 || to.length === 0) return null;
     const goals = new Map(to.map((l) => [String(l.node), l]));
     const starts = new Map(from.map((l) => [String(l.node), l]));
@@ -55,7 +76,9 @@ export function chooseFerries(input: FerryInput): Ferry[] {
       (n) => n === 'end',
       (n) => {
         if (n === 'start') return starts.keys();
-        const next = [...links[Number(n)]!].map(String);
+        const next = [...links[Number(n)]!]
+          .filter((other) => home === null || sailsOn(Number(n), other, home))
+          .map(String);
         return goals.has(n) ? [...next, 'end'] : next;
       },
       cost,
@@ -79,6 +102,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
 
   // Inseln: immer die lohnendste, die sich an das schon verbundene Gebiet anschließen lässt.
   const failed = new Set<number>();
+  let strict = true;
   while (ferries.length < MAX_FERRIES) {
     let best: { mass: number; a: number; b: number; value: number } | null = null;
     groups.forEach((fields, mass) => {
@@ -91,10 +115,17 @@ export function chooseFerries(input: FerryInput): Ferry[] {
           .filter((l) => connected.has(massOf[l.field]!))
           // Lieber zum Festland als von Insel zu Insel.
           .map((l) => (massOf[l.field] === mainland ? l : { ...l, penalty: l.penalty + 3 * HEX_MM })),
+        strict ? mass : null,
       );
       if (link) best = { mass, a: link.a, b: link.b, value };
     });
-    if (!best) break;
+    if (!best && !strict) break;
+    if (!best) {
+      // Manche Insel ist nur an einer anderen vorbei zu erreichen.
+      strict = false;
+      continue;
+    }
+    strict = true;
     const { mass, a, b } = best as { mass: number; a: number; b: number };
     if (add(a, b)) connected.add(mass);
     else failed.add(mass);
@@ -114,9 +145,11 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     for (const start of ends) {
       const byLand = fieldDistances(board, [start.field], (f) => canBuildOn(plan.terrain[f]), existing);
       // Hinter einem anderen Hafen endet die Fahrt: Von dort fährt eine eigene Linie weiter.
-      const reach = networkDistances(start.node, nodes, links, (node) => {
+      const home = massOf[start.field]!;
+      const reach = networkDistances(start.node, nodes, links, (node, next) => {
         const stop = landingField.get(node);
-        return stop !== undefined && stop !== start.field;
+        if (stop !== undefined && stop !== start.field) return false;
+        return sailsOn(node, next, home);
       });
       for (const end of ends) {
         if (end.field <= start.field) continue;
@@ -210,13 +243,13 @@ function networkDistances(
   start: number,
   nodes: readonly Point[],
   links: readonly Set<number>[],
-  stopAt: (node: number) => boolean,
+  passes: (node: number, next: number) => boolean,
 ) {
   const found = new Map([[start, 0]]);
   const queue = [start];
   for (const id of queue) {
-    if (stopAt(id)) continue;
     for (const other of links[id]!) {
+      if (!passes(id, other)) continue;
       const total = found.get(id)! + distance(nodes[id]!, nodes[other]!);
       if (total >= (found.get(other) ?? Infinity) - 1e-9) continue;
       found.set(other, total);
