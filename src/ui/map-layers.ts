@@ -1,11 +1,13 @@
 /**
  * Die fertigen Blöcke der Vorschau je Zoomstufe und ihre Bilder. Ein Bild entsteht erst, wenn es
  * gebraucht wird, und je Bildschirmbild nur, soweit die Zeit reicht; so bleibt das Schieben flüssig.
+ * Beim Schieben werden nur fertige Bilder verrückt, Flüsse eingeschlossen.
  */
 import { BLOCK_HEIGHT, BLOCK_WIDTH, blockKey, blockOf, blocksOf, indexInBlock, type BlockId, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Block } from '../geo/live/live-map.ts';
 import { HEX_MM, HEX_RADIUS } from '../core/hex.ts';
 import { blockShapes, riverShape } from '../render/block.ts';
+import { RIVER_WIDTH } from '../render/scene.ts';
 import { COLOR_STYLE } from '../render/style.ts';
 import { paintShapes, tracePath, type Context } from './paint.ts';
 
@@ -23,8 +25,10 @@ const KEEP_IMAGES = 260;
 
 interface Entry {
   block: Block;
-  image: OffscreenCanvas | null;
-  /** Ein Nachbar kam dazu, Umrisse und Schraffen am Rand stimmen noch nicht. */
+  image: ImageBitmap | null;
+  /** Bildpunkte je Millimeter, mit denen `image` entstand. */
+  scale: number;
+  /** Ein Nachbar kam dazu, Umrisse, Schraffen und Flüsse am Rand stimmen noch nicht. */
   stale: boolean;
   rivers: Path2D;
 }
@@ -33,8 +37,12 @@ export class BlockLayers {
   /** Zuletzt benutzte Stufe zuletzt. */
   readonly #levels = new Map<string, Map<string, Entry>>();
   readonly #forget: (lattice: string) => void;
+  /** Zeichenfläche, auf der jedes Blockbild entsteht. */
+  #canvas: OffscreenCanvas | null = null;
   #scale = 1;
   #images = 0;
+  /** Gezeichnete Blockbilder, für den Messlauf. */
+  rendered = 0;
 
   /** `forget` meldet verworfene Stufen, damit sie beim nächsten Mal wieder geschickt werden. */
   constructor(forget: (lattice: string) => void) {
@@ -52,8 +60,9 @@ export class BlockLayers {
     const level = this.#level(lattice);
     const rivers = new Path2D();
     tracePath(rivers, (riverShape(block.rivers) as { path: Parameters<typeof tracePath>[1] }).path);
-    if (level.get(blockKey(block))?.image) this.#images--;
-    level.set(blockKey(block), { block, image: null, stale: true, rivers });
+    const old = level.get(blockKey(block));
+    if (old) this.#drop(old);
+    level.set(blockKey(block), { block, image: null, scale: this.#scale, stale: true, rivers });
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const near = (dx || dy) && level.get(blockKey({ x: block.x + dx, y: block.y + dy }));
@@ -75,8 +84,15 @@ export class BlockLayers {
   }
 
   clear(): void {
+    for (const level of this.#levels.values()) for (const entry of level.values()) this.#drop(entry);
     this.#levels.clear();
-    this.#images = 0;
+  }
+
+  #drop(entry: Entry): void {
+    if (!entry.image) return;
+    entry.image.close();
+    entry.image = null;
+    this.#images--;
   }
 
   /**
@@ -103,9 +119,9 @@ export class BlockLayers {
       }
     }
     const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
-    for (const [{ x, y }, { image }] of entries) {
+    for (const [{ x, y }, { image, scale }] of entries) {
       if (!image) continue;
-      const k = at.pxPerMm / this.#scale;
+      const k = at.pxPerMm / scale;
       context.drawImage(
         image,
         round(at.x + (x * BLOCK_WIDTH - OVER) * at.pxPerMm),
@@ -114,15 +130,6 @@ export class BlockLayers {
         image.height * k,
       );
     }
-    context.save();
-    context.translate(at.x, at.y);
-    context.scale(at.pxPerMm, at.pxPerMm);
-    context.strokeStyle = COLOR_STYLE.river;
-    context.lineWidth = 1.3;
-    context.lineCap = context.lineJoin = 'round';
-    context.setLineDash([]);
-    for (const [, entry] of entries) context.stroke(entry.rivers);
-    context.restore();
     return pending;
   }
 
@@ -131,20 +138,34 @@ export class BlockLayers {
     const scale = this.#scale;
     const width = Math.ceil((BLOCK_WIDTH + HEX_MM / 2 + 2 * OVER) * scale);
     const height = Math.ceil((BLOCK_HEIGHT + HEX_RADIUS / 2 + 2 * OVER) * scale);
-    let image = entry.image;
-    if (!image || image.width !== width || image.height !== height) {
-      if (!image) this.#images++;
-      image = new OffscreenCanvas(width, height);
-    }
-    const context = image.getContext('2d')!;
+    const canvas = (this.#canvas ??= new OffscreenCanvas(width, height));
+    if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
+    // Ohne Grafikkarte gezeichnet: Sie braucht für Tausende kurze Striche lange und meldet sich erst
+    // nachher, dann griffe die Frist je Bildschirmbild nicht.
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, width, height);
     context.setTransform(scale, 0, 0, scale, (OVER - x * BLOCK_WIDTH) * scale, (OVER - y * BLOCK_HEIGHT) * scale);
     const terrain = (col: number, row: number) =>
       level.get(blockKey(blockOf({ col, row })))?.block.terrain[indexInBlock({ col, row })];
     paintShapes(context, blockShapes(entry.block, terrain));
-    entry.image = image;
+    // Flüsse liegen über dem Gelände. Die der Nachbarn gehören dazu, sonst deckte dieses Bild sie zu.
+    context.strokeStyle = COLOR_STYLE.river;
+    context.lineWidth = RIVER_WIDTH;
+    context.lineCap = context.lineJoin = 'round';
+    context.setLineDash([]);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const near = level.get(blockKey({ x: x + dx, y: y + dy }));
+        if (near) context.stroke(near.rivers);
+      }
+    }
+    this.#drop(entry);
+    entry.image = canvas.transferToImageBitmap();
+    entry.scale = scale;
     entry.stale = false;
+    this.#images++;
+    this.rendered++;
   }
 
   #level(lattice: string): Map<string, Entry> {
@@ -154,7 +175,7 @@ export class BlockLayers {
     this.#levels.set(lattice, level);
     for (const [id, old] of this.#levels) {
       if (this.#levels.size <= KEEP_LEVELS) break;
-      for (const entry of old.values()) if (entry.image) this.#images--;
+      for (const entry of old.values()) this.#drop(entry);
       this.#levels.delete(id);
       this.#forget(id);
     }
@@ -173,9 +194,9 @@ export class BlockLayers {
       for (const entry of level.values()) {
         const { x, y } = entry.block;
         if (!entry.image || (id === shown && x >= from.x && x <= to.x && y >= from.y && y <= to.y)) continue;
-        entry.image = null;
+        this.#drop(entry);
         entry.stale = true;
-        if (--this.#images <= KEEP_IMAGES) return;
+        if (this.#images <= KEEP_IMAGES) return;
       }
     }
   }

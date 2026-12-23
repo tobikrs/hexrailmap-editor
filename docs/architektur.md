@@ -136,8 +136,8 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 | `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
 | `wheel.ts` | Mausrad, Wischen und Spreizen unterscheiden, auch für die Zeichenfläche des Editors |
 | `map-session.svelte.ts` | `MapSession` verbindet Kamera, beide Worker und Zeichenfläche und bestellt den Plan, wenn die Karte ruht |
-| `map-layers.ts`, `paint.ts` | Blöcke als Bilder zwischenspeichern und zeichnen |
-| `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern |
+| `map-layers.ts`, `paint.ts` | Blöcke samt Flüssen als Bilder zwischenspeichern und zeichnen |
+| `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern, einmal mit und einmal ohne Kartenrand |
 | `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
 | `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
 
@@ -147,7 +147,9 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 
 **Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch „Generieren“ und die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
 
-**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern.
+**Beim Schieben nur fertige Bilder.** Je Bildschirmbild werden Bilder verrückt; viele Striche und Beschneiden entlang der Feldkanten passieren vorher und nur einmal. Blockbilder zeichnet der Browser ohne Grafikkarte (`willReadFrequently`), denn mit ihr meldet sich die Arbeit erst später und die Frist je Bild griffe nicht.
+
+**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern. Der Bericht nennt Bildrate, Zeit der Seite je Bild und Rechenzeit je Block.
 
 ## Oberfläche (`src/ui/`)
 
@@ -221,4 +223,4 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
 - Nach dem Anhalten dauert es ein bis zwei Sekunden bis zum fertigen Plan, beim ersten Öffnen ohne gespeicherte Daten rund fünf.
 - Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
-- Bildrate und Blockzeit sind nur ohne Grafikkarte gemessen. Mit nachgebildeter Grafikkarte, wie in den Browsertests, ruckelt das Schieben stark.
+- Mit Grafikkarte ist die Bildrate im Hochgebirge noch nicht nachgemessen. Mit nachgebildeter, wie in den Browsertests, bleibt sie bei höchstens 20 Bildern je Sekunde.

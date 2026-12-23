@@ -22,6 +22,12 @@ export function frameSummary(intervals: readonly number[]): string {
   return `${number(1000 / at(sorted, 0.5))} Bilder je Sekunde, langsamste 5 % ab ${number(at(sorted, 0.95))} ms`;
 }
 
+export function drawSummary(times: readonly number[], images: number): string {
+  if (times.length === 0) return 'nichts gezeichnet';
+  const sorted = [...times].sort((a, b) => a - b);
+  return `Median ${number(at(sorted, 0.5), 1)} ms je Bild, 95 % unter ${number(at(sorted, 0.95), 1)} ms (${images} Blockbilder)`;
+}
+
 export function blockSummary(times: readonly number[]): string {
   if (times.length === 0) return 'noch kein Block gerechnet';
   const sorted = [...times].sort((a, b) => a - b);
@@ -84,12 +90,16 @@ export async function measureRun(session: MapSession, progress: (text: string) =
     await nextFrame();
     const loaded = await until(() => session.loaded && !session.camera.moving, signal);
     progress(`Messlauf: ${region.name} fährt …`);
-    const intervals = await drive(session, signal);
+    const times: number[] = (session.drawTimes = []);
+    const before = session.blockImages;
+    const intervals = await drive(session, signal).finally(() => (session.drawTimes = null));
+    const images = session.blockImages - before;
     await until(() => session.loaded && !session.camera.moving, signal);
     const km = nominalKm(session.camera.lattice.worldPerMm);
     lines.push(
       `${region.name} (${number(km, 1)} km je Feld)${loaded ? '' : ', Kartendaten unvollständig'}`,
       `  Fahrt: ${frameSummary(intervals)}`,
+      `  Zeichnen: ${drawSummary(times, images)}`,
       `  Block: ${blockSummary(session.blockTimes)}`,
     );
   }

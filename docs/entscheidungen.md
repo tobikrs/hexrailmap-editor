@@ -233,3 +233,4 @@ Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
 - **Pfeiltasten** schieben um ein Feld, senkrecht um zwei Reihen, damit man wieder auf Feldern landet; mit Umschalt um acht.
 - **Zur Suche und zum Zurückspringen** geht die Karte sofort an die neue Stelle, ohne Flug.
 - **Messwerte mit Taste M** in der App, damit Bildrate und Blockzeit im eigenen Browser messbar sind.
+- **Flüsse und der Zuschnitt des alten Plans stecken in fertigen Bildern,** Blockbilder entstehen ohne Grafikkarte. Anlass: Mit Grafikkarte fiel die Bildrate in Tirol auf 20 je Sekunde.

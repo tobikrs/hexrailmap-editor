@@ -2,8 +2,8 @@
  * Verbindet im Kartenmodus Kamera, Vorschau-Worker, Plan-Worker und Zeichenfläche. Die Oberfläche
  * ruft je Bildschirmbild `frame` auf und liest den Stand.
  */
-import { boardSize, vertexPoint, type Point } from '../core/hex.ts';
-import { createPlan, type Plan } from '../core/plan.ts';
+import { boardSize, type Point } from '../core/hex.ts';
+import type { Plan } from '../core/plan.ts';
 import { blocksIn, type BlockRange, type Lattice } from '../geo/live/grid.ts';
 import type { Stats } from '../geo/generate/index.ts';
 import { planPart } from '../geo/live/plan.ts';
@@ -11,12 +11,10 @@ import type { PlanMessage, PlanRequest } from '../geo/live/plan-worker.ts';
 import type { LiveMessage } from '../geo/live/preview.ts';
 import type { TileStats } from '../geo/live/tile-store.ts';
 import type { LiveRequest } from '../geo/live/worker.ts';
-import { outline } from '../render/outline.ts';
-import { polygon } from '../render/shapes.ts';
 import { COLOR_STYLE } from '../render/style.ts';
 import { excerptKey, type Excerpt, type FrameBox, type MapCamera } from './map-camera.ts';
 import { BlockLayers } from './map-layers.ts';
-import { tracePath } from './paint.ts';
+import type { PlanImages } from './plan-worker.ts';
 
 /** Fertiger Plan zu einem Ausschnitt. */
 export interface Settled {
@@ -26,7 +24,7 @@ export interface Settled {
   plan: Plan;
   notes: string[];
   stats: Stats;
-  image: ImageBitmap;
+  image: PlanImages;
   /** Seit wann er zu sehen ist, zum Einblenden. */
   since: number;
 }
@@ -56,12 +54,12 @@ export class MapSession {
   readonly rows: number;
   /** Zeit je Block im Worker in ms, für die Messanzeige. */
   blockTimes: number[] = [];
+  /** Zeit je gezeichnetem Bildschirmbild in ms; gesammelt wird nur, während der Messlauf fährt. */
+  drawTimes: number[] | null = null;
   /** Solange der Finger oder die Maus die Karte hält, pulsiert nichts. */
   held = false;
 
   readonly #layers = new BlockLayers((lattice) => this.#send({ type: 'forget', lattice }));
-  /** Umriss aller Spielfelder in mm ab der Planecke, ohne den blassen Kartenrand. */
-  readonly #fields = new Path2D();
   #live: Worker | null = null;
   #planner: Worker | null = null;
   #screen: Screen = { width: 0, height: 0, dpr: 1 };
@@ -85,7 +83,6 @@ export class MapSession {
     this.cols = cols;
     this.rows = rows;
     this.#calm = calm;
-    for (const loop of outline(createPlan(cols, rows), () => true)) tracePath(this.#fields, polygon(loop.map(vertexPoint)));
     this.start();
   }
 
@@ -96,6 +93,11 @@ export class MapSession {
   get current(): Settled | null {
     const fits = !this.camera.moving && this.settled?.key === excerptKey(this.camera.excerpt);
     return fits ? this.settled : null;
+  }
+
+  /** Bisher gezeichnete Blockbilder. */
+  get blockImages(): number {
+    return this.#layers.rendered;
   }
 
   /** Die Vorschau hat alles geschickt, was zu sehen ist. */
@@ -110,7 +112,7 @@ export class MapSession {
     live.postMessage({ type: 'files' } satisfies LiveRequest, [port1]);
     planner.postMessage({ type: 'files' } satisfies PlanRequest, [port2]);
     live.onmessage = ({ data }: MessageEvent<LiveMessage>) => this.#preview(data);
-    planner.onmessage = ({ data }: MessageEvent<PlanMessage>) => this.#plan(data);
+    planner.onmessage = ({ data }: MessageEvent<PlanMessage<PlanImages>>) => this.#plan(data);
     live.onerror = planner.onerror = (event) => {
       console.warn('Worker ausgefallen', event.message);
       this.#previewError = 'Die Berechnung ließ sich nicht starten.';
@@ -217,7 +219,7 @@ export class MapSession {
     this.#order({ type: 'plan', id: this.#job.id, part, pxPerMm: this.#pxPerMm() });
   }
 
-  #plan(message: PlanMessage): void {
+  #plan(message: PlanMessage<PlanImages>): void {
     if (message.type === 'error') {
       if (this.#job?.id !== message.id) return;
       this.#planError = { key: this.#job.key, message: message.message };
@@ -227,16 +229,16 @@ export class MapSession {
     const { type: _, ...made } = message;
     if (this.#job?.id === made.id) {
       const { key, excerpt } = this.#job;
-      this.#previous?.image.close();
+      if (this.#previous) close(this.#previous.image);
       this.#previous = this.settled;
       this.settled = { ...made, key, excerpt, since: performance.now() };
       this.#job = null;
     } else if (this.settled?.id === made.id) {
       // Neu gezeichnet, etwa nach einer Größenänderung.
-      this.settled.image.close();
+      close(this.settled.image);
       this.settled = { ...this.settled, image: made.image };
     } else {
-      made.image.close();
+      close(made.image);
       return;
     }
     this.#dirty = true;
@@ -261,6 +263,7 @@ export class MapSession {
     if (!this.#dirty && !fading && glow === this.#glow && (glow === 0 || this.#calm)) return;
     this.#glow = glow;
     this.#dirty = false;
+    const began = performance.now();
 
     const { width, height, dpr } = this.#screen;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -279,6 +282,7 @@ export class MapSession {
     this.#layers.trim(lattice.id, range);
     this.#drawPlan(now, context, lattice, snap);
     this.#drawFrame(now, context);
+    this.drawTimes?.push(performance.now() - began);
   }
 
   /**
@@ -293,13 +297,10 @@ export class MapSession {
       if (plan.excerpt.lattice.id !== lattice.id) return;
       const at = this.camera.planPlacement(plan.excerpt);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
-      context.save();
-      context.translate(round(at.x), round(at.y));
-      context.scale(at.pxPerMm, at.pxPerMm);
-      if (plan.key !== here) context.clip(this.#fields);
+      const image = plan.key === here ? plan.image.full : plan.image.bare;
       context.globalAlpha = alpha;
-      context.drawImage(plan.image, 0, 0, size.width, size.height);
-      context.restore();
+      context.drawImage(image, round(at.x), round(at.y), size.width * at.pxPerMm, size.height * at.pxPerMm);
+      context.globalAlpha = 1;
     };
     if (!this.settled) return;
     const age = this.#calm ? 1 : Math.min(1, (now - this.settled.since) / FADE);
@@ -349,6 +350,11 @@ export class MapSession {
     context.restore();
   }
 }
+
+const close = ({ full, bare }: PlanImages): void => {
+  full.close();
+  bare.close();
+};
 
 const DESK = '#e9e9ee';
 const VEIL = 'rgb(240 240 243 / 0.58)';
