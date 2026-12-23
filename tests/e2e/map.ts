@@ -38,9 +38,21 @@ export async function savedPlan(page: Page): Promise<Plan> {
   return parsePlan(await readFile(await download.path(), 'utf8'));
 }
 
+/** Eintrag aus dem Menü „Datei“ wählen. */
+export async function fileMenu(page: Page, entry: string): Promise<void> {
+  await page.getByRole('button', { name: 'Datei', exact: true }).click();
+  await page.getByRole('menuitem', { name: entry }).click();
+}
+
+/** Ortsliste rechts aufklappen, falls sie zu ist. */
+export async function showPlaces(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: 'Ortsliste', exact: true });
+  if ((await button.getAttribute('aria-pressed')) === 'false') await button.click();
+}
+
 /** Leerer kleiner Plan, 12 × 9 Felder. */
 export async function newPlan(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Neu', exact: true }).click();
+  await fileMenu(page, 'Neuer Plan');
   await page.getByLabel('Spalten').fill('12');
   await page.getByLabel('Zeilen').fill('9');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();

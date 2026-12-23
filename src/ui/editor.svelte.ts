@@ -33,6 +33,8 @@ export class Editor {
   terrain = $state<Terrain>('hill');
   brushSize = $state<1 | 3>(1);
   selection = $state.raw<Selection>(null);
+  /** Aufgeklappte Liste rechts, unabhängig von der Auswahl. */
+  panel = $state<'places' | 'check' | null>(null);
   /** Erstes Ende einer Fähre, die gerade angelegt wird. */
   ferryStart = $state<FieldKey | null>(null);
   message = $state.raw<Message | null>(null);

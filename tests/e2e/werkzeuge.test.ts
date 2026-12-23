@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter, fieldEdge, fieldVertices, vertexPoint } from '../../src/core/hex.ts';
 import { terrainOf } from '../../src/core/plan.ts';
 import { startApp, type App } from './helper.ts';
-import { clickField, clickMap, dragMap, newPlan, savedPlan } from './map.ts';
+import { clickField, clickMap, dragMap, newPlan, savedPlan, showPlaces } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
@@ -82,6 +82,7 @@ test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () 
   const numbers = async () => (await savedPlan(page)).places.map((p) => p.numbers);
   const add = page.getByLabel('Nummer hinzufügen');
 
+  await showPlaces(page);
   await add.selectOption('13');
   await page.getByText('2 Orte, 3 von 36 Nummern vergeben').waitFor();
   await page.getByRole('button', { name: '12/13 Berlin' }).waitFor();

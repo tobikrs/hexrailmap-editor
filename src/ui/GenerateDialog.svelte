@@ -15,6 +15,7 @@
   import { browserServices, loadAtlas } from './browser-services.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import Icon from './Icon.svelte';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -104,7 +105,7 @@
         map = created;
       } catch (reason) {
         console.warn('Karte nicht verfügbar', reason);
-        mapProblem = 'Dieser Browser kann die echte Karte nicht zeigen. Suche und Erzeugen gehen trotzdem.';
+        mapProblem = 'Dieser Browser kann die echte Karte nicht zeigen. Suchen und Generieren gehen trotzdem.';
       }
     })();
     return () => {
@@ -243,9 +244,9 @@
 
   function apply(): void {
     if (!result) return;
-    editor.replace({ ...result.plan, title: title.trim() }, 'Plan erzeugen');
+    editor.replace({ ...result.plan, title: title.trim() }, 'Plan generieren');
     editor.filePlan = null;
-    editor.notify('Plan erzeugt. Du kannst jetzt alles von Hand ändern.');
+    editor.notify('Dein Plan ist da. Du kannst jetzt alles von Hand ändern.');
     onclose();
   }
 
@@ -265,23 +266,25 @@
   };
 </script>
 
-<Dialog title="Plan aus echter Karte erzeugen" width="78rem" {onclose}>
-  <div class="body">
+<Dialog title="Aus echter Landschaft generieren" width="80rem" {onclose}>
+  <div class="columns">
     <div class="settings">
       {#if !data}
         <form class="search" onsubmit={search}>
           <label for="ortssuche">Ort suchen</label>
           <div>
             <input id="ortssuche" type="text" bind:value={query} autocomplete="off" placeholder="z. B. Hamburg" />
-            <button type="submit" disabled={searching || !query.trim()}>{searching ? 'Sucht …' : 'Suchen'}</button>
+            <button type="submit" disabled={searching || !query.trim()}
+              ><Icon name="search" /> {searching ? 'Sucht …' : 'Suchen'}</button
+            >
           </div>
         </form>
         {#if hits}
           <ul class="hits" aria-label="Treffer">
             {#each hits as hit, i (i)}
               <li>
-                <button type="button" onclick={() => goTo(hit)}>
-                  {hit.name}{#if hit.detail}<small>{hit.detail}</small>{/if}
+                <button type="button" class="quiet" onclick={() => goTo(hit)}>
+                  <b>{hit.name}</b>{#if hit.detail}<small>{hit.detail}</small>{/if}
                 </button>
               </li>
             {:else}
@@ -301,7 +304,10 @@
         </label>
       </div>
       {#if !sizeOk}
-        <p class="warning">Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.</p>
+        <p class="alert error">
+          <Icon name="error" />
+          <span>Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.</span>
+        </p>
       {/if}
 
       <label class="slider">
@@ -332,28 +338,27 @@
         <p class="note">Grenzen nach Natural Earth, faktischer Stand. Jedes Feld lässt sich später ändern.</p>
       {/if}
 
-      {#if error}<p class="warning" role="alert">{error}</p>{/if}
-      {#if result}
-        <p data-testid="ergebnis">
-          {result.stats.towns} Orte mit {result.stats.numbers} Nummern, {result.stats.specials} Sonderziele, {result.stats.ferries}
-          {result.stats.ferries === 1 ? 'Fähre' : 'Fähren'}, {Math.round(result.stats.hillShare * 100)} % Hügel
-        </p>
-        {#each result.notes as note (note)}<p class="warning">{note}</p>{/each}
-      {/if}
-
       <div class="actions">
+        {#if error}<p class="alert error" role="alert"><Icon name="error" /><span>{error}</span></p>{/if}
         {#if result}
+          <p data-testid="ergebnis">
+            {result.stats.towns} Orte mit {result.stats.numbers} Nummern, {result.stats.specials} Sonderziele, {result.stats.ferries}
+            {result.stats.ferries === 1 ? 'Fähre' : 'Fähren'}, {Math.round(result.stats.hillShare * 100)} % Hügel
+          </p>
+          {#each result.notes as note (note)}
+            <p class="alert warning"><Icon name="warning" /><span>{note}</span></p>
+          {/each}
           <button type="button" class="primary" onclick={apply} disabled={abroad && chosen.length === 0}>In den Editor übernehmen</button>
           <button type="button" onclick={back}>Anderer Ausschnitt</button>
-          <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
         {:else if progress !== null || data}
+          <p role="status">{data ? 'Plan wird gezeichnet …' : 'Kartendaten werden geladen …'}</p>
           <progress value={data ? 1 : progress} aria-label="Kartendaten laden"></progress>
           <button type="button" onclick={() => (data ? back() : controller?.abort())}>Abbrechen</button>
         {:else}
-          <button type="button" class="primary" onclick={load} disabled={!ready}>Plan erzeugen</button>
           {#if abroad && atlas && chosen.length === 0}
             <p class="note">Wähle mindestens ein Land.</p>
           {/if}
+          <button type="button" class="primary" onclick={load} disabled={!ready}>Plan generieren</button>
         {/if}
       </div>
     </div>
@@ -362,7 +367,7 @@
       <div class="map" bind:clientWidth={boxWidth} bind:clientHeight={boxHeight}>
         <div class="basemap" bind:this={box}></div>
         <div
-          class="frame"
+          class={{ frame: true, choosing: !result }}
           data-testid="rahmen"
           style:width="{board.width * pxPerMm}px"
           style:height="{board.height * pxPerMm}px"
@@ -377,19 +382,24 @@
       <div class="below">
         {#if result}
           <label class="see">Echte Karte <input type="range" min="0" max="1" step="0.05" bind:value={see} /></label>
+          <span class="note">Der bisherige Plan lässt sich danach mit „Rückgängig“ zurückholen.</span>
         {:else if scaleOk}
           <span data-testid="massstab">
+            {data || progress !== null ? '' : 'Karte ziehen und zoomen, bis der Rahmen passt.'}
             Ein Feld ist {length(metersPerField)} breit, der Plan zeigt {length((board.width / HEX_MM) * metersPerField)} ×
             {length((board.height / HEX_MM) * metersPerField)}.
           </span>
         {:else}
-          <span class="warning">
-            Ein Feld wäre {length(metersPerField)} breit. Möglich sind 100 m bis 100 km: bitte {metersPerField > MAX_FIELD
-              ? 'hineinzoomen'
-              : 'herauszoomen'}.
+          <span class="alert error">
+            <Icon name="error" />
+            <span>
+              Ein Feld wäre {length(metersPerField)} breit. Möglich sind 100 m bis 100 km: bitte {metersPerField > MAX_FIELD
+                ? 'hineinzoomen'
+                : 'herauszoomen'}.
+            </span>
           </span>
         {/if}
-        {#if mapProblem}<span class="warning">{mapProblem}</span>{/if}
+        {#if mapProblem}<span class="alert warning"><Icon name="warning" /><span>{mapProblem}</span></span>{/if}
         <small>{SEARCH_SOURCE}</small>
       </div>
     </div>
@@ -397,141 +407,127 @@
 </Dialog>
 
 <style>
-  .body {
+  .columns {
     display: grid;
-    grid-template-columns: 17rem 1fr;
-    gap: 1.2rem;
-    padding: 0.6rem 1.2rem 1.2rem;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: var(--s4);
   }
+  /* So hoch wie die Karte daneben, der Rest lässt sich rollen. */
   .settings {
-    max-height: calc(100vh - 8rem);
-    padding: 0 0.3rem 0.3rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    height: 0;
+    min-height: 100%;
+    padding: 0 var(--s2) 0 2px;
     overflow-y: auto;
   }
-  label {
-    display: block;
-    margin-top: 0.7rem;
+  .settings > :global(*) {
+    flex: none;
   }
   label:not(.check, .see) > input,
   .search input {
     display: block;
     width: 100%;
-    margin-top: 0.2rem;
-  }
-  .search label {
-    margin-top: 0;
+    margin-top: var(--s1);
   }
   .search div {
     display: flex;
     align-items: end;
-    gap: 0.4rem;
+    gap: var(--s1);
   }
   .search input {
     min-width: 0;
   }
+  .search button {
+    padding: 0 var(--s2);
+  }
   .hits {
-    margin: 0.4rem 0 0;
-    padding: 0;
     border: 1px solid var(--line);
-    border-radius: 5px;
-    list-style: none;
+    background: var(--paper);
+  }
+  .hits li + li {
+    border-top: 1px solid var(--line);
   }
   .hits button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
     width: 100%;
-    border: 0;
-    background: none;
+    padding: var(--s1) var(--s2);
+    border-radius: 0;
     text-align: left;
+    white-space: normal;
   }
-  .hits small {
-    display: block;
-    color: var(--muted);
+  .hits button:focus-visible {
+    outline-offset: -2px;
   }
   .hits .note {
-    margin: 0;
-    padding: 0.4rem 0.7rem;
+    padding: var(--s2);
   }
   .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.8rem;
+    gap: var(--s3);
   }
   .slider span {
     display: flex;
     justify-content: space-between;
   }
   .slider b {
-    font-weight: inherit;
     font-variant-numeric: tabular-nums;
   }
-  input[type='range'] {
-    padding: 0;
-    border: 0;
-    accent-color: var(--accent);
-  }
-  input[type='checkbox'] {
-    accent-color: var(--accent);
+  .check {
+    display: flex;
+    gap: var(--s2);
   }
   fieldset {
-    margin: 0.4rem 0 0;
-    padding: 0 0 0 0.2rem;
-    border: 0;
-  }
-  fieldset .check {
-    margin-top: 0.2rem;
+    display: grid;
+    gap: var(--s1);
   }
   legend {
-    padding: 0;
+    margin-bottom: var(--s1);
+    font-size: var(--text-s);
     color: var(--muted);
   }
-  .note {
-    margin: 0.5rem 0 0;
-    color: var(--muted);
-    line-height: 1.4;
-  }
-  p {
-    margin: 0.7rem 0 0;
-    line-height: 1.4;
-  }
-  .warning {
-    color: var(--error);
-  }
+  /* Bleibt sichtbar, auch wenn die Einstellungen länger sind als das Fenster. */
   .actions {
+    position: sticky;
+    bottom: 0;
     display: grid;
-    gap: 0.5rem;
-    margin-top: 1rem;
-  }
-  .actions button {
-    padding: 0.55rem;
-  }
-  progress {
-    width: 100%;
-    accent-color: var(--accent);
+    gap: var(--s2);
+    margin-top: auto;
+    padding: var(--s3) 0 var(--s1);
+    border-top: 1px solid var(--line);
+    background: var(--bar);
   }
   .stage {
     min-width: 0;
   }
   .map {
     position: relative;
-    height: min(41rem, calc(100vh - 11rem));
+    height: min(46rem, calc(100vh - 10.5rem));
     overflow: hidden;
-    border-radius: 5px;
-    background: #cfcabb;
+    background: var(--desk);
   }
   .basemap {
     position: absolute;
     inset: 0;
-    font-size: 12px;
+    font-size: var(--text-s);
   }
   .frame {
     position: absolute;
     top: 50%;
     left: 50%;
-    border-radius: 1px;
-    outline: 3px solid var(--accent);
+    outline: 1px solid var(--ink);
     /* Außerhalb des Rahmens abgedunkelt. */
-    box-shadow: 0 0 0 200rem rgb(35 32 27 / 0.3);
+    box-shadow: 0 0 0 200rem var(--shade);
     pointer-events: none;
     transform: translate(-50%, -50%);
+  }
+  .frame.choosing {
+    border: 2px solid var(--paper);
+    outline: 3px solid var(--accent);
   }
   .frame svg {
     display: block;
@@ -545,18 +541,27 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem 1rem;
-    min-height: 2.2rem;
-    padding-top: 0.4rem;
+    gap: var(--s1) var(--s4);
+    min-height: 2.25rem;
+    padding-top: var(--s2);
   }
   .below small {
     margin-left: auto;
-    color: var(--muted);
   }
   .see {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    margin: 0;
+    gap: var(--s2);
+  }
+  @media (max-width: 860px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings {
+      height: auto;
+    }
+    .map {
+      height: 24rem;
+    }
   }
 </style>

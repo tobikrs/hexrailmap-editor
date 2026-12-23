@@ -5,55 +5,61 @@
   import Icon from './Icon.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, disabled }: { editor: Editor; disabled: boolean } = $props();
 
-  const showsTerrain = $derived(editor.tool === 'brush' || editor.tool === 'fill');
+  const showsTerrain = $derived(!disabled && (editor.tool === 'brush' || editor.tool === 'fill'));
 </script>
 
 <nav aria-label="Werkzeuge">
-  <div class="tools">
-    {#each TOOLS as tool (tool.id)}
-      <button
-        type="button"
-        aria-pressed={editor.tool === tool.id}
-        title={tool.hint}
-        onclick={() => editor.setTool(tool.id)}
-      >
-        <Icon name={tool.id} />
-        <span>{tool.name}</span>
-        <kbd>{tool.key}</kbd>
-      </button>
-    {/each}
-  </div>
+  {#each TOOLS as tool (tool.id)}
+    {#if tool.divided}<hr />{/if}
+    <button
+      type="button"
+      class="tool"
+      aria-pressed={!disabled && editor.tool === tool.id}
+      aria-keyshortcuts={tool.key}
+      title="{tool.title} ({tool.key})"
+      {disabled}
+      onclick={() => editor.setTool(tool.id)}
+    >
+      <Icon name={tool.id} />
+      {tool.name}
+    </button>
+  {/each}
 
   {#if showsTerrain}
-    <h2>Gelände</h2>
-    <div class="tools">
+    <hr />
+    <div role="group" aria-label="Gelände">
       {#each TERRAIN_KEYS as { terrain, key } (terrain)}
         <button
           type="button"
+          class="terrain"
           aria-pressed={editor.terrain === terrain}
+          aria-keyshortcuts={key}
+          title="{TERRAIN_NAMES[terrain]} ({key})"
           onclick={() => (editor.terrain = terrain)}
         >
-          <i
-            style:background={COLOR_STYLE[terrain]}
-            style:border={terrain === 'abroad' ? `2px solid ${COLOR_STYLE.border}` : null}
-          ></i>
-          <span>{TERRAIN_NAMES[terrain]}</span>
-          <kbd>{key}</kbd>
+          <svg viewBox="0 0 14 16" aria-hidden="true">
+            <path
+              d="M7 1l6 3.500v7L7 15l-6-3.500v-7z"
+              fill={COLOR_STYLE[terrain]}
+              stroke={terrain === 'abroad' ? COLOR_STYLE.border : 'var(--line-strong)'}
+              stroke-width={terrain === 'abroad' ? 1.8 : 1}
+            />
+          </svg>
+          {TERRAIN_NAMES[terrain]}
         </button>
       {/each}
     </div>
   {/if}
 
-  {#if editor.tool === 'brush'}
-    <h2>Pinselbreite</h2>
-    <div class="sizes">
+  {#if showsTerrain && editor.tool === 'brush'}
+    <div class="sizes" role="group" aria-label="Pinselbreite">
       {#each [1, 3] as const as size (size)}
         <button
           type="button"
           aria-pressed={editor.brushSize === size}
-          title={size === 1 ? '1 Feld breit' : '3 Felder breit'}
+          title="{size === 1 ? '1 Feld' : '3 Felder'} breit (# wechselt)"
           onclick={() => (editor.brushSize = size)}
         >
           {size === 1 ? 'Schmal' : 'Breit'}
@@ -65,58 +71,59 @@
 
 <style>
   nav {
-    padding: 0.6rem 0.5rem;
+    padding: var(--s1);
     overflow-y: auto;
+    scrollbar-width: none;
+    font-size: var(--text-s);
   }
-  h2 {
-    margin: 1rem 0.5rem 0.35rem;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  .tools {
-    display: grid;
-    gap: 1px;
-  }
-  .tools button {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.4rem 0.5rem;
+  hr {
+    margin: var(--s1) var(--s2);
     border: 0;
+    border-top: 1px solid var(--line);
+  }
+  button {
+    width: 100%;
+    border-color: transparent;
     background: none;
-    text-align: left;
   }
-  .tools button:hover {
-    background: var(--hover);
+  button:focus-visible {
+    outline-offset: -2px;
   }
-  .tools span {
-    flex: 1;
+  .tool {
+    flex-direction: column;
+    gap: 0;
+    min-height: 2.75rem;
+    padding: 0;
+    line-height: 1.3;
   }
-  .tools button[aria-pressed='true'],
-  .sizes button[aria-pressed='true'] {
-    background: var(--accent);
-    color: #fff;
+  .terrain {
+    justify-content: flex-start;
+    gap: 0.375rem;
+    min-height: 1.625rem;
+    padding: 0 0.375rem;
   }
-  .tools button[aria-pressed='true'] kbd {
-    color: #d5e3dc;
+  .terrain svg {
+    flex: none;
+    width: 0.875rem;
+    height: 1rem;
   }
-  kbd {
-    font: inherit;
-    font-size: 0.8rem;
-    color: var(--muted);
+  /* Die Auswahl: Papier, feiner Rahmen, Signalrot. */
+  button[aria-pressed='true'],
+  button[aria-pressed='true']:hover {
+    border-color: var(--accent);
+    background: var(--paper);
   }
-  i {
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 1px solid rgb(0 0 0 / 0.35);
-    border-radius: 50%;
+  .tool[aria-pressed='true'],
+  .sizes [aria-pressed='true'] {
+    color: var(--accent);
   }
   .sizes {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.3rem;
-    margin: 0 0.5rem;
+    margin-top: var(--s1);
+  }
+  .sizes button {
+    min-height: 1.625rem;
+    padding: 0;
   }
 </style>

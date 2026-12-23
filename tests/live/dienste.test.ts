@@ -21,11 +21,11 @@ afterAll(async () => {
 
 test('Suche und Erzeugung mit echten Daten', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: 'Erzeugen', exact: true }).click();
+  await page.getByRole('button', { name: 'Generieren', exact: true }).click();
   await page.getByLabel('Ort suchen').fill('Fehmarn');
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).getByRole('button').first().click({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Plan erzeugen' }).click();
+  await page.getByRole('button', { name: 'Plan generieren' }).click();
   const begin = performance.now();
   await page.getByTestId('ergebnis').waitFor({ timeout: 30_000 });
   const seconds = (performance.now() - begin) / 1000;

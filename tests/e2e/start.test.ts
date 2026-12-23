@@ -1,13 +1,32 @@
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { startApp, type App } from './helper.ts';
+import { clickField, FIXTURE, savedPlan, toScreen } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
-  app = await startApp();
+  app = await startApp({ width: 1280, height: 720 });
 });
 afterAll(async () => {
+  expect(app.errors).toEqual([]);
   await app?.close();
 });
+/** Jeder Test beginnt wie beim ersten Besuch, ohne Sicherung im Browser. */
+beforeEach(async () => {
+  await app.page.goto('about:blank');
+  await app.page.goto(app.url);
+  await app.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.deleteDatabase('keyval-store');
+        request.onsuccess = request.onerror = request.onblocked = () => resolve();
+      }),
+  );
+  await app.page.goto('about:blank');
+  await app.page.goto(app.url);
+  await start().waitFor();
+});
+
+const start = () => app.page.getByRole('heading', { name: 'Womit möchtest du beginnen?' });
 
 test('Startseite lädt auf Deutsch und ohne Konsolenfehler', async () => {
   await app.page.getByRole('heading', { name: 'Dampfross Map-Editor' }).waitFor();
@@ -22,4 +41,54 @@ test('Chromium stellt WebGL bereit', async () => {
     Boolean(document.createElement('canvas').getContext('webgl2')),
   );
   expect(webgl).toBe(true);
+});
+
+test('Leerer Plan führt zur Karte, danach ist die Startansicht vorbei', async () => {
+  const { page } = app;
+  expect(await page.getByRole('button', { name: 'Speichern' }).isDisabled()).toBe(true);
+  await page.getByRole('button', { name: /^Leerer Plan/ }).click();
+  await start().waitFor({ state: 'detached' });
+  await clickField(page, 2, 2);
+  const plan = await savedPlan(page);
+  expect([plan.cols, plan.rows, plan.terrain[2 * 32 + 2]]).toEqual([32, 24, 'hill']);
+
+  await page.getByTestId('sicherung').getByText('Im Browser gesichert').waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Rückgängig' }).waitFor();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  expect(await start().count()).toBe(0);
+});
+
+test('Landschaft, Beispiel und Datei sind von der Startansicht aus erreichbar', async () => {
+  const { page } = app;
+  await page.getByRole('button', { name: /^Aus echter Landschaft/ }).click();
+  await page.getByRole('heading', { name: 'Aus echter Landschaft generieren' }).waitFor();
+  await page.keyboard.press('Escape');
+  await start().waitFor();
+  await page.getByRole('button', { name: /^Beispiel öffnen/ }).click();
+  await page.getByRole('heading', { name: 'Beispiel öffnen' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('datei').setInputFiles(FIXTURE);
+  await start().waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  // Zurück am leeren Plan bleibt die Karte offen.
+  expect(await start().count()).toBe(0);
+});
+
+test('eingepasst: Der Eigenschaftenbereich verdeckt nichts und die Karte springt nicht', async () => {
+  const { page } = app;
+  await page.getByTestId('datei').setInputFiles(FIXTURE);
+  await start().waitFor({ state: 'detached' });
+  const corners = () =>
+    Promise.all([toScreen(page, { x: 0, y: 0 }), toScreen(page, { x: 390, y: 252.9 })]);
+  const before = await corners();
+  await page.keyboard.press('v');
+  await clickField(page, 17, 6);
+  const panel = (await page.getByRole('complementary', { name: 'Eigenschaften' }).boundingBox())!;
+  const map = (await page.getByTestId('karte').boundingBox())!;
+  expect(await corners()).toEqual(before);
+  expect(before[0].x).toBeGreaterThan(map.x);
+  expect(before[0].y).toBeGreaterThan(map.y);
+  expect(before[1].x).toBeLessThan(panel.x);
+  expect(before[1].y).toBeLessThan(map.y + map.height);
 });

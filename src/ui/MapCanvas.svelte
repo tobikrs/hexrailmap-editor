@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { brushFields } from '../core/commands.ts';
-  import { isShore } from '../core/ferries.ts';
+  import { untrack } from 'svelte';
   import {
     boardSize,
-    edgeAt,
     edgeVertices,
     fieldAt,
     fieldCenter,
@@ -14,24 +12,39 @@
     type FieldKey,
     type Point,
   } from '../core/hex.ts';
-  import { canCarryRiver, terrainAt } from '../core/plan.ts';
+  import { terrainAt } from '../core/plan.ts';
   import { buildScene, ferryPoints } from '../render/scene.ts';
+  import { COLOR_STYLE } from '../render/style.ts';
   import { shapesToSvg } from '../render/svg.ts';
   import Basemap from './Basemap.svelte';
   import type { Editor } from './editor.svelte.ts';
   import { startDrag } from './pointer.ts';
+  import { aimsAtPoint, previewField, previewPoint, type Preview } from './preview.ts';
 
   interface Props {
     editor: Editor;
+    /** Breite rechts, die der Eigenschaftenbereich verdecken kann. Beim Einpassen bleibt sie frei. */
+    inset: number;
     /** Feld unter dem Zeiger, für die Statuszeile. */
     hoverField: FieldKey | null;
+    /** Was ein Klick treffen würde. */
+    preview: Preview | null;
     zoom: number;
   }
-  let { editor, hoverField = $bindable(), zoom = $bindable() }: Props = $props();
+  let {
+    editor,
+    inset,
+    hoverField = $bindable(),
+    preview = $bindable(),
+    zoom = $bindable(),
+  }: Props = $props();
 
   /** Bildpunkte je Millimeter in CSS (96 dpi). */
   const CSS_MM = 96 / 25.4;
-  const MARGIN = 28;
+  /** Freier Tisch um das Papier in Bildpunkten. */
+  const MARGIN = 16;
+  /** Weißer Papierrand um den Plan in Millimetern. */
+  const PAPER = 5;
 
   let svg: SVGSVGElement;
   let width = $state(0);
@@ -41,6 +54,8 @@
   let pointer = $state.raw<Point | null>(null);
   let panning = $state(false);
   let spaceHeld = $state(false);
+  let shiftHeld = $state(false);
+  let dragging = $state(false);
 
   const scene = $derived(shapesToSvg(buildScene(editor.plan, { showBroken: true })));
   const board = $derived(boardSize(editor.plan.cols, editor.plan.rows));
@@ -56,7 +71,10 @@
   const fitScale = () =>
     Math.max(
       0.2,
-      Math.min((width - 2 * MARGIN) / board.width, (height - 2 * MARGIN) / board.height),
+      Math.min(
+        (width - inset - 2 * MARGIN) / (board.width + 2 * PAPER),
+        (height - 2 * MARGIN) / (board.height + 2 * PAPER),
+      ),
     );
 
   /** Hält immer ein Stück des Plans im Bild. */
@@ -71,9 +89,16 @@
     };
   }
 
+  /** Der eingepasste Ausschnitt, solange ihn niemand verändert hat. */
+  let fittedView: typeof view | null = null;
+
+  /** Mittig, aber nur so weit rechts, dass der Eigenschaftenbereich nichts verdeckt. */
   export function fit(): void {
     const scale = fitScale();
-    setView((board.width - width / scale) / 2, (board.height - height / scale) / 2, scale);
+    const paper = (board.width + 2 * PAPER) * scale;
+    const left = Math.max(MARGIN, Math.min((width - paper) / 2, width - inset - MARGIN - paper));
+    setView(-PAPER - left / scale, (board.height - height / scale) / 2, scale);
+    fittedView = view;
   }
 
   export function zoomBy(factor: number, at: Point = { x: width / 2, y: height / 2 }): void {
@@ -89,15 +114,16 @@
     setView(view.x + dx / view.scale, view.y + dy / view.scale, view.scale);
   }
 
-  let fitted = false;
+  // Einpassen beim Start, auf Wunsch und wenn sich das Fenster ändert, solange der Ausschnitt noch passt.
   let fitSeen = 0;
   $effect(() => {
     if (width === 0 || height === 0) return;
-    if (!fitted || fitSeen !== editor.fitRequest) {
-      fitted = true;
-      fitSeen = editor.fitRequest;
+    const wanted = editor.fitRequest;
+    untrack(() => {
+      if (fittedView !== null && fittedView !== view && fitSeen === wanted) return;
+      fitSeen = wanted;
       fit();
-    }
+    });
   });
 
   $effect(() => {
@@ -106,8 +132,9 @@
     const { col, row } = parseField(target.field);
     const c = fieldCenter(col, row);
     const [px, py] = [(c.x - view.x) * view.scale, (c.y - view.y) * view.scale];
-    if (px < 40 || py < 40 || px > width - 40 || py > height - 40) {
-      setView(c.x - width / view.scale / 2, c.y - height / view.scale / 2, view.scale);
+    const free = width - inset;
+    if (px < 40 || py < 40 || px > free - 40 || py > height - 40) {
+      setView(c.x - free / view.scale / 2, c.y - height / view.scale / 2, view.scale);
     }
     editor.reveal = null;
   });
@@ -133,6 +160,7 @@
     if (event.button === 0 && !spaceHeld) {
       drag = startDrag(editor, pointer, event.shiftKey || event.altKey);
     }
+    dragging = drag !== null;
     if (!drag) {
       panFrom = { x: event.clientX, y: event.clientY, view: { x: view.x, y: view.y } };
       panning = true;
@@ -149,6 +177,7 @@
       return;
     }
     pointer = toMap(event);
+    shiftHeld = event.shiftKey || event.altKey;
     const { col, row } = fieldAt(pointer);
     hoverField = terrainAt(editor.plan, col, row) ? fieldKey(col, row) : null;
     drag?.move(pointer);
@@ -157,6 +186,7 @@
   function onpointerup(): void {
     panFrom = null;
     panning = false;
+    dragging = false;
     drag?.end();
     drag = null;
   }
@@ -205,17 +235,22 @@
   const typing = () => document.activeElement?.matches('input, select, textarea, dialog *') ?? false;
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key === ' ' && !typing()) {
+    // Ist der Zeiger nicht über der Karte, löst die Leertaste wie üblich die gewählte Schaltfläche aus.
+    const onButton = !pointer && document.activeElement?.matches('button, summary');
+    if (event.key === ' ' && !typing() && !onButton) {
       event.preventDefault();
       spaceHeld = true;
     }
+    if (event.key === 'Shift') shiftHeld = true;
     if (event.key === 'Escape' && drag) {
       drag = null;
+      dragging = false;
       editor.cancelStroke();
     }
   }
   function onkeyup(event: KeyboardEvent): void {
     if (event.key === ' ') spaceHeld = false;
+    if (event.key === 'Shift') shiftHeld = false;
   }
 
   const outline = (key: FieldKey): string => {
@@ -226,47 +261,55 @@
       .join(' ');
   };
 
-  const highlighted = $derived.by((): FieldKey[] => {
-    if (!hoverField || panning) return [];
-    const { tool, plan } = editor;
-    if (tool === 'brush') {
-      return brushFields(plan, parseField(hoverField), editor.brushSize).map((f) =>
-        fieldKey(f.col, f.row),
-      );
-    }
-    if (tool === 'ferry') return isShore(plan, hoverField) ? [hoverField] : [];
-    return tool === 'fill' || tool === 'town' || tool === 'special' ? [hoverField] : [];
+  $effect(() => {
+    // Während eines Zugs zeigt die Karte selbst das Ergebnis; nur Pinsel und Radierer zielen weiter.
+    const steady = !dragging || editor.tool === 'brush' || editor.tool === 'eraser';
+    if (panning || spaceHeld || !steady) preview = null;
+    else if (aimsAtPoint(editor.tool)) preview = pointer && previewPoint(editor, pointer, shiftHeld);
+    else preview = hoverField ? previewField(editor, hoverField) : null;
   });
 
-  const hoverEdge = $derived.by(() => {
-    if (!pointer || panning || editor.tool !== 'river') return null;
-    const { key, distance } = edgeAt(pointer);
-    if (distance > 2.4 || !canCarryRiver(editor.plan, key)) return null;
-    const [a, b] = edgeVertices(key);
-    return { a: vertexPoint(a), b: vertexPoint(b) };
-  });
+  const line = (points: readonly Point[]): string => points.map((p) => `${p.x},${p.y}`).join(' ');
+  /** Offene Linien der Vorschau: eine Kante oder der Weg einer Fähre. */
+  const previewLines = $derived(
+    [preview?.edge && edgeVertices(preview.edge).map(vertexPoint), preview?.route]
+      .filter((points) => !!points)
+      .map(line),
+  );
 
   const center = (key: FieldKey): Point => {
     const { col, row } = parseField(key);
     return fieldCenter(col, row);
   };
 
+  /** Linie zum Zeiger, solange für die neue Fähre noch kein Weg feststeht. */
   const lead = $derived(
-    editor.ferryStart && pointer ? { a: center(editor.ferryStart), b: pointer } : null,
+    editor.ferryStart && pointer && !preview?.route ? line([center(editor.ferryStart), pointer]) : null,
   );
-  const route = $derived.by(() => {
-    const ferry = editor.selectedFerry;
-    return ferry && ferryPoints(editor.plan, ferry).map((p) => `${p.x},${p.y}`).join(' ');
+
+  // Auswahl: Umriss mit Anfassern an den Ecken, damit sie keinem Ortsring und keiner Grenze gleicht.
+  const selectedField = $derived(editor.selectedPlace?.field ?? editor.ferryStart);
+  const selectedRoute = $derived(editor.selectedFerry && ferryPoints(editor.plan, editor.selectedFerry));
+  const handles = $derived.by((): Point[] => {
+    if (selectedRoute) return [selectedRoute[0]!, selectedRoute.at(-1)!];
+    if (!selectedField) return [];
+    const { col, row } = parseField(selectedField);
+    return fieldVertices(col, row).map(vertexPoint);
   });
+  const handleSize = $derived(7 / view.scale);
 
   const cursor = $derived(
     panning
       ? 'grabbing'
       : spaceHeld || editor.tool === 'hand'
         ? 'grab'
-        : editor.tool === 'select'
-          ? 'default'
-          : 'crosshair',
+        : preview?.kind === 'blocked'
+          ? 'not-allowed'
+          : preview?.kind === 'pick'
+            ? 'pointer'
+            : editor.tool === 'select'
+              ? 'default'
+              : 'crosshair',
   );
 </script>
 
@@ -297,30 +340,57 @@
     {onpointerleave}
     oncontextmenu={(e) => e.preventDefault()}
   >
-    <g class="map" opacity={editor.plan.geo ? 1 - editor.mapOpacity : 1}>{@html scene}</g>
-    <g class="overlay" stroke-width={2 / view.scale}>
-      {#each highlighted as field (field)}
-        <polygon points={outline(field)} class="hover" />
+    <g class="map" opacity={editor.plan.geo ? 1 - editor.mapOpacity : 1}>
+      <rect
+        class="paper"
+        x={-PAPER}
+        y={-PAPER}
+        width={board.width + 2 * PAPER}
+        height={board.height + 2 * PAPER}
+      />
+      {@html scene}
+    </g>
+    <g class="overlay">
+      {#if preview}
+        <g class="preview {preview.kind}" data-testid="treffer" data-art={preview.kind}>
+          {#each preview.area ?? [] as field (field)}
+            <polygon points={outline(field)} class="area" fill={COLOR_STYLE[editor.terrain]} />
+          {/each}
+          {#each preview.fields as field (field)}
+            <polygon points={outline(field)} class="casing" />
+          {/each}
+          {#each previewLines as points (points)}<polyline {points} class="casing" />{/each}
+          {#each preview.fields as field (field)}
+            <polygon
+              points={outline(field)}
+              class="field"
+              fill={preview.kind === 'paint' ? COLOR_STYLE[editor.terrain] : null}
+              data-feld={field}
+            />
+          {/each}
+          {#each previewLines as points (points)}
+            <polyline {points} class="line" data-kante={preview.edge} />
+          {/each}
+        </g>
+      {/if}
+      {#if lead}<polyline points={lead} class="lead" />{/if}
+      {#each [selectedField && outline(selectedField)].filter((points) => !!points) as points (points)}
+        <polygon {points} class="casing" />
+        <polygon {points} class="selected" />
       {/each}
-      {#if hoverEdge}
-        <line
-          x1={hoverEdge.a.x}
-          y1={hoverEdge.a.y}
-          x2={hoverEdge.b.x}
-          y2={hoverEdge.b.y}
-          class="edge"
+      {#if selectedRoute}
+        <polyline points={line(selectedRoute)} class="casing" />
+        <polyline points={line(selectedRoute)} class="selected" />
+      {/if}
+      {#each handles as { x, y }, i (i)}
+        <rect
+          class="handle"
+          x={x - handleSize / 2}
+          y={y - handleSize / 2}
+          width={handleSize}
+          height={handleSize}
         />
-      {/if}
-      {#if editor.ferryStart}
-        <polygon points={outline(editor.ferryStart)} class="selected" />
-      {/if}
-      {#if lead}
-        <line x1={lead.a.x} y1={lead.a.y} x2={lead.b.x} y2={lead.b.y} class="lead" />
-      {/if}
-      {#if editor.selectedPlace}
-        <polygon points={outline(editor.selectedPlace.field)} class="selected" />
-      {/if}
-      {#if route}<polyline points={route} class="route" />{/if}
+      {/each}
     </g>
   </svg>
 </div>
@@ -330,7 +400,12 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: #cfcabb;
+    background: var(--desk);
+  }
+  .paper {
+    fill: var(--paper);
+    stroke: var(--line);
+    vector-effect: non-scaling-stroke;
   }
   svg {
     position: relative;
@@ -352,27 +427,55 @@
     stroke-linejoin: round;
     stroke-linecap: round;
   }
-  .hover {
-    fill: rgb(255 255 255 / 0.35);
-    stroke: #23201b;
+  /* Strichbreiten in Bildpunkten, unabhängig vom Zoom. */
+  .overlay * {
+    vector-effect: non-scaling-stroke;
   }
-  .edge {
-    stroke: #14507a;
-    stroke-width: 1.6;
-    opacity: 0.45;
+  .casing {
+    stroke: var(--paper);
+    stroke-width: 5;
+  }
+  .preview .field,
+  .preview .line,
+  .lead {
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .paint .field {
+    fill-opacity: 0.7;
+  }
+  .area {
+    fill-opacity: 0.45;
+  }
+  .add .line {
+    stroke-width: 4;
+  }
+  /* Löschen: Was getroffen wird, verblasst schon. */
+  .remove .field {
+    fill: var(--paper);
+    fill-opacity: 0.65;
+  }
+  .remove .field,
+  .remove .line,
+  .blocked .field,
+  .blocked .line,
+  .lead {
+    stroke-dasharray: 5 5;
+  }
+  .remove .casing {
+    stroke-width: 9;
+  }
+  .blocked .field,
+  .blocked .line {
+    stroke: var(--muted);
   }
   .selected {
-    fill: rgb(214 116 20 / 0.12);
-    stroke: #c96a0b;
-    stroke-width: 0.7;
+    stroke: var(--accent);
+    stroke-width: 2.5;
   }
-  .lead {
-    stroke: #1d3f66;
-    stroke-dasharray: 1.5 1.5;
-  }
-  .route {
-    stroke: #d67414;
-    stroke-width: 2.6;
-    opacity: 0.4;
+  .handle {
+    fill: var(--paper);
+    stroke: var(--accent);
+    stroke-width: 1.5;
   }
 </style>

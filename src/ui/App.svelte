@@ -1,17 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { checkPlan } from '../core/check.ts';
   import { setTitle } from '../core/commands.ts';
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
   import { Editor } from './editor.svelte.ts';
   import ExampleDialog from './ExampleDialog.svelte';
+  import FileMenu from './FileMenu.svelte';
   import GenerateDialog from './GenerateDialog.svelte';
   import HelpDialog from './HelpDialog.svelte';
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
   import MapCanvas from './MapCanvas.svelte';
   import NewPlanDialog from './NewPlanDialog.svelte';
+  import { nextStep, type Preview } from './preview.ts';
   import PrintDialog from './PrintDialog.svelte';
+  import StartView from './StartView.svelte';
   import { download, loadAutosave, writeAutosave } from './storage.ts';
   import Toolbar from './Toolbar.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
@@ -21,12 +25,28 @@
   let fileInput: HTMLInputElement;
   let dialog = $state<'new' | 'example' | 'generate' | 'print' | 'help' | null>(null);
   let hoverField = $state<string | null>(null);
+  let preview = $state.raw<Preview | null>(null);
   let zoom = $state(1);
   let restored = $state(false);
   let autosave = $state<'saved' | 'pending' | 'failed'>('saved');
   let dropping = $state(false);
+  let windowWidth = $state(0);
 
-  const hint = $derived(TOOLS.find((t) => t.id === editor.tool)?.hint ?? '');
+  /** Auswahl des Anfangs statt der Karte; nur ohne Sicherung im Browser. */
+  let starting = $state(false);
+  $effect(() => {
+    if (starting && editor.plan !== firstPlan) starting = false;
+  });
+  const firstPlan = editor.plan;
+
+  /** Eigenschaftenbereich samt Abstand; auf schmalen Fenstern darf er den Plan verdecken. */
+  const inset = $derived(windowWidth >= 1100 ? 272 : 0);
+
+  const hint = $derived.by(() => {
+    if (starting) return 'Wähle einen Anfang. Später geht alles auch über „Datei“ und „Generieren“.';
+    if (preview?.reason) return preview.reason;
+    return nextStep(editor, editor.selection?.type ?? null);
+  });
   const hoverText = $derived.by(() => {
     const terrain = hoverField && terrainOf(editor.plan, hoverField);
     if (!hoverField || !terrain) return '';
@@ -35,10 +55,30 @@
   });
   const fileChanged = $derived(editor.filePlan !== editor.plan);
 
+  /** Erst nach einer Pause prüfen, damit das Malen nicht bei jedem Feld rechnet. */
+  const CHECK_DELAY = 250;
+  let findings = $state.raw(checkPlan(editor.plan));
+  $effect(() => {
+    const { plan } = editor;
+    const timer = setTimeout(() => (findings = checkPlan(plan)), CHECK_DELAY);
+    return () => clearTimeout(timer);
+  });
+  const verdict = $derived.by(() => {
+    const errors = findings.filter((f) => f.severity === 'error').length;
+    const warnings = findings.length - errors;
+    const parts = [
+      errors && `${errors} Fehler`,
+      warnings && `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}`,
+    ].filter(Boolean);
+    const icon = errors ? ('error' as const) : warnings ? ('warning' as const) : ('ok' as const);
+    return { icon, text: parts.join(', ') || 'alles passt' };
+  });
+
   onMount(async () => {
     try {
       const plan = await loadAutosave();
       if (plan) editor.restore(plan);
+      else if (editor.plan === firstPlan) starting = true;
     } catch (error) {
       console.warn('Gesicherter Plan nicht lesbar', error);
       const reason = error instanceof PlanFileError ? ` ${error.message}` : '';
@@ -104,6 +144,10 @@
     }
   }
 
+  const togglePanel = (panel: 'places' | 'check'): void => {
+    editor.panel = editor.panel === panel ? null : panel;
+  };
+
   function onkeydown(event: KeyboardEvent): void {
     if (dialog) return;
     const key = event.key.toLowerCase();
@@ -120,6 +164,7 @@
       return;
     }
     if (event.altKey || isTyping(event.target)) return;
+    if (starting && key !== 'g' && key !== '?') return;
     const tool = TOOLS.find((t) => t.key.toLowerCase() === key);
     const terrain = TERRAIN_KEYS.find((t) => t.key === key);
     if (tool) editor.setTool(tool.id);
@@ -138,6 +183,7 @@
     else if (key === 'arrowdown') canvas?.panBy(0, 80);
     else if (key === 'delete' || key === 'backspace') editor.deleteSelection();
     else if (key === 'escape') {
+      if (!editor.ferryStart && !editor.selection && !editor.message) editor.panel = null;
       editor.ferryStart = null;
       editor.selection = null;
       editor.dismissMessage();
@@ -150,6 +196,7 @@
 </script>
 
 <svelte:window
+  bind:innerWidth={windowWidth}
   {onkeydown}
   onpagehide={() => void flush()}
   ondragover={(e) => {
@@ -171,13 +218,22 @@
 <div class="app">
   <header>
     <h1>Dampfross Map-Editor</h1>
+    <FileMenu
+      entries={[
+        { label: 'Neuer Plan', run: () => (dialog = 'new') },
+        { label: 'Datei öffnen', keys: 'Strg + O', run: () => fileInput.click() },
+        { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
+      ]}
+    />
     <input
       type="text"
       class="title"
       aria-label="Titel des Plans"
+      title="Titel des Plans, steht auch auf dem Ausdruck"
       placeholder="Plan ohne Titel"
       maxlength="60"
       autocomplete="off"
+      disabled={starting}
       value={editor.plan.title}
       onchange={(e) => editor.run(setTitle(e.currentTarget.value.trim()))}
       onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -185,7 +241,7 @@
     <div class="group">
       <button
         type="button"
-        class="icon"
+        class="quiet icon"
         aria-label="Rückgängig"
         title={editor.undoLabel ? `Rückgängig: ${editor.undoLabel} (Strg + Z)` : 'Nichts rückgängig zu machen'}
         disabled={!editor.undoLabel}
@@ -193,7 +249,7 @@
       >
       <button
         type="button"
-        class="icon"
+        class="quiet icon"
         aria-label="Wiederholen"
         title={editor.redoLabel ? `Wiederholen: ${editor.redoLabel} (Strg + Y)` : 'Nichts zu wiederholen'}
         disabled={!editor.redoLabel}
@@ -201,13 +257,52 @@
       >
     </div>
     <span class="space"></span>
-    <button type="button" onclick={() => (dialog = 'new')}>Neu</button>
-    <button type="button" title="Plan aus echter Karte erzeugen (G)" onclick={() => (dialog = 'generate')}>Erzeugen</button>
-    <button type="button" onclick={() => fileInput.click()}>Öffnen</button>
-    <button type="button" onclick={() => (dialog = 'example')}>Beispiel öffnen</button>
-    <button type="button" onclick={save}>Speichern</button>
-    <button type="button" class="primary" onclick={openPrint}>Drucken</button>
-    <button type="button" onclick={() => (dialog = 'help')}>Tastenkürzel</button>
+    <div class="group">
+      <button
+        type="button"
+        class="quiet"
+        aria-pressed={editor.panel === 'places'}
+        disabled={starting}
+        onclick={() => togglePanel('places')}><Icon name="list" /> Ortsliste</button
+      >
+      <button
+        type="button"
+        class="quiet check {verdict.icon}"
+        aria-pressed={editor.panel === 'check'}
+        title="Prüfung: {verdict.text}"
+        disabled={starting}
+        data-testid="pruefung"
+        onclick={() => togglePanel('check')}
+      >
+        <Icon name={verdict.icon} /> Prüfung
+        {#if findings.length && !starting}<span class="tabular" aria-hidden="true">{findings.length}</span>{/if}
+        <span class="unseen">{verdict.text}</span>
+      </button>
+    </div>
+    <div class="group">
+      <button type="button" title="Als Datei speichern (Strg + S)" disabled={starting} onclick={save}
+        ><Icon name="save" /> Speichern</button
+      >
+      <button
+        type="button"
+        title="Plan aus echter Landschaft generieren (G)"
+        onclick={() => (dialog = 'generate')}><Icon name="generate" /> Generieren</button
+      >
+      <button
+        type="button"
+        class="primary"
+        title="Drucken und exportieren (Strg + P)"
+        disabled={starting}
+        onclick={openPrint}><Icon name="print" /> Drucken</button
+      >
+      <button
+        type="button"
+        class="quiet icon"
+        aria-label="Tastenkürzel"
+        title="Tastenkürzel (?)"
+        onclick={() => (dialog = 'help')}><Icon name="help" /></button
+      >
+    </div>
     <input
       bind:this={fileInput}
       type="file"
@@ -221,45 +316,62 @@
     />
   </header>
 
-  <div class="left"><Toolbar {editor} /></div>
+  <div class="left"><Toolbar {editor} disabled={starting} /></div>
   <main>
-    <MapCanvas bind:this={canvas} {editor} bind:hoverField bind:zoom />
-    <div class="zoom" role="group" aria-label="Zoom">
-      <button type="button" aria-label="Verkleinern" onclick={() => canvas?.zoomBy(0.8)}>−</button>
-      <output title="100 % entspricht der gedruckten Größe">{Math.round(zoom * 100)} %</output>
-      <button type="button" aria-label="Vergrößern" onclick={() => canvas?.zoomBy(1.25)}>+</button>
-      <button type="button" class="icon" aria-label="Ganzen Plan zeigen" title="Ganzen Plan zeigen (0)" onclick={() => canvas?.fit()}
-        ><Icon name="fit" /></button
-      >
-    </div>
-    {#if editor.plan.geo}
-      <label class="backdrop">
-        Echte Karte
-        <input type="range" min="0" max="1" step="0.05" bind:value={editor.mapOpacity} />
-      </label>
+    <MapCanvas bind:this={canvas} {editor} {inset} bind:hoverField bind:preview bind:zoom />
+    <Inspector {editor} {findings} />
+    {#if starting}
+      <StartView
+        onblank={() => (starting = false)}
+        ongenerate={() => (dialog = 'generate')}
+        onexample={() => (dialog = 'example')}
+        onopen={() => fileInput.click()}
+      />
     {/if}
     {#if editor.message}
       <div class="message {editor.message.kind}" role={editor.message.kind === 'error' ? 'alert' : 'status'}>
+        {#if editor.message.kind === 'error'}<Icon name="error" />{/if}
         <span>{editor.message.text}</span>
-        <button type="button" class="icon" aria-label="Meldung schließen" onclick={() => editor.dismissMessage()}
-          ><Icon name="close" /></button
+        <button
+          type="button"
+          class="quiet icon"
+          aria-label="Meldung schließen"
+          title="Meldung schließen (Escape)"
+          onclick={() => editor.dismissMessage()}><Icon name="close" /></button
         >
       </div>
     {/if}
     {#if dropping}<div class="drop">Plandatei hier ablegen</div>{/if}
   </main>
-  <div class="right"><Inspector {editor} /></div>
 
   <footer>
-    <span class="hint">{hint}</span>
-    <span class="field" data-testid="feld">
-      {hoverText}
-    </span>
-    <span data-testid="sicherung">
-      {autosave === 'saved' ? 'Im Browser gesichert' : autosave === 'pending' ? 'Sichert …' : 'Nicht gesichert'}{fileChanged
-        ? ', noch nicht als Datei'
-        : ''}
-    </span>
+    <span class="hint" data-testid="schritt">{hint}</span>
+    {#if !starting}
+      <span class="field tabular" data-testid="feld">{hoverText}</span>
+      <span class={{ failed: autosave === 'failed' }} data-testid="sicherung">
+        {autosave === 'saved' ? 'Im Browser gesichert' : autosave === 'pending' ? 'Sichert …' : 'Nicht gesichert'}{fileChanged
+          ? ', noch nicht als Datei'
+          : ''}
+      </span>
+      {#if editor.plan.geo}
+        <label title="Lässt die echte Karte durch den Plan scheinen">
+          Echte Karte
+          <input type="range" min="0" max="1" step="0.05" bind:value={editor.mapOpacity} />
+        </label>
+      {/if}
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" class="quiet icon" aria-label="Verkleinern" title="Verkleinern (−)" onclick={() => canvas?.zoomBy(0.8)}
+          ><Icon name="minus" /></button
+        >
+        <output class="tabular" title="100 % entspricht der gedruckten Größe">{Math.round(zoom * 100)} %</output>
+        <button type="button" class="quiet icon" aria-label="Vergrößern" title="Vergrößern (+)" onclick={() => canvas?.zoomBy(1.25)}
+          ><Icon name="plus" /></button
+        >
+        <button type="button" class="quiet icon" aria-label="Ganzen Plan zeigen" title="Ganzen Plan zeigen (0)" onclick={() => canvas?.fit()}
+          ><Icon name="fit" /></button
+        >
+      </div>
+    {/if}
   </footer>
 </div>
 
@@ -278,144 +390,160 @@
 <style>
   .app {
     display: grid;
-    grid-template: auto 1fr auto / 12.5rem 1fr 16rem;
+    grid-template: auto minmax(0, 1fr) auto / var(--tools-width) minmax(0, 1fr);
     height: 100vh;
   }
   header,
   footer {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    background: var(--panel);
+    background: var(--bar);
   }
   header {
-    padding: 0.5rem 0.9rem;
+    gap: var(--s1) var(--s3);
+    min-height: var(--bar-height);
+    padding: var(--s1) var(--s3) var(--s1) var(--s4);
     border-bottom: 1px solid var(--line);
   }
   h1 {
-    margin: 0 0.8rem 0 0;
-    font-size: 1.05rem;
+    font-size: var(--text-m);
+    font-weight: 700;
     white-space: nowrap;
   }
-  .title {
-    flex: 0 1 20rem;
-    min-width: 6rem;
+  /* Sieht wie eine Überschrift aus und wird erst beim Zeigen zum Feld. */
+  header .title {
+    flex: 0 1 17rem;
+    min-width: 8rem;
+    border-color: transparent;
+    background: none;
+    text-overflow: ellipsis;
+  }
+  header .title:hover:not(:disabled) {
+    border-color: var(--line);
+    background: var(--paper);
+  }
+  header .title:focus {
+    border-color: var(--line-strong);
+    background: var(--paper);
   }
   .group {
     display: flex;
-    gap: 0.2rem;
+    gap: var(--s1);
   }
   .space {
     flex: 1;
   }
-  .icon {
-    display: inline-flex;
-    padding: 0.3rem;
-    border: 0;
-    background: none;
+  .quiet[aria-pressed='true'],
+  .quiet[aria-pressed='true']:hover:not(:disabled) {
+    border-color: var(--line);
+    background: var(--pressed);
   }
-  .left,
-  .right {
-    display: grid;
-    min-height: 0;
-    background: var(--panel);
+  .check.error:not(:disabled) :global(svg) {
+    color: var(--error);
+  }
+  .check.warning:not(:disabled) :global(svg) {
+    color: var(--warning);
   }
   .left {
+    display: grid;
+    min-height: 0;
     border-right: 1px solid var(--line);
-  }
-  .right {
-    border-left: 1px solid var(--line);
+    background: var(--bar);
   }
   main {
     position: relative;
     min-width: 0;
     min-height: 0;
-  }
-  .zoom {
-    position: absolute;
-    right: 0.8rem;
-    bottom: 0.8rem;
-    display: flex;
-    align-items: center;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .zoom button {
-    min-width: 2rem;
-    justify-content: center;
-    border: 0;
-    background: none;
-  }
-  .zoom output {
-    min-width: 3.2rem;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-  .backdrop {
-    position: absolute;
-    bottom: 0.8rem;
-    left: 0.8rem;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.35rem 0.7rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .backdrop input {
-    width: 8rem;
-    padding: 0;
-    border: 0;
-    accent-color: var(--accent);
+    overflow: hidden;
   }
   .message {
     position: absolute;
-    top: 0.8rem;
+    bottom: var(--s4);
     left: 50%;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    max-width: min(34rem, calc(100% - 2rem));
-    padding: 0.45rem 0.5rem 0.45rem 0.9rem;
-    border-radius: 6px;
+    gap: var(--s2);
+    width: max-content;
+    max-width: min(36rem, calc(100% - 2 * var(--s4)));
+    padding: var(--s1) var(--s1) var(--s1) var(--s3);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
     background: var(--ink);
-    color: #fff;
-    line-height: 1.4;
+    color: var(--paper);
     transform: translateX(-50%);
   }
-  .message.error {
-    background: var(--error);
+  .message button:hover {
+    color: var(--ink);
   }
-  .message .icon {
-    color: inherit;
+  .message :focus-visible {
+    outline-color: currentColor;
+    outline-offset: -2px;
+  }
+  .message.error {
+    border-color: var(--error);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .message.error > :global(svg) {
+    color: var(--error);
   }
   .drop {
     position: absolute;
-    inset: 1rem;
+    inset: var(--s4);
     display: grid;
     place-items: center;
-    border: 3px dashed var(--accent);
-    border-radius: 8px;
-    background: rgb(251 250 245 / 0.8);
-    font-size: 1.3rem;
+    border: 2px dashed var(--line-strong);
+    border-radius: var(--radius);
+    background: rgb(255 255 255 / 0.85);
+    font-size: var(--text-l);
     pointer-events: none;
   }
   footer {
-    gap: 1.5rem;
-    padding: 0.3rem 0.9rem;
+    gap: 0 var(--s5);
+    min-height: 2.25rem;
+    padding: 0 var(--s2) 0 var(--s4);
     border-top: 1px solid var(--line);
-    font-size: 0.85rem;
+    font-size: var(--text-s);
     color: var(--muted);
+  }
+  footer > * {
     white-space: nowrap;
   }
   .hint {
-    flex: 1;
+    flex: 1 1 24rem;
     min-width: 0;
     overflow: hidden;
+    font-size: var(--text-m);
     text-overflow: ellipsis;
     color: var(--ink);
+  }
+  .failed {
+    color: var(--error);
+  }
+  footer label {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+  footer label input {
+    width: 7rem;
+  }
+  .zoom {
+    display: flex;
+    align-items: center;
+  }
+  .zoom output {
+    min-width: 2.75rem;
+    text-align: center;
+  }
+  @media (max-width: 1180px) {
+    h1 {
+      position: absolute;
+      width: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 </style>

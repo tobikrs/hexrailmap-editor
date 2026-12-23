@@ -51,7 +51,7 @@ interface Drag {
 }
 
 const PLACE_REACH = 4.2;
-const LINE_REACH = 2.4;
+export const LINE_REACH = 2.4;
 /** So nah muss der Zeiger einer Ecke kommen, damit der Fluss dorthin läuft. */
 const VERTEX_REACH = HEX_RADIUS * 0.45;
 
@@ -243,22 +243,29 @@ function ferry(editor: Editor, field: string): void {
   }
 }
 
+type EraseTarget =
+  | { type: 'place'; place: Place }
+  | { type: 'river'; edge: EdgeKey }
+  | { type: 'ferry'; ferry: Ferry };
+
+/** Was der Radierer an diesem Punkt löscht: Orte vor Flüssen vor Fähren. */
+export function eraseTarget(plan: Plan, point: Point): EraseTarget | null {
+  const place = placeNear(plan, point);
+  if (place) return { type: 'place', place };
+  const edge = edgeAt(point);
+  if (edge.distance <= LINE_REACH && plan.rivers.has(edge.key)) return { type: 'river', edge: edge.key };
+  const line = ferryNear(plan, point);
+  return line ? { type: 'ferry', ferry: line } : null;
+}
+
 function erase(editor: Editor, start: Point): Drag {
   editor.beginStroke('Radieren');
   let last = start;
   const at = (point: Point) => {
-    const place = placeNear(editor.plan, point);
-    if (place) {
-      editor.run(removePlaces([place.id]));
-      return;
-    }
-    const edge = edgeAt(point);
-    if (edge.distance <= LINE_REACH && editor.plan.rivers.has(edge.key)) {
-      editor.run(setRivers([edge.key], false));
-      return;
-    }
-    const line = ferryNear(editor.plan, point);
-    if (line) editor.run(removeFerries([line.id]));
+    const target = eraseTarget(editor.plan, point);
+    if (target?.type === 'place') editor.run(removePlaces([target.place.id]));
+    else if (target?.type === 'river') editor.run(setRivers([target.edge], false));
+    else if (target) editor.run(removeFerries([target.ferry.id]));
   };
   at(start);
   return {

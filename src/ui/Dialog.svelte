@@ -14,44 +14,52 @@
   $effect(() => dialog.showModal());
 </script>
 
+<!-- „Schließen“ steht zuletzt, damit der Fokus beim Öffnen auf dem ersten Feld des Inhalts liegt. -->
 <dialog bind:this={dialog} style:width {onclose} aria-label={title}>
-  <header>
-    <h2>{title}</h2>
-    <button type="button" class="icon" aria-label="Schließen" onclick={() => dialog.close()}>
-      <Icon name="close" />
-    </button>
-  </header>
-  {@render children()}
+  <h2>{title}</h2>
+  <div class="body">{@render children()}</div>
+  <button
+    type="button"
+    class="quiet icon"
+    aria-label="Schließen"
+    title="Schließen (Escape)"
+    onclick={() => dialog.close()}
+  >
+    <Icon name="close" />
+  </button>
 </dialog>
 
 <style>
   dialog {
-    max-width: calc(100vw - 2rem);
-    max-height: calc(100vh - 2rem);
+    max-width: calc(100vw - 2 * var(--s4));
+    max-height: calc(100vh - 2 * var(--s4));
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--bar);
     color: var(--ink);
-    box-shadow: 0 12px 40px rgb(35 32 27 / 0.3);
+  }
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
   }
   dialog::backdrop {
-    background: rgb(35 32 27 / 0.35);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.8rem 0.8rem 0 1.2rem;
+    background: var(--shade);
   }
   h2 {
-    margin: 0;
-    font-size: 1.2rem;
+    flex: none;
+    padding: var(--s4) 3.5rem var(--s3) var(--s5);
+    font-size: var(--text-l);
+    line-height: 1.2;
   }
-  .icon {
-    display: flex;
-    padding: 0.3rem;
-    border: 0;
-    background: none;
+  .body {
+    min-height: 0;
+    padding: 0 var(--s5) var(--s5);
+    overflow-y: auto;
+  }
+  button {
+    position: absolute;
+    top: var(--s3);
+    right: var(--s3);
   }
 </style>

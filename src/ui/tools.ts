@@ -13,21 +13,84 @@ export type ToolId =
 
 export interface Tool {
   id: ToolId;
+  /** Kurz genug für die schmale Leiste. */
   name: string;
+  /** Ausführlich, für Tooltip und Übersicht der Tastenkürzel. */
+  title: string;
   key: string;
+  /** Der nächste Schritt für die Statuszeile. */
   hint: string;
+  /** Beginnt eine neue Gruppe in der Leiste. */
+  divided?: boolean;
 }
 
 export const TOOLS: readonly Tool[] = [
-  { id: 'select', name: 'Auswählen', key: 'V', hint: 'Ort oder Fähre anklicken. Ort ziehen, um ihn zu verschieben.' },
-  { id: 'hand', name: 'Karte schieben', key: 'H', hint: 'Karte ziehen. Geht auch jederzeit mit Leertaste oder mittlerer Maustaste.' },
-  { id: 'brush', name: 'Gelände malen', key: 'B', hint: 'Über Felder ziehen. Tasten 1–5 wählen das Gelände, # wechselt die Breite.' },
-  { id: 'fill', name: 'Fläche füllen', key: 'F', hint: 'Zusammenhängende Fläche anklicken, um sie ganz umzufärben.' },
-  { id: 'river', name: 'Fluss', key: 'R', hint: 'Entlang der Kanten ziehen. Klick auf eine Kante setzt oder löscht sie, Umschalt löscht beim Ziehen.' },
-  { id: 'town', name: 'Ort', key: 'O', hint: 'Landfeld anklicken, Namen eintippen, Eingabetaste.' },
-  { id: 'special', name: 'Sonderziel', key: 'S', hint: 'Landfeld anklicken. Sonderziele tragen die Nummern S1–S6.' },
-  { id: 'ferry', name: 'Fähre', key: 'T', hint: 'Zwei Küstenfelder nacheinander anklicken. Escape bricht ab.' },
-  { id: 'eraser', name: 'Radierer', key: 'E', hint: 'Löscht Orte, Flüsse und Fähren. Gelände ändert der Pinsel.' },
+  {
+    id: 'select',
+    name: 'Auswählen',
+    title: 'Auswählen und verschieben',
+    key: 'V',
+    hint: 'Ort oder Fähre anklicken. Orte lassen sich auch ziehen.',
+  },
+  {
+    id: 'hand',
+    name: 'Schieben',
+    title: 'Karte schieben',
+    key: 'H',
+    hint: 'Karte ziehen. Geht auch jederzeit mit der Leertaste.',
+  },
+  {
+    id: 'brush',
+    name: 'Gelände',
+    title: 'Gelände malen',
+    key: 'B',
+    hint: 'Über Felder ziehen. Gelände mit 1–5 wählen, Breite mit #.',
+    divided: true,
+  },
+  {
+    id: 'fill',
+    name: 'Füllen',
+    title: 'Fläche füllen',
+    key: 'F',
+    hint: 'Fläche anklicken, um sie ganz umzufärben. Gelände mit 1–5 wählen.',
+  },
+  {
+    id: 'river',
+    name: 'Fluss',
+    title: 'Fluss zeichnen',
+    key: 'R',
+    hint: 'An den Kanten entlangziehen oder eine Kante anklicken. Umschalt löscht beim Ziehen.',
+  },
+  {
+    id: 'town',
+    name: 'Ort',
+    title: 'Ort setzen',
+    key: 'O',
+    hint: 'Landfeld anklicken und Namen eintippen.',
+    divided: true,
+  },
+  {
+    id: 'special',
+    name: 'Sonderziel',
+    title: 'Sonderziel setzen',
+    key: 'S',
+    hint: 'Landfeld anklicken und Namen eintippen. Sonderziele tragen S1–S6.',
+  },
+  {
+    id: 'ferry',
+    name: 'Fähre',
+    title: 'Fähre anlegen',
+    key: 'T',
+    hint: 'Ersten Hafen anklicken: ein Landfeld am Wasser.',
+  },
+  {
+    id: 'eraser',
+    name: 'Radierer',
+    title: 'Orte, Flüsse und Fähren radieren',
+    key: 'E',
+    hint: 'Ort, Fluss oder Fähre anklicken. Gelände ändert der Pinsel.',
+    divided: true,
+  },
 ];
 
 export const TERRAIN_KEYS: readonly { terrain: Terrain; key: string }[] = [

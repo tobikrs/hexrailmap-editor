@@ -35,7 +35,7 @@ test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
   });
   const panel = page.getByTestId('pruefung');
   await panel.getByText('2 Fehler, 1 Warnung').waitFor();
-  await panel.locator('summary').click();
+  await panel.click();
 
   // Nahe an die linke obere Ecke, damit der Ort außerhalb des Bildes liegt.
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Vergrößern' }).click();
@@ -48,7 +48,7 @@ test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
   };
   expect(await onScreen()).toBe(false);
 
-  await panel.getByRole('button', { name: 'Atlantis (11) liegt im Wasser.' }).click();
+  await page.getByRole('button', { name: 'Atlantis (11) liegt im Wasser.' }).click();
   await expect.poll(onScreen).toBe(true);
   expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Atlantis');
   await app.screenshot('pruefung');

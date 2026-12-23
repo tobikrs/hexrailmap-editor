@@ -23,8 +23,10 @@
       load: () => import('../../beispiele/schweiz.dampfross.json?raw'),
     },
   ];
+  let loading = $state('');
 
   async function open({ title, load }: (typeof EXAMPLES)[number]): Promise<void> {
+    loading = title;
     try {
       editor.replace(parsePlan((await load()).default), 'Beispiel öffnen');
       editor.filePlan = null;
@@ -38,34 +40,37 @@
 </script>
 
 <Dialog title="Beispiel öffnen" {onclose}>
-  <div class="body">
+  <ul>
     {#each EXAMPLES as example (example.title)}
-      <button type="button" onclick={() => open(example)}>
-        <b>{example.title}</b>
-        <span>{example.detail}</span>
-      </button>
+      <li>
+        <button type="button" class="quiet" disabled={loading !== ''} onclick={() => open(example)}>
+          <b>{example.title}</b>
+          <span class="note">{loading === example.title ? 'Wird geladen …' : example.detail}</span>
+        </button>
+      </li>
     {/each}
-    <p>Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
-  </div>
+  </ul>
+  <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
 </Dialog>
 
 <style>
-  .body {
-    padding: 0.8rem 1.2rem 1.2rem;
+  ul {
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  li + li {
+    border-top: 1px solid var(--line);
   }
   button {
-    display: block;
+    justify-content: space-between;
     width: 100%;
-    margin-top: 0.5rem;
-    padding: 0.5rem 0.8rem;
-    text-align: left;
+    min-height: 3rem;
+    border-radius: 0;
   }
-  span {
-    display: block;
-    color: var(--muted);
+  button:focus-visible {
+    outline-offset: -2px;
   }
   p {
-    margin: 1rem 0 0;
-    color: var(--muted);
+    margin-top: var(--s4);
   }
 </style>

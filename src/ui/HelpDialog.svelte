@@ -6,7 +6,7 @@
   let { onclose }: { onclose: () => void } = $props();
 
   const groups: { title: string; rows: [string, string][] }[] = [
-    { title: 'Werkzeuge', rows: TOOLS.map((t) => [t.key, t.name]) },
+    { title: 'Werkzeuge', rows: TOOLS.map((t) => [t.key, t.title]) },
     {
       title: 'Gelände',
       rows: [
@@ -32,8 +32,9 @@
         ['Strg + Z', 'Rückgängig'],
         ['Strg + Y', 'Wiederholen'],
         ['Entf', 'Auswahl löschen'],
-        ['Escape', 'Abbrechen'],
-        ['G', 'Plan aus echter Karte erzeugen'],
+        ['Umschalt + ziehen', 'Fluss löschen'],
+        ['Escape', 'Abbrechen, schließen'],
+        ['G', 'Aus echter Landschaft generieren'],
         ['Strg + S', 'Als Datei speichern'],
         ['Strg + O', 'Datei öffnen'],
         ['Strg + P', 'Drucken'],
@@ -62,29 +63,27 @@
 <style>
   .groups {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
-    gap: 0.6rem 2rem;
-    padding: 0.6rem 1.2rem 1.4rem;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: var(--s5);
   }
   h3 {
-    margin: 0.4rem 0;
-    font-size: 0.95rem;
+    margin-bottom: var(--s2);
   }
   dl {
     display: grid;
-    grid-template-columns: 9.5rem 1fr;
-    gap: 0.35rem 0.6rem;
-    margin: 0;
-  }
-  dd {
-    margin: 0;
+    grid-template-columns: 8.5rem 1fr;
+    gap: var(--s1) var(--s3);
   }
   kbd {
-    padding: 0.05rem 0.4rem;
+    display: inline-block;
+    min-width: 1.5rem;
+    padding: 0 var(--s1);
     border: 1px solid var(--line);
-    border-radius: 4px;
-    background: #fff;
+    border-radius: var(--radius);
+    background: var(--paper);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: var(--text-s);
+    line-height: 1.6;
+    text-align: center;
   }
 </style>

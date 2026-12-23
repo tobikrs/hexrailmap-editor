@@ -2,12 +2,13 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { startApp, type App } from './helper.ts';
-import { FIXTURE } from './map.ts';
+import { FIXTURE, showPlaces } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
   app = await startApp({ width: 1440, height: 900 });
   await app.page.getByTestId('datei').setInputFiles(FIXTURE);
+  await showPlaces(app.page);
   await app.page.getByText('36 von 36 Nummern vergeben').waitFor();
   await app.page.keyboard.press('Control+p');
   await app.page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor();

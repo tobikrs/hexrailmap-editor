@@ -54,9 +54,9 @@ afterAll(async () => {
 
 test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: 'Erzeugen', exact: true }).click();
+  await page.getByRole('button', { name: 'Generieren', exact: true }).click();
   await page.getByLabel('Ort suchen').fill('Nirgendwo');
-  await page.getByRole('button', { name: 'Suchen' }).click();
+  await page.getByRole('button', { name: 'Suchen', exact: true }).click();
   await page.getByText('Kein Ort gefunden.').waitFor();
   await page.getByLabel('Ort suchen').fill('Ostfriesland');
   await page.keyboard.press('Enter');
@@ -66,7 +66,7 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await page.waitForTimeout(1500);
   await app.screenshot('erzeugen-ausschnitt');
 
-  await page.getByRole('button', { name: 'Plan erzeugen' }).click();
+  await page.getByRole('button', { name: 'Plan generieren' }).click();
   const summary = page.getByTestId('ergebnis');
   await summary.waitFor({ timeout: 20_000 });
   expect(await summary.innerText()).toMatch(/34 Orte mit 36 Nummern, 6 Sonderziele, \d Fähren/);
@@ -124,15 +124,15 @@ test('echte Karte liegt deckungsgleich hinter dem Plan', async () => {
 
 test('Abbruch und Netzfehler', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: 'Erzeugen', exact: true }).click();
+  await page.getByRole('button', { name: 'Generieren', exact: true }).click();
   // Etwas verschoben, damit nicht alles schon zwischengespeichert ist.
   await page.getByLabel('Spalten').fill('60');
   let open = () => {};
   gate = new Promise((resolve) => (open = resolve));
-  await page.getByRole('button', { name: 'Plan erzeugen' }).click();
+  await page.getByRole('button', { name: 'Plan generieren' }).click();
   await page.getByRole('progressbar').waitFor();
   await page.getByRole('button', { name: 'Abbrechen' }).click();
-  await page.getByRole('button', { name: 'Plan erzeugen' }).waitFor();
+  await page.getByRole('button', { name: 'Plan generieren' }).waitFor();
   // Auch späte Rückmeldungen abgebrochener Anfragen dürfen das Laden nicht wieder anzeigen.
   await page.waitForTimeout(300);
   expect(await page.getByRole('progressbar').count()).toBe(0);
@@ -141,10 +141,10 @@ test('Abbruch und Netzfehler', async () => {
 
   offline = true;
   const before = app.errors.length;
-  await page.getByRole('button', { name: 'Plan erzeugen' }).click();
+  await page.getByRole('button', { name: 'Plan generieren' }).click();
   await page.getByRole('alert').getByText(/Internetverbindung/).waitFor();
   await page.getByLabel('Ort suchen').fill('Husum');
-  await page.getByRole('button', { name: 'Suchen' }).click();
+  await page.getByRole('button', { name: 'Suchen', exact: true }).click();
   await page.getByRole('alert').getByText(/Ortssuche antwortet nicht/).waitFor();
   offline = false;
   // Der Browser meldet jede gescheiterte Anfrage selbst; andere Fehler darf es nicht geben.

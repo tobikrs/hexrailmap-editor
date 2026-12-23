@@ -31,7 +31,7 @@
         if (gone) return;
         created = createBasemap(box, {
           interactive: false,
-          sources: 'top-right',
+          sources: 'bottom-left',
           onError: () => report('Teile der echten Karte ließen sich nicht laden.'),
         });
         map = { map: created, setView: setMapView };

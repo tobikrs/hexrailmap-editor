@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Finding } from '../core/check.ts';
   import {
     addNumber,
     changeNumber,
@@ -18,8 +19,9 @@
   } from '../core/plan.ts';
   import CheckPanel from './CheckPanel.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import Icon from './Icon.svelte';
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, findings }: { editor: Editor; findings: Finding[] } = $props();
 
   let nameInput = $state<HTMLInputElement>();
   const place = $derived(editor.selectedPlace);
@@ -84,9 +86,15 @@
     <ul style:--numbers="{Math.max(2, ...places.map((p) => placeLabel(p).length))}ch">
       {#each places as p (p.id)}
         <li>
-          <button type="button" aria-pressed={place?.id === p.id} onclick={() => choose(p)}>
-            <b>{placeLabel(p) || '–'}</b>
-            <span class={{ unnamed: !p.name }}>{p.name || 'ohne Namen'}</span>
+          <button
+            type="button"
+            class="quiet"
+            aria-pressed={place?.id === p.id}
+            title="Auf der Karte zeigen"
+            onclick={() => choose(p)}
+          >
+            <b class="tabular">{placeLabel(p) || '–'}</b>
+            <span class={{ note: !p.name }}>{p.name || 'ohne Namen'}</span>
           </button>
         </li>
       {/each}
@@ -110,235 +118,271 @@
   {/if}
 {/snippet}
 
-<aside aria-label="Eigenschaften">
-  <CheckPanel {editor} />
+{#snippet head(title: string, label: string, onclose: () => void)}
+  <header>
+    <h2>{title}</h2>
+    <button type="button" class="quiet icon" aria-label={label} title={label} onclick={onclose}>
+      <Icon name="close" />
+    </button>
+  </header>
+{/snippet}
+
+<aside aria-label="Eigenschaften" hidden={!place && !ferry && !editor.panel}>
   {#if place}
     <section>
-      <h2>{place.kind === 'town' ? 'Ort' : 'Sonderziel'}</h2>
-      <label>
-        Name
-        <input
-          bind:this={nameInput}
-          type="text"
-          value={place.name}
-          maxlength="40"
-          autocomplete="off"
-          onchange={(e) => editor.run(updatePlace(place.id, { name: e.currentTarget.value.trim() }))}
-          onkeydown={onNameKey}
-        />
-      </label>
-      <label>
-        Art
-        <select
-          value={place.kind}
-          onchange={(e) =>
-            editor.run(updatePlace(place.id, { kind: e.currentTarget.value as Place['kind'] }))}
-        >
-          <option value="town">Ort</option>
-          <option value="special">Sonderziel</option>
-        </select>
-      </label>
-      <fieldset>
-        <legend>{maxNumbers(place.kind) === 1 ? 'Nummer' : 'Nummern'}</legend>
-        {#each place.numbers as number, i (i)}
-          <div class="number">
+      {@render head(
+        `${place.kind === 'town' ? 'Ort' : 'Sonderziel'} auf ${describeField(place.field)}`,
+        'Auswahl aufheben',
+        () => (editor.selection = null),
+      )}
+      <div class="form">
+        <label>
+          <span>Name</span>
+          <input
+            bind:this={nameInput}
+            type="text"
+            value={place.name}
+            maxlength="40"
+            autocomplete="off"
+            onchange={(e) => editor.run(updatePlace(place.id, { name: e.currentTarget.value.trim() }))}
+            onkeydown={onNameKey}
+          />
+        </label>
+        <label>
+          <span>Art</span>
+          <select
+            value={place.kind}
+            onchange={(e) =>
+              editor.run(updatePlace(place.id, { kind: e.currentTarget.value as Place['kind'] }))}
+          >
+            <option value="town">Ort</option>
+            <option value="special">Sonderziel</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend>{maxNumbers(place.kind) === 1 ? 'Nummer' : 'Nummern'}</legend>
+          {#each place.numbers as number, i (i)}
+            <div class="number">
+              <select
+                class="tabular"
+                aria-label="Nummer {numberLabel(place.kind, number)} ändern"
+                value={String(number)}
+                onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
+              >
+                <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+                {@render numberOptions(place)}
+              </select>
+              <button
+                type="button"
+                class="quiet icon"
+                aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
+                title="Nummer {numberLabel(place.kind, number)} entfernen"
+                onclick={() => editor.run(removeNumber(place.id, number))}
+              >
+                <Icon name="minus" />
+              </button>
+            </div>
+          {/each}
+          {#if place.numbers.length < maxNumbers(place.kind)}
             <select
-              aria-label="Nummer {numberLabel(place.kind, number)} ändern"
-              value={String(number)}
-              onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
+              aria-label="Nummer hinzufügen"
+              value=""
+              onchange={(e) => {
+                const number = Number(e.currentTarget.value);
+                e.currentTarget.value = '';
+                giveNumber(place, number);
+              }}
             >
-              <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+              <option value="">Nummer hinzufügen …</option>
               {@render numberOptions(place)}
             </select>
-            <button
-              type="button"
-              aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
-              title="Nummer {numberLabel(place.kind, number)} entfernen"
-              onclick={() => editor.run(removeNumber(place.id, number))}>✕</button
-            >
-          </div>
-        {/each}
-        {#if place.numbers.length < maxNumbers(place.kind)}
-          <select
-            aria-label="Nummer hinzufügen"
-            value=""
-            onchange={(e) => {
-              const number = Number(e.currentTarget.value);
-              e.currentTarget.value = '';
-              giveNumber(place, number);
-            }}
-          >
-            <option value="">Nummer hinzufügen …</option>
-            {@render numberOptions(place)}
-          </select>
-        {/if}
-      </fieldset>
-      <p>{describeField(place.field)}</p>
-      <button type="button" class="danger" onclick={() => editor.deleteSelection()}>
-        {place.kind === 'town' ? 'Ort löschen' : 'Sonderziel löschen'}
-      </button>
+          {/if}
+        </fieldset>
+        <button type="button" title="Entf" onclick={() => editor.deleteSelection()}>
+          <Icon name="trash" />
+          {place.kind === 'town' ? 'Ort löschen' : 'Sonderziel löschen'}
+        </button>
+      </div>
     </section>
   {:else if ferry}
     <section>
-      <h2>Fähre</h2>
-      <p>{stopName(ferry.from)} – {stopName(ferry.to)}</p>
-      {#if ferry.path.length}
-        <p>{ferry.path.length} {ferry.path.length === 1 ? 'Wasserfeld' : 'Wasserfelder'}</p>
-      {:else}
-        <p class="warning">
-          Keine Verbindung über Wasser. Auf dem Ausdruck fehlt diese Fähre. Wasser wieder anlegen
-          oder Fähre löschen.
-        </p>
-      {/if}
-      <button type="button" class="danger" onclick={() => editor.deleteSelection()}>
-        Fähre löschen
-      </button>
+      {@render head('Fähre', 'Auswahl aufheben', () => (editor.selection = null))}
+      <div class="form">
+        <p>{stopName(ferry.from)} – {stopName(ferry.to)}</p>
+        {#if ferry.path.length}
+          <p class="note">
+            Fährt über {ferry.path.length} {ferry.path.length === 1 ? 'Wasserfeld' : 'Wasserfelder'}.
+          </p>
+        {:else}
+          <p class="alert error">
+            <Icon name="error" />
+            <span>
+              Keine Verbindung über Wasser. Auf dem Ausdruck fehlt diese Fähre. Male wieder Wasser
+              dazwischen oder lösche sie.
+            </span>
+          </p>
+        {/if}
+        <button type="button" title="Entf" onclick={() => editor.deleteSelection()}>
+          <Icon name="trash" /> Fähre löschen
+        </button>
+      </div>
     </section>
   {/if}
 
-  <section class="places">
-    <div class="head">
-      <h2>Ortsliste</h2>
+  {#if editor.panel === 'places'}
+    <section class="open">
+      {@render head('Ortsliste', 'Ortsliste schließen', () => (editor.panel = null))}
+      <div class="scroll">
+        {#if editor.plan.places.length === 0}
+          <p class="empty note">Noch keine Orte. Wähle links „Ort“ und klicke auf ein Landfeld.</p>
+        {/if}
+        {@render list(
+          `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${usedNumbers} von ${numbersFor('town').length} Nummern vergeben`,
+          towns,
+        )}
+        {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
+        {#if editor.plan.sources?.length}
+          <details>
+            <summary>Quellen der Kartendaten</summary>
+            {#each editor.plan.sources as source (source)}<p>{source}</p>{/each}
+          </details>
+        {/if}
+      </div>
       {#if editor.plan.places.length > 1}
-        <button
-          type="button"
-          title="Vergibt 11–66 neu: Orte einer Gegend teilen die erste Ziffer. Jeder Ort behält die Anzahl seiner Nummern."
-          onclick={() => editor.run(renumberPlaces())}>Neu nummerieren</button
-        >
+        <footer>
+          <button
+            type="button"
+            title="Vergibt 11–66 neu: Orte einer Gegend teilen die erste Ziffer. Jeder Ort behält die Anzahl seiner Nummern."
+            onclick={() => editor.run(renumberPlaces())}>Neu nummerieren</button
+          >
+        </footer>
       {/if}
-    </div>
-    {#if editor.plan.places.length === 0}
-      <p>Noch keine Orte. Mit dem Werkzeug „Ort“ ein Feld anklicken.</p>
-    {/if}
-    {@render list(`${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${usedNumbers} von ${numbersFor('town').length} Nummern vergeben`, towns)}
-    {@render list(`Sonderziele (${specials.length} von 6)`, specials)}
-  </section>
-  {#if editor.plan.sources?.length}
-    <details>
-      <summary>Quellen der Kartendaten</summary>
-      {#each editor.plan.sources as source (source)}<p>{source}</p>{/each}
-    </details>
+    </section>
+  {:else if editor.panel === 'check'}
+    <section class="open">
+      {@render head('Prüfung', 'Prüfung schließen', () => (editor.panel = null))}
+      <div class="scroll"><CheckPanel {editor} {findings} /></div>
+    </section>
   {/if}
 </aside>
 
 <style>
   aside {
+    position: absolute;
+    top: 0;
+    right: 0;
     display: flex;
+    flex-direction: column;
+    width: var(--panel-width);
+    max-width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-width: 0 0 1px 1px;
+    border-bottom-left-radius: var(--radius);
+    background: var(--bar);
+  }
+  aside[hidden] {
+    display: none;
+  }
+  section {
+    flex: none;
+  }
+  section + section {
+    border-top: 1px solid var(--line);
+  }
+  .open {
+    display: flex;
+    flex: 0 1 auto;
     flex-direction: column;
     min-height: 0;
   }
-  section {
-    padding: 0.8rem 0.9rem;
-    border-bottom: 1px solid var(--line);
+  /* Neben den Eigenschaften bleiben einige Zeilen der Liste sichtbar. */
+  section + .open {
+    flex-shrink: 1;
+    min-height: min(12rem, 50%);
   }
-  .places {
-    flex: 1;
+  .scroll {
     min-height: 0;
     overflow-y: auto;
-    border: 0;
   }
-  details {
-    max-height: 40%;
-    padding: 0.5rem 0.9rem;
-    overflow-y: auto;
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--s2) var(--s2) var(--s1) var(--s4);
+  }
+  footer {
+    padding: var(--s2) var(--s4);
     border-top: 1px solid var(--line);
-    font-size: 0.8rem;
   }
-  summary {
-    cursor: pointer;
+  footer button,
+  .form > button {
+    width: 100%;
   }
-  h2 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 700;
+  .form {
+    display: grid;
+    gap: var(--s3);
+    padding: 0 var(--s4) var(--s4);
   }
-  h3 {
-    margin: 0.9rem 0 0.25rem;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  p {
-    margin: 0.5rem 0;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-  label {
+  label span,
+  legend {
     display: block;
-    margin-top: 0.6rem;
-    font-size: 0.8rem;
+    margin-bottom: var(--s1);
+    font-size: var(--text-s);
     color: var(--muted);
   }
   input,
   select {
-    display: block;
     width: 100%;
-    margin-top: 0.15rem;
-  }
-  fieldset {
-    margin: 0.6rem 0 0;
-    padding: 0;
-    border: 0;
-  }
-  legend {
-    padding: 0;
-    font-size: 0.8rem;
-    color: var(--muted);
   }
   .number {
     display: flex;
-    gap: 0.3rem;
-    margin: 0.15rem 0 0.3rem;
+    gap: var(--s1);
+    margin-bottom: var(--s1);
   }
-  .number select {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .danger {
-    color: var(--error);
-  }
-  .warning {
-    color: var(--error);
+  h3 {
+    padding: var(--s2) var(--s4) var(--s1);
   }
   ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    padding: 0 var(--s2) var(--s2);
   }
   li button {
-    display: flex;
-    gap: 0.6rem;
+    justify-content: flex-start;
+    gap: var(--s3);
     width: 100%;
-    padding: 0.22rem 0.4rem;
-    border: 0;
-    background: none;
-    text-align: left;
+    min-height: 1.75rem;
+    padding: 0 var(--s2);
   }
-  li button:hover {
-    background: var(--hover);
+  li button:focus-visible {
+    outline-offset: -2px;
   }
-  li button[aria-pressed='true'] {
-    background: var(--accent);
-    color: #fff;
+  li button[aria-pressed='true'],
+  li button[aria-pressed='true']:hover {
+    border-color: var(--accent);
+    background: var(--paper);
   }
   li b {
     flex: none;
     width: var(--numbers);
-    font-variant-numeric: tabular-nums;
+    text-align: left;
   }
   li span {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .unnamed {
-    font-style: italic;
-    opacity: 0.7;
+  .empty {
+    padding: 0 var(--s4) var(--s4);
+  }
+  details {
+    padding: var(--s2) var(--s4) var(--s3);
+    font-size: var(--text-s);
+    color: var(--muted);
+  }
+  summary {
+    cursor: pointer;
+  }
+  details p {
+    margin-top: var(--s1);
   }
 </style>

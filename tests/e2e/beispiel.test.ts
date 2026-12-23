@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
 import { startApp, type App } from './helper.ts';
-import { savedPlan } from './map.ts';
+import { fileMenu, savedPlan } from './map.ts';
 
 let app: App;
 beforeAll(async () => {
@@ -20,7 +20,7 @@ test.each([
 ])('Beispiel %s öffnet sich ohne Befunde', async (title, file) => {
   const { page } = app;
   const expected = readFileSync(new URL(`../../beispiele/${file}.dampfross.json`, import.meta.url), 'utf8');
-  await page.getByRole('button', { name: 'Beispiel öffnen' }).click();
+  await fileMenu(page, 'Beispiel öffnen');
   await page.locator('dialog').getByRole('button', { name: title }).click();
   await page.getByText(`Beispiel „${title}“ geöffnet.`).waitFor();
   await page.getByTestId('pruefung').getByText('alles passt').waitFor();

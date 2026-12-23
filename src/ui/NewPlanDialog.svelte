@@ -10,6 +10,7 @@
   } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import Icon from './Icon.svelte';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -36,7 +37,10 @@
 
 <Dialog title="Neuer Plan" {onclose}>
   <form onsubmit={submit}>
-    <label>Titel <input type="text" bind:value={title} maxlength="60" autocomplete="off" /></label>
+    <label>
+      Titel
+      <input type="text" bind:value={title} maxlength="60" autocomplete="off" placeholder="Plan ohne Titel" />
+    </label>
     <div class="pair">
       <label>
         Spalten <input type="number" bind:value={cols} min={MIN_SIZE} max={MAX_COLS} required />
@@ -45,14 +49,17 @@
         Zeilen <input type="number" bind:value={rows} min={MIN_SIZE} max={MAX_ROWS} required />
       </label>
     </div>
-    <p>
-      {#if size}
-        Gedruckt {mm(size.width)} × {mm(size.height)} mm bei 12 mm je Feld.
+    {#if size}
+      <p class="note">
+        Gedruckt {mm(size.width)} × {mm(size.height)} mm, jedes Feld 12 mm breit.
         {cols === DEFAULT_COLS && rows === DEFAULT_ROWS ? 'Das füllt genau ein A3-Blatt.' : ''}
-      {:else}
-        Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.
-      {/if}
-    </p>
+      </p>
+    {:else}
+      <p class="alert error" role="alert">
+        <Icon name="error" />
+        <span>Möglich sind {MIN_SIZE} bis {MAX_COLS} Spalten und {MIN_SIZE} bis {MAX_ROWS} Zeilen.</span>
+      </p>
+    {/if}
     <label>
       Grundfläche
       <select bind:value={terrain}>
@@ -61,7 +68,7 @@
         {/each}
       </select>
     </label>
-    <p>Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
+    <p class="note">Der bisherige Plan lässt sich mit „Rückgängig“ zurückholen.</p>
     <footer>
       <button type="button" onclick={onclose}>Abbrechen</button>
       <button type="submit" class="primary" disabled={!size}>Plan anlegen</button>
@@ -71,31 +78,23 @@
 
 <style>
   form {
-    padding: 0.4rem 1.2rem 1.2rem;
-  }
-  label {
-    display: block;
-    margin-top: 0.7rem;
+    display: grid;
+    gap: var(--s4);
   }
   input,
   select {
     display: block;
     width: 100%;
-    margin-top: 0.2rem;
+    margin-top: var(--s1);
   }
   .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.8rem;
-  }
-  p {
-    margin: 0.6rem 0;
-    color: var(--muted);
+    gap: var(--s3);
   }
   footer {
     display: flex;
     justify-content: flex-end;
-    gap: 0.6rem;
-    margin-top: 1.2rem;
+    gap: var(--s2);
   }
 </style>
