@@ -1,9 +1,15 @@
-/** Flussläufe auf das Kantennetz legen: möglichst nah am echten Verlauf, ohne sich zu kreuzen. */
+/**
+ * Flussläufe auf das Kantennetz legen. Weit draußen kommen sie nach Rang aus der Liste großer
+ * Flüsse und folgen der nächsten Feldecke; nah dran sucht der Generator für die Läufe aus den
+ * Kartenkacheln den Weg, der dem echten Verlauf am nächsten kommt, ohne dass sie sich kreuzen.
+ */
 import {
   distance,
   edgeBetween,
+  edgeFields,
   edgeMidpoint,
   edgeNet,
+  edgeVertices,
   HEX_MM,
   shortestPath,
   vertexFields,
@@ -16,7 +22,9 @@ import {
 } from '../../core/hex.ts';
 import { isWater, type Terrain } from '../../core/plan.ts';
 import { indexAt, type Board } from './board.ts';
+import { cornersAlong } from './corners.ts';
 import { distanceToLine, lineLength, type Course } from './courses.ts';
+import { LAST_RANK, type LargeRivers } from './types.ts';
 
 /** Flusskanten je Landfeld bei normaler Flussdichte. */
 const EDGES_PER_FIELD = 0.36;
@@ -26,6 +34,10 @@ const MIN_LENGTH = 3.5;
 const MAX_DEVIATION = 0.75;
 /** So viele Felder vor einem Gewässer darf ein Lauf enden und trotzdem als Zufluss gelten. */
 const MOUTH_GAP = 1.2;
+/** So viele Kanten weit führt ein Fluss der Liste, der vor dem Meer endet, bis ans Wasser weiter: rund drei Felder. */
+const MOUTH_STEPS = 6;
+/** So nah (in Feldern) verläuft ein Fluss der Liste neben demselben Fluss aus den Kacheln. */
+const SAME_RIVER = 0.75;
 const KIND_WEIGHT = { river: 1, canal: 0.45, stream: 0.5 } as const;
 
 /** Wo ein Flussabschnitt beginnt oder endet. */
@@ -45,7 +57,10 @@ export interface RiverResult {
   edges: Set<EdgeKey>;
   /** Namen der übernommenen Flüsse. */
   names: string[];
-  /** Mündungen, die laut Daten im Ausschnitt am Wasser liegen, und wie viele davon es am Plan tun. */
+  /**
+   * Mündungen, die laut Daten im Ausschnitt am Wasser liegen, und wie viele davon es am Plan tun.
+   * Nur für Läufe aus den Kacheln.
+   */
   mouths: Mouths;
 }
 
@@ -60,7 +75,13 @@ export interface RiverInput {
   board: Board;
   terrain: readonly Terrain[];
   courses: readonly Course[];
+  /** Große Flüsse nach Rang; `null`, wo nur `courses` gelten. */
+  large: LargeRivers | null;
+  /** Feststehende Kanten; dann wird nichts gewählt. */
+  given?: Iterable<EdgeKey> | undefined;
   density: number;
+  /** Wasseranteil je Feld laut Daten. */
+  waterShare: ArrayLike<number>;
   /** Land je Feld; Flüsse folgen bevorzugt der Grenze, wo sie es in Wirklichkeit tun. */
   country: readonly (string | null)[];
   /** Liegt laut Daten höchstens `reach` Millimeter entfernt ein Meer oder See? */
@@ -68,17 +89,39 @@ export interface RiverInput {
 }
 
 export function layRivers(input: RiverInput): RiverResult {
-  const { board, terrain, courses, density } = input;
+  const { board, terrain, courses, large, given, density } = input;
   const result: RiverResult = {
     edges: new Set(),
     names: [],
     mouths: { expected: 0, reached: 0, missed: [] },
   };
+  if (given) {
+    const router = new Router(input);
+    result.edges = new Set([...given].filter((edge) => router.carries(edge)));
+    return result;
+  }
   if (density <= 0) return result;
 
   const landFields = terrain.filter((t) => !isWater(t)).length;
   let budget = landFields * EDGES_PER_FIELD * density;
   const router = new Router(input);
+  const tried = new Set<Course>();
+
+  if (large) {
+    // Halbe oder doppelte Dichte verschiebt den Rang um zwei Stufen.
+    const rank = large.rank + Math.round(2 * Math.log2(density));
+    const rivers = large.rivers.filter((r) => r.rank <= rank).map((r) => router.follow(r.name, r.points));
+    router.reachWater();
+    for (const course of courses) {
+      const inside = course.points.filter((p) => isLand(board, terrain, p));
+      const beside = inside.filter((p) => rivers.some((r) => distanceToLine(p, r.points) < SAME_RIVER * HEX_MM));
+      if (beside.length * 2 <= inside.length) continue;
+      tried.add(course);
+      if (course.name) result.names.push(course.name);
+    }
+    // Mehr, als die Liste hergibt, kommt aus den Kacheln dazu.
+    budget = rank > LAST_RANK ? landFields * EDGES_PER_FIELD * (density - 1) : 0;
+  }
 
   const candidates = courses
     .map((course) => {
@@ -95,7 +138,6 @@ export function layRivers(input: RiverInput): RiverResult {
   const receivers = new Map(
     candidates.map(({ course }) => [course, receiverOf(course, candidates.map((c) => c.course))]),
   );
-  const tried = new Set<Course>();
   const lay = (course: Course): void => {
     if (tried.has(course)) return;
     tried.add(course);
@@ -111,9 +153,18 @@ export function layRivers(input: RiverInput): RiverResult {
     if (budget <= 0) break;
     lay(course);
   }
-  result.edges = router.edges;
+  // Ganz weit draußen haben Flüsse in den Kacheln keine Namen, in der Liste englische.
+  if (large && result.names.length === 0) result.names = router.names;
+  result.edges = large ? withoutStubs(router.edges) : router.edges;
   result.mouths = router.mouths;
   return result;
+}
+
+/** Einzelne Kanten zwischen zwei Gewässern sähen wie ein Versehen aus. */
+function withoutStubs(edges: ReadonlySet<EdgeKey>): Set<EdgeKey> {
+  const ends = new Map<VertexKey, number>();
+  for (const v of [...edges].flatMap(edgeVertices)) ends.set(v, (ends.get(v) ?? 0) + 1);
+  return new Set([...edges].filter((edge) => edgeVertices(edge).some((v) => ends.get(v)! > 1)));
 }
 
 const isLand = (board: Board, terrain: readonly Terrain[], p: Point): boolean => {
@@ -148,6 +199,8 @@ class Router {
   /** Offene Enden, an die ein anderer Fluss anschließen darf. */
   readonly #open = new Set<VertexKey>();
   readonly #laid = new Set<Course>();
+  /** Wege der Flüsse aus der Liste, in Fließrichtung. */
+  readonly #paths: VertexKey[][] = [];
 
   constructor(input: RiverInput) {
     this.#input = input;
@@ -162,6 +215,55 @@ class Router {
       const around = vertexFields(vertex).map(index);
       if (around.includes(-1)) this.#border.add(vertex);
       if (around.some((i) => i >= 0 && isWater(terrain[i]!))) this.#shore.add(vertex);
+    }
+  }
+
+  /** Ob an dieser Kante ein Fluss liegen darf: zwischen zwei Landfeldern des Plans. */
+  carries(edge: EdgeKey): boolean {
+    const [a, b] = edgeVertices(edge);
+    return this.#net.get(a)?.includes(b) ?? false;
+  }
+
+  get names(): string[] {
+    return [...new Set([...this.#used.values()].map((course) => course.name).filter(Boolean))];
+  }
+
+  /** Legt einen Fluss der Liste. Er folgt der nächsten Ecke und hängt deshalb nicht vom Ausschnitt ab. */
+  follow(name: string, points: Point[]): Course {
+    const course: Course = { name, kind: 'river', intermittent: false, points, length: lineLength(points) };
+    const path = cornersAlong(points);
+    path.slice(1).forEach((v, i) => {
+      const edge = edgeBetween(path[i]!, v);
+      if (!this.carries(edge)) return;
+      this.edges.add(edge);
+      for (const end of [path[i]!, v]) if (!this.#used.has(end)) this.#used.set(end, course);
+    });
+    this.#laid.add(course);
+    if (path.length > 1) this.#paths.push(path);
+    return course;
+  }
+
+  /**
+   * In breiten Mündungstrichtern hört die Liste auf, etwa bei der Elbe in Hamburg. Endet ein Fluss
+   * kurz vor dem Wasser, geht er dorthin weiter, möglichst durch Felder, in denen der Trichter liegt.
+   */
+  reachWater(): void {
+    const { board, waterShare } = this.#input;
+    // Wo ein anderer Fluss beginnt oder durchläuft, ist keine Mündung.
+    const passed = new Set(this.#paths.flatMap((path) => path.slice(0, -1)));
+    const wet = (edge: EdgeKey) =>
+      edgeFields(edge).reduce((sum, f) => sum + waterShare[f.row * board.cols + f.col]!, 0) / 2;
+    for (const mouth of new Set(this.#paths.map((path) => path.at(-1)!))) {
+      if (passed.has(mouth) || this.#shore.has(mouth) || !this.#net.has(mouth)) continue;
+      const way = shortestPath(
+        mouth,
+        (v) => this.#shore.has(v),
+        // Nicht den eigenen Lauf zurück.
+        (v) => (this.#net.get(v) ?? []).filter((n) => !this.edges.has(edgeBetween(v, n))),
+        (a, b) => 1 - 0.6 * wet(edgeBetween(a, b)),
+      );
+      if (!way || way.length - 1 > MOUTH_STEPS) continue;
+      way.slice(1).forEach((v, i) => this.edges.add(edgeBetween(way[i]!, v)));
     }
   }
 

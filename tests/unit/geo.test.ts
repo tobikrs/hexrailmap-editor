@@ -1,18 +1,19 @@
 /** Bausteine des Generators an kleinen, von Hand gebauten Daten. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { boardSize, fieldCenter, vertexFields, vertexPoint, type Point } from '../../src/core/hex.ts';
+import { boardSize, edgeMidpoint, edgeVertices, fieldCenter, vertexFields, vertexPoint, type Point } from '../../src/core/hex.ts';
 import type { Terrain } from '../../src/core/plan.ts';
 import { countriesIn, type WorldAtlas } from '../../src/geo/borders.ts';
 import { createBoard, fieldDistances, groupFields } from '../../src/geo/generate/board.ts';
 import { buildCourses } from '../../src/geo/generate/courses.ts';
-import { chooseHills, MAX_HILL_GROUP } from '../../src/geo/generate/hills.ts';
+import { hillsOnBoard, HillMap, hillThreshold, MAX_HILL_GROUP, steepClimb, type FieldRelief } from '../../src/geo/generate/hills.ts';
 import { generatePlan } from '../../src/geo/generate/index.ts';
 import { chooseTowns, shareNumbers, type Spot } from '../../src/geo/generate/places.ts';
 import { buildRaster } from '../../src/geo/generate/raster.ts';
 import { layRivers } from '../../src/geo/generate/rivers.ts';
 import { DEFAULT_OPTIONS, type GeoData, type Waterway } from '../../src/geo/generate/types.ts';
 import { shapeCoast } from '../../src/geo/generate/water.ts';
+import { largeRiversIn, rankFor } from '../../src/geo/large-rivers.ts';
 import {
   frameCorners,
   frameRect,
@@ -134,16 +135,154 @@ describe('Küste', () => {
   });
 });
 
-test('Hügelgruppen bleiben unter der Höchstgröße', () => {
-  const board = createBoard(20, 15);
-  // Ein einziger großer Berg in der Mitte.
-  const middle = fieldCenter(10, 7);
-  const scores = Float64Array.from(board.center, (c) => -Math.hypot(c.x - middle.x, c.y - middle.y));
-  const hills = chooseHills(board, scores, () => true, 0.25);
-  const sizes = groupFields(board, (f) => hills.has(f)).groups.map((g) => g.length);
-  expect(hills.size).toBeGreaterThanOrEqual(75);
-  expect(sizes.length).toBeGreaterThan(3);
-  expect(Math.max(...sizes)).toBeLessThanOrEqual(MAX_HILL_GROUP + 1);
+describe('Große Flüsse aus der Liste', () => {
+  test('Rang nach Maßstab, nah dran gelten die Kacheln', () => {
+    expect([200, 106, 38, 19, 12, 9].map(rankFor)).toEqual([5, 6, 7, 8, 10, 10]);
+    expect(rankFor(8.9)).toBeNull();
+  });
+
+  const names = async (part: Partial<Frame>) => {
+    const { rank, rivers } = (await largeRiversIn({ ...frame, ...part }))!;
+    return new Set(rivers.filter((r) => r.rank <= rank).map((r) => r.name));
+  };
+  test('Europa zeigt nur die großen, Deutschland auch Weser und Mosel', async () => {
+    const europe = await names({ lat: 50.5, lon: 12, metersPerField: 106_000 });
+    for (const river of ['Rhine', 'Elbe', 'Danube']) expect(europe).toContain(river);
+    expect(europe).not.toContain('Weser');
+    expect(await names({ lat: 51.2, lon: 10.3, metersPerField: 38_000 })).toContain('Weser');
+    expect(await largeRiversIn({ ...frame, metersPerField: 1300 })).toBeNull();
+  });
+
+  test('ein Fluss, der kurz vor dem Meer endet, geht bis ans Wasser weiter', () => {
+    const board = createBoard(16, 12);
+    const terrain = board.center.map((c): Terrain => (c.y > 100 ? 'sea' : 'land'));
+    const reaches = (end: number) => {
+      const { edges } = layRivers({
+        board,
+        terrain,
+        courses: [],
+        large: { rank: 5, rivers: [{ rank: 5, name: 'Strom', points: [{ x: 90, y: 5 }, { x: 90, y: end }] }] },
+        density: 1,
+        waterShare: terrain.map((t) => (t === 'sea' ? 1 : 0)),
+        country: terrain.map(() => null),
+        nearWater: () => false,
+      });
+      const atSea = (v: string) =>
+        vertexFields(v).some((f) => terrain[f.row * board.cols + f.col] === 'sea');
+      return [...edges].flatMap(edgeVertices).some(atSea);
+    };
+    expect(reaches(75)).toBe(true);
+    // Weit im Landesinneren versickert er.
+    expect(reaches(40)).toBe(false);
+  });
+
+  test('beim Verschieben um ganze Felder bleiben die Kanten gleich', () => {
+    const board = createBoard(20, 16);
+    const terrain = board.center.map((): Terrain => 'land');
+    const line = (dx: number, dy: number) =>
+      [[-40, 30], [50, 60], [90, 40], [130, 120], [260, 150]].map(([x, y]) => ({ x: x! + dx, y: y! + dy }));
+    const lay = (dx: number, dy: number, extra: Partial<Parameters<typeof layRivers>[0]> = {}) =>
+      layRivers({
+        board,
+        terrain,
+        courses: [],
+        large: { rank: 5, rivers: [{ rank: 5, name: 'Strom', points: line(dx, dy) }, { rank: 6, name: 'Bach', points: [{ x: 10, y: 150 }, { x: 60, y: 150 }] }] },
+        density: 1,
+        waterShare: terrain.map(() => 0),
+      country: terrain.map(() => null),
+        nearWater: () => false,
+        ...extra,
+      }).edges;
+    // Zwei Reihen und drei Felder weiter.
+    const down = fieldCenter(0, 2).y - fieldCenter(0, 0).y;
+    const middles = (edges: ReadonlySet<string>, dx: number, dy: number) =>
+      new Set(
+        [...edges]
+          .map((e) => edgeMidpoint(e))
+          .map((p) => ({ x: p.x - dx, y: p.y - dy }))
+          .filter((p) => p.x > 5 && p.x < 190 && p.y > 5 && p.y < 130)
+          .map((p) => `${Math.round(p.x)},${Math.round(p.y)}`),
+      );
+    const here = middles(lay(0, 0), 0, 0);
+    expect(here.size).toBeGreaterThan(20);
+    expect(middles(lay(36, down), 36, down)).toEqual(here);
+    // Doppelte Dichte nimmt zwei Ränge mehr dazu, halbe zwei weniger.
+    expect(lay(0, 0, { density: 2 }).size).toBeGreaterThan(lay(0, 0).size);
+    expect(lay(0, 0, { density: 0.5 }).size).toBe(0);
+  });
+});
+
+describe('Hügel nach echter Höhe', () => {
+  /** Welliges Gebirge: Täler und Rücken in zwei Richtungen, `scale` staucht alle Höhen. */
+  const mountains = (scale: number) => (col: number, row: number): FieldRelief => {
+    const { x, y } = fieldCenter(col, row);
+    const wave = Math.sin(x / 23) + Math.cos(y / 31) + 0.5 * Math.sin((x + y) / 11);
+    const [height, range] = [scale * (1000 + 300 * wave), scale * (200 + 60 * wave)];
+    return { height, range, floor: height - range / 2, land: true };
+  };
+  const onBoard = (board: ReturnType<typeof createBoard>, relief: (col: number, row: number) => FieldRelief, density = 1, meters = 2000) =>
+    hillsOnBoard(
+      board,
+      board.center.map((_, f) => relief(f % board.cols, Math.floor(f / board.cols))),
+      meters,
+      density,
+    );
+  const board = createBoard(32, 24);
+
+  test('Gebirge bekommt Gruppen mit Pässen, keine über der Höchstgröße', () => {
+    const hills = onBoard(board, mountains(1));
+    expect(hills.size / board.size).toBeGreaterThan(0.12);
+    // Reines Gebirge ohne Ebene: Knapp die Hälfte darf Hügel sein, der Rest sind Täler und Pässe.
+    expect(hills.size / board.size).toBeLessThan(0.5);
+    const { groups } = groupFields(board, (f) => hills.has(f));
+    expect(groups.length).toBeGreaterThan(5);
+    expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
+  });
+
+  test('Flachland bleibt ganz ohne Hügel, auch wenn es Unterschiede gibt', () => {
+    expect(onBoard(board, mountains(0.05)).size).toBe(0);
+    expect(onBoard(board, () => ({ height: 0, range: 0, floor: 0, land: false })).size).toBe(0);
+  });
+
+  test('Täler zwischen Graten bleiben als schmale Wege frei', () => {
+    // Alle vier Reihen ein Tal, dazwischen steigen drei Reihen steil an. Jedes Feld ist für sich schroff.
+    const ridges = (climb: number) => (col: number, row: number): FieldRelief => {
+      const summit = 1 + 0.2 * Math.sin(col / 1.3);
+      const floor = 500 + [0, climb, 1.5 * climb, climb][row % 4]! * summit;
+      return { height: floor + 600, range: 1200, floor, land: true };
+    };
+    const hills = onBoard(board, ridges(400), 1, 10_000);
+    const inRow = (row: number) => [...hills].filter((f) => Math.floor(f / board.cols) === row).length;
+    for (const valley of [4, 8, 12, 16]) expect(inRow(valley)).toBe(0);
+    for (const crest of [6, 10, 14]) expect(inRow(crest)).toBeGreaterThan(board.cols * 0.7);
+    const { groups } = groupFields(board, (f) => hills.has(f));
+    expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
+  });
+
+  test('zu viel Anstieg heißt: mehr als 3 % auf einer Feldbreite, mit Grenzen', () => {
+    expect([1000, 2000, 6000, 20_000].map(steepClimb)).toEqual([80, 80, 180, 300]);
+  });
+
+  test('der Regler verschiebt die Menge', () => {
+    const [few, usual, many] = [0.5, 1, 2].map((density) => onBoard(board, mountains(1), density).size);
+    expect(few).toBeLessThan(usual!);
+    expect(many).toBeGreaterThan(usual!);
+  });
+
+  test('ein Feld bleibt Hügel, egal in welcher Reihenfolge und von welchem Ausschnitt aus gefragt wird', () => {
+    const map = () => new HillMap(mountains(1), () => 2000);
+    const [a, b] = [map(), map()];
+    const fields = Array.from({ length: 400 }, (_, i) => [i % 20, Math.floor(i / 20)] as const);
+    const first = fields.map(([c, r]) => a.isHill(c, r));
+    b.isHill(-30, 44);
+    expect(fields.toReversed().map(([c, r]) => b.isHill(c, r)).toReversed()).toEqual(first);
+  });
+
+  test('die Schwelle wächst mit dem Maßstab', () => {
+    expect(hillThreshold(1000)).toBe(35);
+    expect(hillThreshold(8000)).toBe(70);
+    expect(hillThreshold(200_000)).toBe(350);
+  });
 });
 
 test('Wege über eine Fähre', () => {
@@ -183,7 +322,9 @@ describe('Flüsse', () => {
         river('Haupt', [100, -10], [100, 60], [90, 105]),
         river('Neben', [10, 30], [60, 40], [100, 50]),
       ]),
+      large: null,
       density: 1,
+      waterShare: terrain.map(() => 0),
       country: terrain.map(() => null),
       nearWater: (p) => p.y > 90,
     });
@@ -252,6 +393,7 @@ test('andere Plangrößen und leere Gegenden brechen nicht', () => {
     metersPerField: 1000,
     water: [],
     waterways: [],
+    largeRivers: null,
     settlements: [],
     ferries: [],
     elevation: null,

@@ -27,6 +27,7 @@ import {
   planSize,
   terrainAt,
   type Ferry,
+  type GeoReference,
   type Place,
   type Plan,
   type Terrain,
@@ -39,6 +40,7 @@ import {
   surfaceAt,
   visibleOutline,
 } from '../core/rim.ts';
+import { nominalKm, worldPerMmOf } from '../geo/mercator.ts';
 import { DOT_RADIUS, overlap, placeLabels, RING, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
@@ -81,6 +83,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
 
   const shared = new Set(lines.border.filter((edge) => plan.rivers.has(edge)));
   const rimShared = new Set(rimBorder.filter((edge) => tails.has(edge)));
+  const pen = borderPen(plan, style);
   // Nur wo sich beide eine Kante teilen, muss die Seite bestimmt werden.
   const far = shared.size + rimShared.size > 0 ? farSides(plan, extensions) : () => false;
   const names = placeLabels(plan);
@@ -92,8 +95,8 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   /** Wie weit Flüsse und Grenzen von der Feldkante ins Feld ragen, auch die blassen am Kartenrand. */
   const reach = (edge: EdgeKey): number => {
     const [river, border] = [rivers.has(edge), borders.has(edge)];
-    const width = river ? RIVER_WIDTH : border ? BORDER_WIDTH : 0;
-    return width / 2 + (river && border ? BESIDE : 0);
+    if (river) return RIVER_WIDTH / 2 + (border ? pen.width : 0);
+    return border ? pen.width / 2 : 0;
   };
 
   const shapes: Shape[] = [
@@ -110,16 +113,14 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...towns.flatMap((place) => placeRing(place, centerOf(place.field), style, ringSides(place.field, reach))),
     ...stroked(straight(rim.limit), style.limit, 0.35),
     ...stroked(straight(rim.outline), style.rimOutline, 0.4),
-    ...stroked(straight(rimBorder.filter((e) => !rimShared.has(e))), style.rimBorder, BORDER_WIDTH),
-    ...stroked(straight([...tails].filter((e) => !rimShared.has(e))), style.rimRiver, RIVER_WIDTH),
-    ...stroked(beside(rimShared, far, true), style.rimBorder, BORDER_WIDTH),
-    ...stroked(beside(rimShared, far, false), style.rimRiver, RIVER_WIDTH),
+    ...stroked(straight(rimBorder.filter((e) => !rimShared.has(e))), pen.rim, pen.width),
+    ...stroked(besideRiver(rimShared, far, pen.width), pen.rim, pen.width),
+    ...stroked(straight(tails), style.rimRiver, RIVER_WIDTH),
     ...stroked(straight(boundary(plan, (t) => t === 'hill')), style.outline, 0.5),
     ...stroked(straight(boundary(plan, isWater)), style.outline, 0.5),
-    ...stroked(straight(lines.border.filter((e) => !shared.has(e))), style.border, BORDER_WIDTH),
-    ...stroked(straight([...plan.rivers].filter((e) => !shared.has(e))), style.river, RIVER_WIDTH),
-    ...stroked(beside(shared, far, true), style.border, BORDER_WIDTH),
-    ...stroked(beside(shared, far, false), style.river, RIVER_WIDTH),
+    ...stroked(straight(lines.border.filter((e) => !shared.has(e))), pen.color, pen.width),
+    ...stroked(besideRiver(shared, far, pen.width), pen.color, pen.width),
+    ...stroked(straight(plan.rivers), style.river, RIVER_WIDTH),
     ...stroked(rect(-0.4, -0.4, width + 0.8, height + 0.8), style.frame, 0.8),
     ...coordinates(plan, names, style),
     ...ferries(plan, style, options.showBroken ?? false),
@@ -137,8 +138,40 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
 
 const RIVER_WIDTH = 1.3;
 const BORDER_WIDTH = 0.95;
-/** So weit rücken Fluss und Grenze auf derselben Kante aus deren Mitte. */
-const BESIDE = 0.62;
+/** Bis zu dieser Feldbreite in km sind Grenzen voll zu sehen, ab `BORDER_FAINT` nur noch ein Hauch. */
+const BORDER_FULL = 12;
+const BORDER_FAINT = 150;
+
+/** Wie stark Grenzen erscheinen, 1 = voll: Je größer der Maßstab, desto mehr lenken sie ab. */
+export function borderStrength(geo: GeoReference | undefined): number {
+  if (!geo) return 1;
+  const km = nominalKm(worldPerMmOf(geo));
+  return Math.max(0, Math.min(1, 1 - Math.log(km / BORDER_FULL) / Math.log(BORDER_FAINT / BORDER_FULL)));
+}
+
+/**
+ * Strich der Grenze, im Spielfeld und am Kartenrand. Ganz verschwindet sie nie, denn über sie darf
+ * nicht gebaut werden.
+ */
+export function borderPen(plan: Plan, style: MapStyle): { width: number; color: string; rim: string } {
+  const strength = borderStrength(plan.geo);
+  const share = 0.15 + 0.85 * strength;
+  return {
+    width: BORDER_WIDTH * (0.4 + 0.6 * strength),
+    color: mixed(style.border, style.land, share),
+    rim: mixed(style.rimBorder, style.rim.land, share),
+  };
+}
+
+/** Mischt zwei Farben `#rrggbb`. Druck und Bild brauchen so keine Durchsichtigkeit. */
+function mixed(color: string, paper: string, share: number): string {
+  const parts = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const other = parts(paper);
+  return `#${parts(color)
+    .map((c, i) => Math.round(c * share + other[i]! * (1 - share)).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 /** Weißer Abstand zwischen einem Ortsrand und dem Fluss oder der Grenze daneben. */
 const RING_GAP = 0.3;
 
@@ -221,15 +254,16 @@ function farSides(plan: Plan, extensions: readonly EdgeKey[]): FarSide {
   return (side, other) => rank.get(fieldKey(side.col, side.row))! <= rank.get(fieldKey(other.col, other.row))!;
 }
 
-/** Grenze und Fluss auf derselben Kante: beide rücken auseinander, die Grenze nach jenseits. */
-function beside(edges: Iterable<EdgeKey>, far: FarSide, border: boolean): Path {
+/** Grenzen auf Flusskanten: Der Fluss hat Vorrang und bleibt, wo er ist, die Grenze säumt ihn jenseits. */
+function besideRiver(edges: Iterable<EdgeKey>, far: FarSide, width: number): Path {
+  const shift = (RIVER_WIDTH + width) / 2;
   return [...edges].flatMap((edge) => {
     const [first, second] = edgeFields(edge);
-    const target = far(first, second) === border ? first : second;
+    const target = far(first, second) ? first : second;
     const c = fieldCenter(target.col, target.row);
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
-    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * BESIDE;
-    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * BESIDE;
+    const dx = ((c.x - (a.x + b.x) / 2) / (HEX_MM / 2)) * shift;
+    const dy = ((c.y - (a.y + b.y) / 2) / (HEX_MM / 2)) * shift;
     return line({ x: a.x + dx, y: a.y + dy }, { x: b.x + dx, y: b.y + dy });
   });
 }

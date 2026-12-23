@@ -74,9 +74,11 @@ test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async 
   await app.screenshot('erzeugen-vorschau');
 
   // Regler wirken ohne neues Laden.
+  // An der flachen Küste gibt es auch bei üblicher Menge keine Hügel.
+  await summary.getByText(' 0 % Hügel').waitFor();
   await page.getByRole('slider', { name: 'Hügel' }).fill('0');
-  await summary.getByText('0 % Hügel').waitFor();
-  await page.getByRole('slider', { name: 'Hügel' }).fill('22');
+  await page.getByText('Hügel keine').waitFor();
+  await page.getByRole('slider', { name: 'Hügel' }).fill('1');
   await page.getByRole('slider', { name: 'Ortsnummern' }).fill('12');
   await summary.getByText('mit 12 Nummern').waitFor();
 
