@@ -8,6 +8,7 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 - Felder bekommen die verschiedenen Flächentypen (Gelände): Flachland, Hügel, Meer, See.
 - Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
 - Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
+- Spielpläne im Quer- und im Hochformat, beide füllen ein A3-Blatt (geplant, siehe [`plan-hochformat.md`](plan-hochformat.md)).
 - Orte tragen die Würfelnummern 11–66, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
 - Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
 - Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
