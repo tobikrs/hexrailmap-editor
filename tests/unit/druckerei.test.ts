@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { FORMATS, formatName } from '../../src/core/formats.ts';
 import { createPlan } from '../../src/core/plan.ts';
 import { renderPdf } from '../../src/render/pdf.ts';
+import { buildCanvas } from '../../src/render/sheet.ts';
 import type { Sheet } from '../../src/render/shapes.ts';
 import {
   buildShopSheet,
@@ -53,6 +54,22 @@ describe.each(FORMATS)('$paper, portrait $portrait', (format) => {
       Bleed: near(page),
       Trim: near([bleed, bleed, width! + bleed, height! + bleed]),
     });
+  });
+
+  test('fields measure 12.0 mm in the file for the print shop', async () => {
+    const plan = createPlan(cols, rows);
+    const image = raster(await pdf(`${name}-blank`, buildShopSheet(plan, { bleed: 3 })), 1, 10);
+    // Just above the coordinates of the first field, where only upright edges cross.
+    const y = Math.round((3 + (height! - buildCanvas(plan).height) / 2 + 0.8 + 6.93 - 2) * 10);
+    const lines: number[] = [];
+    for (let x = 1; x < image.width; x++) {
+      const dark = (at: number) => image.data[y * image.width + at]! < 225;
+      if (dark(x) && !dark(x - 1)) lines.push(x / 10);
+    }
+    // Frame and first edge coincide; after them every line is one field further.
+    const inner = lines.slice(1, cols);
+    expect(inner).toHaveLength(cols - 1);
+    expect((inner.at(-1)! - inner[0]!) / (inner.length - 1)).toBeCloseTo(12, 1);
   });
 
   test('keeps the safety distance to the cut and has nothing outside of it', async () => {
