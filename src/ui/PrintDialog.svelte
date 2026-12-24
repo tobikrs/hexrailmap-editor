@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ReportButton from './ReportButton.svelte';
+  import { detailOf } from './reporting.svelte.ts';
   import { brokenFerries } from '../core/ferries.ts';
   import { fileName } from '../core/file.ts';
   import { HEX_MM } from '../core/hex.ts';
@@ -50,6 +52,7 @@
   type Kind = 'pdf' | 'beiblatt' | 'png' | 'svg';
   let busy = $state<Kind | null>(null);
   let error = $state('');
+  let detail = $state('');
 
   const forShop = $derived(choice === 'druckerei');
   const cut = $derived(Math.min(MAX_BLEED, Math.max(0, bleed ?? DEFAULT_BLEED)));
@@ -127,6 +130,7 @@
     } catch (reason) {
       console.warn('Export fehlgeschlagen', reason);
       error = 'Die Datei ließ sich nicht erzeugen. Bitte noch einmal versuchen.';
+      detail = detailOf(reason);
       done = '';
     } finally {
       busy = null;
@@ -258,7 +262,10 @@
           >
         </div>
       </div>
-      {#if error}<p class="alert error" role="alert"><Icon name="error" /><span>{error}</span></p>{/if}
+      {#if error}
+        <p class="alert error" role="alert"><Icon name="error" /><span>{error}</span></p>
+        <ReportButton request={{ error: `${error}\n${detail}` }} />
+      {/if}
       <p role="status" class={{ alert: true, empty: !done }}>
         {#if done}<Icon name="ok" /><span>{done}</span>{/if}
       </p>

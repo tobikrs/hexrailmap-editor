@@ -2,6 +2,7 @@
   import { parsePlan } from '../core/file.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import { detailOf } from './reporting.svelte.ts';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -34,7 +35,7 @@
       editor.notify(`Beispiel „${title}“ geöffnet.`);
     } catch (error) {
       console.warn('Beispiel nicht lesbar', error);
-      editor.notify(`Das Beispiel „${title}“ ließ sich nicht laden.`, 'error');
+      editor.notify(`Das Beispiel „${title}“ ließ sich nicht laden.`, 'error', detailOf(error));
     }
     onclose();
   }

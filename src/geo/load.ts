@@ -14,9 +14,8 @@ import {
   type Frame,
   type Rect,
 } from './mercator.ts';
-import { downMessage, ELEVATION_URL, MAP_DOWN, TILEJSON_URL } from './services.ts';
+import { downMessage, ELEVATION_URL, MAP_UNEXPECTED, TILEJSON_URL } from './services.ts';
 import { decodeSettlements, decodeTiles, mergeSettlements, type TileBytes, type TileId } from './tiles.ts';
-
 
 export { ELEVATION_URL, TILEJSON_URL };
 
@@ -219,7 +218,7 @@ export async function tileTemplate(services: Services, signal?: AbortSignal): Pr
   } catch {
     // Reported below.
   }
-  throw new GeoLoadError(`${MAP_DOWN.replace('.', ' wie erwartet.')} Bitte später erneut versuchen.`);
+  throw new GeoLoadError(`${MAP_UNEXPECTED} Bitte später erneut versuchen.`);
 }
 
 /** A second attempt helps with short outages. */

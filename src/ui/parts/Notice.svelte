@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../Icon.svelte';
+  import ReportButton from '../ReportButton.svelte';
   import type { Shell } from '../shell.ts';
 
   let { shell }: { shell: Shell } = $props();
@@ -9,7 +10,11 @@
 {#if message}
   <div class="message {message.kind}" role={message.kind === 'error' ? 'alert' : 'status'}>
     {#if message.kind === 'error'}<Icon name="error" />{/if}
-    <span>{message.text}</span>
+    <!-- No space around the text: it is the message and nothing else. -->
+    <span>{message.text}{#if message.detail !== undefined}{' '}<ReportButton
+          quiet
+          request={{ error: `${message.text}\n${message.detail}` }}
+        />{/if}</span>
     <button
       type="button"
       class="quiet icon"
@@ -39,7 +44,14 @@
     color: var(--paper);
     transform: translateX(-50%);
   }
-  .message button:hover {
+  .message span :global(button) {
+    min-height: 0;
+    padding: 0;
+  }
+  .message.error span :global(button:hover) {
+    background: none;
+  }
+  .message > button:hover {
     color: var(--ink);
   }
   .message :focus-visible {

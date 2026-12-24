@@ -14,10 +14,11 @@ Editor, print, generator, playability check, supplement sheet, examples and map 
 
 ## Structure
 
-- `src/core/`: hex geometry, plan, commands, history, ferries, numbers, playability check (`check.ts`), plan file, name of the app (`app-name.ts`). No Svelte, no browser.
+- `src/core/`: hex geometry, plan, commands, history, ferries, numbers, playability check (`check.ts`), plan file, name of the app (`app-name.ts`), removal of names from error texts (`redact.ts`). No Svelte, no browser.
 - `src/render/`: `scene.ts` turns the plan into shapes in millimetres, `sheet.ts` adds legend, control bar and supplement sheet, `tiling.ts` splits across sheets. `svg.ts` and `pdf.ts` only output shapes. No Svelte, no browser.
-- `src/geo/`: loading and reading map data, projection, source credits, addresses of the foreign services (`services.ts`). `generate/` turns this into the plan, `live/` computes the preview of map mode in blocks. No Svelte, no browser, `generate/` also no network; fetching comes from outside via `Services`.
-- `src/ui/`: Svelte user interface; `editor.svelte.ts` holds the state, `pointer.ts` the tools, `AboutDialog.svelte` is the page “Über, Quellen, Datenschutz” (about), `operator.ts` contact and imprint from the build settings.
+- `src/geo/`: loading and reading map data, projection, source credits, addresses of the foreign services and of the repository (`services.ts`). `generate/` turns this into the plan, `live/` computes the preview of map mode in blocks. No Svelte, no browser, `generate/` also no network; fetching comes from outside via `Services`.
+- `src/ui/`: Svelte user interface; `editor.svelte.ts` holds the state, `pointer.ts` the tools, `AboutDialog.svelte` is the page “Über, Quellen, Datenschutz” (about), `operator.ts` contact and imprint from the build settings, `version.ts` the version, `report.ts` the link of a report.
+- `scripts/version.ts`: version and commit that the build writes into the app. `.github/ISSUE_TEMPLATE/` holds the forms that reports open.
 - `scripts/licenses.ts`: Vite plugin that writes the license texts of the shipped packages to `licenses.json`; `licenses/` holds the texts that packages do not bring along. `LICENSE` is the AGPL-3.0.
 - `tests/fixtures/beispiel.dampfross.json`: shared test plan, generated with `node scripts/beispielplan.ts`.
 - `beispiele/`: three plans with PDFs, generated with `node scripts/beispiele.ts`; the app loads the JSON files via “Beispiel öffnen” (open example).

@@ -352,3 +352,15 @@ Implemented on 24.12.2026 according to an approved plan.
 - **During computation it says “höchstens N” (at most N),** only afterwards “vergeben von möglich” (assigned of possible).
 - **The “Würfel” (dice) row is always in the list of places,** also for empty plans. The command search does not know it.
 - **“Behalten” stays visible when switching between two and three digits,** but is disabled and states the reason.
+
+## Version, source code, reports
+
+### Decided independently
+
+- The address of the repository stands in `geo/services.ts` beside the other foreign addresses, so the test for them needs no exception.
+- A release is tagged `v<version of package.json>`; the number itself is left to the release process.
+- Version, browser, plan size and error text cannot be deselected; they are shown, and the form on GitHub can still be edited before submitting. A wish only carries the version.
+- The way out is a plain link, so nothing is asked of GitHub before the click.
+- A message with a report stays until closed instead of fading after twelve seconds.
+- No report for a service that does not answer, nor for files of the app that did not load for the same reason.
+- A failed worker of map mode keeps its message; before, the next report of the other worker overwrote it.

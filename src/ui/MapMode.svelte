@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ReportButton from './ReportButton.svelte';
+  import { detailOf, reporting, type ReportRequest } from './reporting.svelte.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { turnedFor } from '../core/formats.ts';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
@@ -99,6 +101,8 @@
   let hits = $state.raw<SearchHit[] | null>(null);
   let searching = $state(false);
   let searchError = $state('');
+  /** Set if the search failed through a fault of the app and not of its service. */
+  let searchFault = $state('');
   /** Place searched for last, as the title for the plan. */
   let found: { name: string; lat: number; lon: number } | null = null;
   /** The search hit flown to; its extent may call for the other orientation. */
@@ -402,17 +406,27 @@
   async function find(wanted: string): Promise<void> {
     if (!wanted || searching) return;
     searching = true;
-    searchError = '';
+    searchError = searchFault = '';
     hits = null;
+    reporting.remember(wanted);
     try {
       hits = await searchPlaces(wanted, browserServices);
+      reporting.remember(...hits.flatMap((hit) => [hit.name, hit.detail]));
     } catch (reason) {
+      if (!(reason instanceof GeoLoadError)) searchFault = detailOf(reason);
       console.warn('Ortssuche fehlgeschlagen', reason);
       searchError = reason instanceof GeoLoadError ? `${SEARCH_DOWN} Die Karte lässt sich auch von Hand verschieben.` : 'Die Suche hat nicht geklappt.';
     } finally {
       searching = false;
     }
   }
+
+  /** What a report from here carries: the error and, only offered, the excerpt. */
+  const faultReport = (error: string): ReportRequest => ({
+    error,
+    generator: true,
+    ...(here && { excerpt: { lat: here.frame.lat, lon: here.frame.lon, metersPerField: here.frame.metersPerField, cols, rows } }),
+  });
 
   const holds = (frame: Frame, { lat, lon }: { lat: number; lon: number }): boolean => {
     const { x, y } = toMm(projectionOf(frame), lonLatToWorld(lon, lat));
@@ -617,7 +631,10 @@
           {/each}
         </ul>
       {:else if searchError}
-        <p class="card hits alert error" role="alert"><Icon name="error" /><span>{searchError}</span></p>
+        <div class="card hits">
+          <p class="alert error" role="alert"><Icon name="error" /><span>{searchError}</span></p>
+          {#if searchFault}<ReportButton quiet request={{ error: `${searchError}\n${searchFault}` }} />{/if}
+        </div>
       {/if}
     </div>
     <span></span>
@@ -688,6 +705,7 @@
           <p class={['state', { problem: status === 'error' }]} role="status" data-testid="kartenstatus">
             {#if status === 'error'}
               <Icon name="error" /><span>{session?.problem}</span>
+              {#if session?.fault}<ReportButton quiet request={faultReport(`${session.problem}\n${session.fault}`)} />{/if}
             {:else if status === 'ready'}
               <Icon name="ok" /><span>Plan fertig: {summary}</span>
             {:else if status === 'computing'}
@@ -956,7 +974,8 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .state :global(svg) {
+  .state :global(svg),
+  .state :global(button) {
     flex: none;
   }
   /* An error message gets the room of both lines. */

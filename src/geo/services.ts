@@ -12,6 +12,7 @@ export const ELEVATION_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terr
 export const SEARCH_URL = 'https://photon.komoot.io/api/';
 
 export const MAP_DOWN = 'Der Kartendienst OpenFreeMap antwortet nicht.';
+export const MAP_UNEXPECTED = 'Der Kartendienst OpenFreeMap antwortet nicht wie erwartet.';
 export const ELEVATION_DOWN = 'Der Höhendienst antwortet nicht.';
 export const BOTH_DOWN = 'Die Kartendienste antworten nicht.';
 export const SEARCH_DOWN = 'Die Ortssuche antwortet nicht.';
@@ -19,6 +20,9 @@ export const SEARCH_DOWN = 'Die Ortssuche antwortet nicht.';
 /** Which of the two map services an address belongs to. */
 export const downMessage = (url: string): string =>
   url.startsWith(new URL(ELEVATION_URL).origin) ? ELEVATION_DOWN : MAP_DOWN;
+
+/** The source code and the reports of this app; the only place that names the repository. */
+export const REPOSITORY_URL = 'https://github.com/tobikrs/hexrailmap-editor';
 
 /** Pages of the providers, linked from the “Über” page; the app never loads them itself. */
 export const LINKS = {

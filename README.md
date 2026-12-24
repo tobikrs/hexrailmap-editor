@@ -101,6 +101,14 @@ Trim A4 sheets at the cut marks and glue them onto the marked glue edge; the ord
 
 The file has CMYK colours, embedded fonts, `TrimBox` and `BleedBox` and no cut marks. It is not PDF/X. Compare it with the print shop's data sheet before ordering: on A3, there are 10 mm between trim edge and map, and some shops require 15 mm. Source credits and the legend's explanations are smaller than the 6 pt that some name as the minimum size.
 
+## Reporting bugs and wishes
+
+“Fehler oder Wunsch melden” (report a bug or a wish) is at the bottom of the help, on the page “Über, Quellen, Datenschutz” and in messages about faults of the app. Before anything goes to GitHub, a window shows all that goes along: version, browser, size of the plan, error text and, only if you tick it, the map excerpt. The title of your plan, place names, file name and search word are removed. GitHub then opens with the form filled in, and nothing is submitted until you do it there. Reports are public and need a free GitHub account.
+
+This is a hobby project, with no promise when you will get an answer.
+
+The repository behind these links is not public yet, so for now they lead nowhere.
+
 ## Data sources
 
 The maps, the example plans in [`beispiele/`](beispiele/) and the stored test data in [`tests/fixtures/`](tests/fixtures/) contain data from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL). Map tiles come from [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/), elevations from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), coasts, major rivers and country areas from [Natural Earth](https://www.naturalearthdata.com/), and the place search is [Photon](https://photon.komoot.io/). The app lists all credits under “Über, Quellen, Datenschutz” (about, sources, privacy).
@@ -113,6 +121,7 @@ The maps, the example plans in [`beispiele/`](beispiele/) and the stored test da
 | --- | --- |
 | `VITE_CONTACT_NAME`, `VITE_CONTACT_EMAIL` | Both together appear under “Kontakt” (contact), otherwise “Folgt in Kürze” (coming soon). |
 | `VITE_IMPRINT_ADDRESS` | Postal address, lines separated by line breaks or `\n`. Together with the name it adds an “Impressum” (imprint), without it there is none. |
+| `VITE_RELEASE` | `1`: the app shows the version number of `package.json` and links to the tag `v<version>`. Otherwise it shows “Entwicklungsstand” (development state) and links to the commit of the build. |
 
 The page also names GitHub Pages as its host and the services above as recipients of data; check this text if you host it elsewhere.
 

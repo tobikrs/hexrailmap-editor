@@ -7,6 +7,9 @@
   import { ELEVATION_CREDITS } from '../geo/sources.ts';
   import Dialog from './Dialog.svelte';
   import { operatorFrom } from './operator.ts';
+  import ReportButton from './ReportButton.svelte';
+  import { VERSION } from './version.ts';
+  import VersionLine from './VersionLine.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -36,6 +39,11 @@
       when: 'Nur wenn du nach einem Ort suchst.',
       what: 'Deine IP-Adresse und dein Suchwort. Der Anbieter nennt keine Speicherdauer.',
       link: [LINKS.photon, 'Photon'],
+    },
+    {
+      who: 'GitHub (Meldungen)',
+      when: 'Erst wenn du eine Meldung öffnest.',
+      what: 'Deine IP-Adresse und die Angaben, die das Fenster vorher zeigt. Abgeschickte Meldungen sind öffentlich und tragen deinen GitHub-Namen.',
     },
     {
       who: 'Dein Browser',
@@ -69,7 +77,11 @@
       <p><b>{APP_NAME}</b> {APP_SUBTITLE}.</p>
       <p>Spielpläne von Hand zeichnen oder aus echter Landschaft erzeugen und drucken. Der Code ist mit KI-Unterstützung entstanden.</p>
       <p>Lizenz des Codes: GNU Affero General Public License, Version 3 (AGPL-3.0). Der Text steht unten bei den Lizenztexten.</p>
-      <!-- Version, source code and feedback belong here. -->
+      <p>
+        <VersionLine /> ·
+        {@render link(VERSION.source, 'Quelltext auf GitHub')}
+      </p>
+      <p><ReportButton /></p>
     </section>
 
     <section aria-labelledby="ueber-kontakt">

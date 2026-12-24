@@ -8,6 +8,7 @@
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { parseField } from '../core/hex.ts';
   import { describeField, diceOf, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
+  import { namesIn, planSecrets } from '../core/redact.ts';
   import { surfaceAt } from '../core/rim.ts';
   import DiceDialog from './DiceDialog.svelte';
   import { Editor } from './editor.svelte.ts';
@@ -20,6 +21,8 @@
   import NewPlanDialog from './NewPlanDialog.svelte';
   import { nextStep, type Preview } from './preview.ts';
   import PrintDialog from './PrintDialog.svelte';
+  import ReportDialog from './ReportDialog.svelte';
+  import { detailOf, reporting } from './reporting.svelte.ts';
   import { pickTerrain, type Anchor, type MapOptions, type MapStart, type Shell } from './shell.ts';
   import { Autosave, download } from './storage.ts';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
@@ -66,6 +69,9 @@
   });
   const fileChanged = $derived(editor.filePlan !== editor.plan);
 
+  // Every plan that was ever open may be named in an error text later on.
+  $effect(() => reporting.remember(...planSecrets(editor.plan)));
+
   /** Check only after a pause, so that painting does not compute for every field. */
   const CHECK_DELAY = 250;
   let findings = $state.raw(checkPlan(editor.plan));
@@ -96,7 +102,7 @@
         error instanceof PlanFileError
           ? ` ${error.message} Er liegt weiter unter „Datei“ > „Frühere Pläne“.`
           : '';
-      editor.notify(`Der im Browser gesicherte Plan ließ sich nicht laden.${reason}`, 'error');
+      editor.notify(`Der im Browser gesicherte Plan ließ sich nicht laden.${reason}`, 'error', technical(error));
     }
     savedPlan = editor.plan;
     restored = true;
@@ -137,7 +143,7 @@
     } catch (error) {
       console.warn('Automatisches Sichern fehlgeschlagen', error);
       if (autosave !== 'failed') {
-        editor.notify('Der Browser kann den Plan nicht sichern. Bitte als Datei speichern.', 'error');
+        editor.notify('Der Browser kann den Plan nicht sichern. Bitte als Datei speichern.', 'error', detailOf(error));
       }
       autosave = 'failed';
     }
@@ -189,24 +195,31 @@
 
   async function open(file: File | undefined): Promise<void> {
     if (!file) return;
+    reporting.remember(file.name);
     try {
-      const plan = parsePlan(await file.text());
+      const text = await file.text();
+      // Before reading it: the error of an unreadable file may quote from it.
+      reporting.remember(...namesIn(text));
+      const plan = parsePlan(text);
       editor.replace(plan, 'Datei öffnen');
       editor.filePlan = editor.plan;
       editor.notify(`„${file.name}“ geöffnet.`);
     } catch (error) {
       const reason =
         error instanceof PlanFileError ? error.message : 'Die Datei konnte nicht gelesen werden.';
-      editor.notify(`„${file.name}“ lässt sich nicht öffnen. ${reason}`, 'error');
+      editor.notify(`„${file.name}“ lässt sich nicht öffnen. ${reason}`, 'error', technical(error));
     }
   }
+
+  /** A `PlanFileError` already says everything in the message itself. */
+  const technical = (error: unknown): string => (error instanceof PlanFileError ? error.name : detailOf(error));
 
   const togglePanel = (panel: 'places' | 'check'): void => {
     editor.panel = editor.panel === panel ? null : panel;
   };
 
   function onkeydown(event: KeyboardEvent): void {
-    if (dialog || about) return;
+    if (dialog || about || reporting.request) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
       if (event.altKey) return;
@@ -437,4 +450,9 @@
 
 {#if about}
   <AboutDialog onclose={() => (about = false)} />
+{/if}
+
+<!-- Last, and rendered here only: it lies on top of whatever it was opened from. -->
+{#if reporting.request}
+  <ReportDialog request={reporting.request} plan={starting ? null : editor.plan} onclose={() => reporting.close()} />
 {/if}

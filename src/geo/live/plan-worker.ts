@@ -31,7 +31,8 @@ export type PlanRequest =
 
 export type PlanMessage<Image = ImageBitmap> =
   | ({ type: 'plan'; id: number; image: Image } & PlanResult)
-  | { type: 'error'; id: number; message: string };
+  /** `detail` only for a fault of the app; without it, a service or a file did not answer. */
+  | { type: 'error'; id: number; message: string; detail?: string };
 
 export async function makePlan(
   part: PlanPart,
@@ -106,7 +107,8 @@ export function servePlans<Image>(port: PlanPort<Image>, input: PlanInput<Image>
         // Nobody needs the other requests of this job any more.
         current.abort();
         const message = error instanceof GeoLoadError ? error.message : 'Aus diesem Ausschnitt ließ sich kein Plan berechnen.';
-        port.postMessage({ type: 'error', id, message });
+        const detail = error instanceof GeoLoadError ? {} : { detail: String(error) };
+        port.postMessage({ type: 'error', id, message, ...detail });
       }
     })();
   };
