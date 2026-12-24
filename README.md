@@ -1,6 +1,6 @@
 # HexRailMap Editor
 
-Draw, generate from real geography and print maps for Dampfross / Railway Rivals. The app runs entirely in your browser, with no server of its own and no account. Its interface is German.
+Draw, generate from real geography and print maps for Dampfross / Railway Rivals. The app runs entirely in your browser, with no server of its own and no account. The interface is currently in German.
 
 This is an unofficial fan project, not a product of the makers or publishers of the game. The code was written with the help of AI.
 
@@ -124,6 +124,30 @@ The maps, the example plans in [`beispiele/`](beispiele/) and the stored test da
 | `VITE_RELEASE` | `1`: the app shows the version number of `package.json` and links to the tag `v<version>`. Otherwise it shows “Entwicklungsstand” (development state) and links to the commit of the build. |
 
 The page also names GitHub Pages as its host and the services above as recipients of data; check this text if you host it elsewhere.
+
+## Releases
+
+For maintainers. Every pull request becomes one commit on `main` (“Squash”). Its title decides what happens:
+
+| Title starts with | Meaning | Version |
+| --- | --- | --- |
+| `fix:` | a bug is gone | 1.0.0 → 1.0.1 |
+| `feat:` | something new for users | 1.0.1 → 1.1.0 |
+| `feat!:` | a big change, old plans still open | 1.1.0 → 2.0.0 |
+| `chore:`, `docs:`, `test:` | not visible to users | no release |
+
+Write the title for the people who use the app, for example `fix: keep ferries when turning the plan`. It becomes the line in the change log.
+
+1. After every merge, a pull request called “chore: version …” collects what is new. It stays open until you want to publish.
+2. Try the version first: `npm run preview:release` builds and starts what would go online, only without contact and imprint.
+3. Open that pull request, start its checks with “Approve workflows to run” and merge it. Leave its title and its label alone, they create the release.
+4. The same workflow creates tag and release, builds the app and puts it online.
+
+**Release notes of your own:** right before merging, replace the text between the two lines `---` in the description. It has to start with the heading, for example `## 1.0.0`; without the heading the release stays empty, without the lines there is none. The next merge into `main` overwrites the text, so keep a copy.
+
+**Something is broken online?** Revert the pull request or add a `fix:`, then publish as usual. If the broken version introduced a new file format, only fix forward: otherwise plans saved in the meantime could no longer be opened.
+
+The workflow is switched off until the repository variable `RELEASE_ENABLED` is set to `true`, and it only works in `tobikrs/hexrailmap-editor`.
 
 ## License
 

@@ -3,16 +3,16 @@ name: Verify
 # The same checks as `npm run verify`. The live map services are left out on purpose.
 on:
   pull_request:
-  push:
-    branches: [main]
+  # `main.yml` runs these checks for every commit on `main`.
+  workflow_call:
 
 permissions:
   contents: read
 
-# A new commit makes the run of the previous one pointless.
+# In a pull request, a new commit makes the run of the previous one pointless. On `main` a run always finishes.
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:

@@ -364,3 +364,17 @@ Implemented on 24.12.2026 according to an approved plan.
 - A message with a report stays until closed instead of fading after twelve seconds.
 - No report for a service that does not answer, nor for files of the app that did not load for the same reason.
 - A failed worker of map mode keeps its message; before, the next report of the other worker overwrote it.
+
+## Releases
+
+Implemented on 24.12.2026 according to an approved plan, switched off until the repository is public.
+
+- **A release is proposed, never published on its own.** That is why release-please was chosen: it collects the changes in a pull request, and merging it is the decision to publish. semantic-release would publish at once.
+- **The title of a pull request is the line in the change log,** so a check enforces its form.
+- **Building and publishing happen in the same workflow,** because a tag created by a workflow does not start another one. If the checks are red, there is neither a release nor a new version online.
+- **The first version is 1.0.0.**
+
+### Decided independently
+
+- **On `main`, the checks run as part of the release workflow,** so that they run once per commit and a release cannot overtake them.
+- **Runs on `main` are not cancelled** by a newer commit, otherwise a release could stop halfway.

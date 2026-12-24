@@ -1,0 +1,27 @@
+name: Title
+
+# The title of a pull request becomes a line of the change log, see “Releases” in the README.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    name: Title of the pull request
+    if: github.repository == 'tobikrs/hexrailmap-editor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Starts with feat, fix, chore, docs or test
+        env:
+          # Never put the title into the script itself, anyone can choose it.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$TITLE" =~ ^(feat|fix|chore|docs|test)(\([a-z0-9-]+\))?!?:\ [^\ ] ]]; then
+            echo "Title is fine."
+          else
+            echo "::error::Start the title with feat:, fix:, chore:, docs: or test:, for example \"fix: keep ferries when turning the plan\"."
+            exit 1
+          fi
