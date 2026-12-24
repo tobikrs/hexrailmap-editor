@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FORMATS, formatFor, formatName, formatOf } from '../../src/core/formats.ts';
+import { FORMATS, formatFor, formatName, formatOf, turnedFor } from '../../src/core/formats.ts';
 import { DEFAULT_COLS, DEFAULT_ROWS } from '../../src/core/hex.ts';
 import { MAX_COLS, MAX_ROWS } from '../../src/core/plan.ts';
 
@@ -24,4 +24,17 @@ test('maps columns and rows to a format, anything else is custom', () => {
   expect(formatOf(34, 22)).toBeNull();
   expect(formatOf(22, 33)).toBeNull();
   expect(formatFor('A2', true)).toMatchObject({ cols: 31, rows: 51 });
+});
+
+test('offers the turned format only for a clearly different area', () => {
+  const tall = { width: 630, height: 870 };
+  const wide = { width: 870, height: 630 };
+  const square = { width: 800, height: 900 };
+  expect(turnedFor(32, 24, tall)).toBe(formatFor('A3', true));
+  expect(turnedFor(66, 51, tall)).toBe(formatFor('A1', true));
+  expect(turnedFor(32, 24, wide)).toBeNull();
+  expect(turnedFor(32, 24, square)).toBeNull();
+  expect(turnedFor(31, 51, wide)).toBe(formatFor('A2', false));
+  expect(turnedFor(31, 51, tall)).toBeNull();
+  expect(turnedFor(20, 30, wide)).toBeNull();
 });

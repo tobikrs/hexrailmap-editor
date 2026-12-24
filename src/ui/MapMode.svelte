@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { turnedFor } from '../core/formats.ts';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
   import { cornerFor, fieldUnder, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
   import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
@@ -78,6 +79,8 @@
   let searchError = $state('');
   /** Zuletzt gesuchter Ort, als Titel für den Plan. */
   let found: { name: string; lat: number; lon: number } | null = null;
+  /** The search hit flown to; its extent may call for the other orientation. */
+  let area = $state.raw<SearchHit | null>(null);
 
   const status = $derived(session?.status ?? 'loading');
 
@@ -361,12 +364,36 @@
     }
   }
 
+  const holds = (frame: Frame, { lat, lon }: { lat: number; lon: number }): boolean => {
+    const { x, y } = toMm(projectionOf(frame), lonLatToWorld(lon, lat));
+    return x >= 0 && y >= 0 && x <= board.width && y <= board.height;
+  };
+
+  /** Offered only, never applied by itself; gone once the area has been left behind. */
+  const offer = $derived.by(() => {
+    if (!area?.size) return null;
+    if (status !== 'moving' && here && !holds(here.frame, area)) return null;
+    const format = turnedFor(cols, rows, area.size);
+    return format && { format, name: area.name };
+  });
+
+  /** Unlike the size buttons, this also fits the zoom to the area again. */
+  async function takeOffer(): Promise<void> {
+    if (!offer || !area) return;
+    const hit = area;
+    setSize(offer.format.cols, offer.format.rows);
+    // The camera takes the new frame first.
+    await tick();
+    goTo(hit);
+  }
+
   function goTo(hit: SearchHit): void {
     // Der Ort füllt den Rahmen mit etwas Umland.
     const metersPerField = hit.size
       ? Math.max(hit.size.width / board.width, hit.size.height / board.height) * HEX_MM * 1.15
       : 1000;
     found = { name: hit.name, lat: hit.lat, lon: hit.lon };
+    area = hit;
     hits = null;
     surface.focus();
     steer((camera, now) => camera.show({ lat: hit.lat, lon: hit.lon, metersPerField }, now));
@@ -376,14 +403,9 @@
 
   /** Titel: der gesuchte Ort, wenn er im Rahmen liegt, sonst der bisherige, solange die Gegend dieselbe ist. */
   function titleFor(frame: Frame): string {
-    const projection = projectionOf(frame);
-    const inside = ({ lat, lon }: { lat: number; lon: number }) => {
-      const { x, y } = toMm(projection, lonLatToWorld(lon, lat));
-      return x >= 0 && y >= 0 && x <= board.width && y <= board.height;
-    };
-    if (found && inside(found)) return found.name;
+    if (found && holds(frame, found)) return found.name;
     const old = editor.plan;
-    return old.geo && inside(old.geo) ? old.title : '';
+    return old.geo && holds(frame, old.geo) ? old.title : '';
   }
 
   /** Gleicher Ausschnitt und gleiche Einstellungen wie beim Öffnen: Dann bleibt der Plan samt Handarbeit. */
@@ -560,6 +582,8 @@
         {cols}
         {rows}
         onsize={setSize}
+        {offer}
+        onoffer={takeOffer}
         onchange={change}
         oncommit={commit}
         onabroad={setAbroad}

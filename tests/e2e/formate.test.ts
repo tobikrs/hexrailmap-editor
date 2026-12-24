@@ -104,3 +104,47 @@ test('an empty plan takes the formats too, and the command search offers each of
   const plan = await savedPlan(page);
   expect([plan.cols, plan.rows]).toEqual([32, 24]);
 });
+
+async function search(name: string): Promise<void> {
+  const { page } = app;
+  const from = await shown();
+  await page.getByLabel('Ort suchen').fill(name);
+  await page.getByLabel('Ort suchen').press('Enter');
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click({ timeout: 30_000 });
+  await moved(from.key);
+}
+
+test('a searched area offers the turned format and never switches by itself', async () => {
+  const { page } = app;
+  await page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: 30_000 });
+  await ready();
+  const offer = page.getByTestId('formatvorschlag');
+  await search('Hochkant');
+  await offer.getByText('Hochkant ist höher als breit.').waitFor();
+  expect(await radio('Quer').isChecked()).toBe(true);
+  const wide = await shown();
+
+  await offer.getByRole('button', { name: 'Hochformat nehmen' }).click();
+  await expect.poll(async () => (await shown()).key, { timeout: 30_000 }).not.toBe(wide.key);
+  await ready();
+  expect(await radio('Hoch').isChecked()).toBe(true);
+  expect(await offer.count()).toBe(0);
+  // Fitted again: the upright frame shows the area larger than the wide one did.
+  expect((await shown()).geo.metersPerField).toBeLessThan(wide.geo.metersPerField);
+  await app.screenshot('formate-hochformat-nach-vorschlag');
+
+  await page.getByRole('button', { name: /^(Neuen Plan anlegen|Ausschnitt übernehmen)$/ }).click({ timeout: 60_000 });
+  await closed();
+  const plan = await savedPlan(page);
+  expect([plan.cols, plan.rows]).toEqual([22, 34]);
+
+  await page.getByRole('button', { name: 'Ausschnitt ändern' }).click({ timeout: 30_000 });
+  await ready();
+  // Same spot as before, so the excerpt may stay as it is.
+  await page.getByLabel('Ort suchen').fill('Ostfriesland');
+  await page.getByLabel('Ort suchen').press('Enter');
+  await page.getByRole('button', { name: /^Ostfriesland/ }).click({ timeout: 30_000 });
+  await offer.getByRole('button', { name: 'Querformat nehmen' }).waitFor();
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  await closed();
+});

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Format } from '../core/formats.ts';
   import { numbersFor } from '../core/plan.ts';
   import type { GenerateOptions } from '../geo/generate/types.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
@@ -15,6 +16,8 @@
     cols,
     rows,
     onsize,
+    offer,
+    onoffer,
     onchange,
     oncommit,
     onabroad,
@@ -34,6 +37,9 @@
     cols: number;
     rows: number;
     onsize: (cols: number, rows: number) => void;
+    /** A turned format that suits the searched area better. */
+    offer: { format: Format; name: string } | null;
+    onoffer: () => void;
     /** Ändert Einstellungen nach kurzer Ruhe. */
     onchange: (changes: Partial<GenerateOptions>) => void;
     /** Die Bedienung ist losgelassen: nicht länger warten. */
@@ -72,6 +78,12 @@
   <div class="group">
     <p><b>Größe</b></p>
     <SizeChoice bind:cols={wide} bind:rows={tall} onchange={onsize} />
+    {#if offer}
+      <div class="offer" data-testid="formatvorschlag">
+        <p>{offer.name} ist {offer.format.portrait ? 'höher als breit' : 'breiter als hoch'}.</p>
+        <button type="button" onclick={onoffer}>{offer.format.portrait ? 'Hochformat' : 'Querformat'} nehmen</button>
+      </div>
+    {/if}
   </div>
 
   <div class="group">
@@ -200,6 +212,15 @@
     min-height: 0;
     padding-bottom: 0;
     border: 0;
+  }
+  .offer {
+    display: grid;
+    justify-items: start;
+    gap: var(--s1);
+    font-size: var(--text-s);
+  }
+  .offer button {
+    min-height: 1.875rem;
   }
   .slider {
     display: grid;

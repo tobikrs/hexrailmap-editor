@@ -39,10 +39,13 @@ export async function mockServices(app: App): Promise<MapApp['down']> {
       // Ausdehnung so, dass der Rahmen mit Umland etwa die Referenzgegend zeigt.
       const width = ((region.metersPerField * 32.5) / 1.15 / parallelLength(lat)) * 360;
       const height = (1000 / EARTH_CIRCUMFERENCE) * 360;
-      const extent = [lon - width / 2, lat + height / 2, lon + width / 2, lat - height / 2];
+      let extent = [lon - width / 2, lat + height / 2, lon + width / 2, lat - height / 2];
+      // „Hochkant“ finds the same spot with an upright extent.
+      const upright = url.includes('Hochkant');
+      if (upright) extent = [lon - 0.5, lat + 0.9, lon + 0.5, lat - 0.9];
       const features = url.includes('Nirgendwo')
         ? []
-        : [{ geometry: { coordinates: [lon, lat] }, properties: { name: 'Ostfriesland', country: 'Deutschland', extent } }];
+        : [{ geometry: { coordinates: [lon, lat] }, properties: { name: upright ? 'Hochkant' : 'Ostfriesland', country: 'Deutschland', extent } }];
       return route.fulfill({ json: { features }, headers });
     }
     const bytes = files.get(cacheName(url));
