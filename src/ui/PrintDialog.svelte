@@ -408,7 +408,8 @@
     .options {
       gap: var(--s2);
     }
-    fieldset {
+    fieldset,
+    .actions {
       gap: var(--s1);
     }
     legend {
