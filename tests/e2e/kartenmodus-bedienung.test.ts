@@ -2,9 +2,10 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { fileMenu, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
 // Jeder Schritt wartet auf einen berechneten Plan; ohne Grafikkarte und neben anderen Tests dauert das.
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { mode, surface, shown, ready, moved, open, closed } = mapMode(() => app);
@@ -119,7 +120,7 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   app.down(/amazonaws/);
   await page.getByRole('button', { name: 'Echte Landschaft' }).click();
   const status = page.getByTestId('kartenstatus');
-  await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: 20_000 });
+  await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: patient(20_000) });
   expect(await mode().getAttribute('data-state')).toBe('error');
   // Im Fehlerfall steht an der Stelle von „Übernehmen“ der neue Versuch, der Rahmen bleibt stehen.
   expect(await page.getByRole('button', { name: 'Neuen Plan anlegen' }).count()).toBe(0);
@@ -132,7 +133,7 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   app.down(/openfreemap|amazonaws/);
   await surface().focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight');
-  await status.getByText(/antworte[nt] nicht/).waitFor({ timeout: 20_000 });
+  await status.getByText(/antworte[nt] nicht/).waitFor({ timeout: patient(20_000) });
   app.down(/photon/);
   // Ein neues Wort: Beantwortete Suchen merkt sich die App.
   await page.getByLabel('Ort suchen').fill('Emden');
@@ -151,11 +152,11 @@ test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
   await surface().focus();
   const frame = await mode().getAttribute('data-frame');
   const meters = async () => (await shown()).geo.metersPerField;
-  const settled = () => page.locator('[data-testid=kartenmodus]:is([data-state=ready], [data-state=error])').waitFor({ timeout: 30_000 });
+  const settled = () => page.locator('[data-testid=kartenmodus]:is([data-state=ready], [data-state=error])').waitFor({ timeout: patient(30_000) });
   async function zoom(key: '+' | '-'): Promise<void> {
     const before = (await shown()).lattice;
     await page.keyboard.press(key);
-    await expect.poll(async () => (await shown()).lattice, { timeout: 5000 }).not.toBe(before);
+    await expect.poll(async () => (await shown()).lattice, { timeout: patient(5000) }).not.toBe(before);
     await settled();
     expect(await mode().getAttribute('data-frame'), `bei ${await meters()} m je Feld`).toBe(frame);
   }
@@ -167,4 +168,4 @@ test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
   await page.keyboard.press('Escape');
   await closed();
   // Zwanzig Stufen mit je einem Plan: allein rund 60 s, neben den anderen Testdateien mehr.
-}, 180_000);
+}, patient(180_000));

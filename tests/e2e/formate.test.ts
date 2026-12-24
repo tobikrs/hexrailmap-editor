@@ -5,8 +5,9 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { fileMenu, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 150_000 });
+vi.setConfig({ testTimeout: patient(150_000) });
 
 let app: MapApp;
 const { mode, shown, ready, moved, closed } = mapMode(() => app);
@@ -25,7 +26,7 @@ const note = () => app.page.getByTestId('formathinweis').innerText();
 
 async function download(button: string): Promise<string> {
   const [file] = await Promise.all([
-    app.page.waitForEvent('download', { timeout: 60_000 }),
+    app.page.waitForEvent('download', { timeout: patient(60_000) }),
     app.page.getByRole('button', { name: button }).click(),
   ]);
   return file.path();
@@ -48,8 +49,8 @@ test('A2: choose, apply, save, open again and print', async () => {
   const box = await frame();
   await radio('A2').check();
   expect(await note()).toBe('46 × 34 Felder zu 12 mm. Für die Druckerei, zur Probe auf 3 Blatt A3.');
-  await expect.poll(frame, { timeout: 30_000 }).not.toBe(box);
-  await expect.poll(async () => (await shown()).key, { timeout: 30_000 }).not.toBe(before.key);
+  await expect.poll(frame, { timeout: patient(30_000) }).not.toBe(box);
+  await expect.poll(async () => (await shown()).key, { timeout: patient(30_000) }).not.toBe(before.key);
   await ready();
   // Middle and zoom step stay.
   const after = await shown();
@@ -58,7 +59,7 @@ test('A2: choose, apply, save, open again and print', async () => {
   expect(after.geo.lon).toBeCloseTo(before.geo.lon, 0);
   await app.screenshot('formate-a2-kartenmodus');
 
-  await page.getByRole('button', { name: 'Neuen Plan anlegen' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Neuen Plan anlegen' }).click({ timeout: patient(60_000) });
   await closed();
   const plan = await savedPlan(page);
   expect([plan.cols, plan.rows]).toEqual([46, 34]);
@@ -71,10 +72,10 @@ test('A2: choose, apply, save, open again and print', async () => {
     mimeType: 'application/json',
     buffer: await readFile(saved),
   });
-  await expect.poll(async () => parsePlan(await readFile(await download('Speichern'), 'utf8')).cols, { timeout: 30_000 }).toBe(46);
+  await expect.poll(async () => parsePlan(await readFile(await download('Speichern'), 'utf8')).cols, { timeout: patient(30_000) }).toBe(46);
 
   await page.keyboard.press('Control+p');
-  await page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor({ timeout: 30_000 });
+  await page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor({ timeout: patient(30_000) });
   expect(await radio('A2, ein Bogen Originalgröße: Feld 12 mm').isChecked()).toBe(true);
   expect(await page.getByTestId('druckseite').count()).toBe(1);
   // The dialog fades in.
@@ -111,13 +112,13 @@ async function search(name: string): Promise<void> {
   const from = await shown();
   await page.getByLabel('Ort suchen').fill(name);
   await page.getByLabel('Ort suchen').press('Enter');
-  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click({ timeout: patient(30_000) });
   await moved(from.key);
 }
 
 test('a searched area offers the turned format and never switches by itself', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: patient(30_000) });
   await ready();
   const offer = page.getByTestId('formatvorschlag');
   await search('Hochkant');
@@ -126,7 +127,7 @@ test('a searched area offers the turned format and never switches by itself', as
   const wide = await shown();
 
   await offer.getByRole('button', { name: 'Hochformat nehmen' }).click();
-  await expect.poll(async () => (await shown()).key, { timeout: 30_000 }).not.toBe(wide.key);
+  await expect.poll(async () => (await shown()).key, { timeout: patient(30_000) }).not.toBe(wide.key);
   await ready();
   expect(await radio('Hoch').isChecked()).toBe(true);
   expect(await offer.count()).toBe(0);
@@ -134,17 +135,17 @@ test('a searched area offers the turned format and never switches by itself', as
   expect((await shown()).geo.metersPerField).toBeLessThan(wide.geo.metersPerField);
   await app.screenshot('formate-hochformat-nach-vorschlag');
 
-  await page.getByRole('button', { name: /^(Neuen Plan anlegen|Ausschnitt übernehmen)$/ }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: /^(Neuen Plan anlegen|Ausschnitt übernehmen)$/ }).click({ timeout: patient(60_000) });
   await closed();
   const plan = await savedPlan(page);
   expect([plan.cols, plan.rows]).toEqual([22, 34]);
 
-  await page.getByRole('button', { name: 'Ausschnitt ändern' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Ausschnitt ändern' }).click({ timeout: patient(30_000) });
   await ready();
   // Same spot as before, so the excerpt may stay as it is.
   await page.getByLabel('Ort suchen').fill('Ostfriesland');
   await page.getByLabel('Ort suchen').press('Enter');
-  await page.getByRole('button', { name: /^Ostfriesland/ }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^Ostfriesland/ }).click({ timeout: patient(30_000) });
   await offer.getByRole('button', { name: 'Querformat nehmen' }).waitFor();
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await closed();

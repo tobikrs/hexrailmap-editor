@@ -5,7 +5,7 @@ import { cacheName, readBundle } from '../../scripts/node-services.ts';
 import { REGIONS } from '../../scripts/referenzgegenden.ts';
 import type { GeoReference } from '../../src/core/plan.ts';
 import { EARTH_CIRCUMFERENCE, parallelLength } from '../../src/geo/mercator.ts';
-import { firstVisit, startApp, type App } from './helper.ts';
+import { firstVisit, patient, startApp, type App } from './helper.ts';
 
 /** Für diese Gegend sind Kacheln gespeichert; die Suche findet sie als „Ostfriesland“. */
 export const region = REGIONS.find((r) => r.id === 'nordsee')!;
@@ -79,7 +79,7 @@ export function mapMode(app: () => MapApp) {
   }
 
   /** Wartet, bis der Plan zum gezeigten Ausschnitt fertig ist. */
-  const ready = () => app().page.locator('[data-testid=kartenmodus][data-state=ready]').waitFor({ timeout: 30_000 });
+  const ready = () => app().page.locator('[data-testid=kartenmodus][data-state=ready]').waitFor({ timeout: patient(30_000) });
 
   return {
     mode,
@@ -88,18 +88,18 @@ export function mapMode(app: () => MapApp) {
     ready,
     /** Wartet, bis sich der Ausschnitt geändert hat und der neue Plan fertig ist. */
     async moved(from: string): Promise<Awaited<ReturnType<typeof shown>>> {
-      await expect.poll(async () => (await shown()).key, { timeout: 5000 }).not.toBe(from);
+      await expect.poll(async () => (await shown()).key, { timeout: patient(5000) }).not.toBe(from);
       await ready();
       return shown();
     },
     async open(): Promise<void> {
       // Auf einem ausgelasteten Rechner steht der Knopf erst spät still.
-      await app().page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: 30_000 });
+      await app().page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click({ timeout: patient(30_000) });
       await mode().waitFor();
       await ready();
     },
     /** Zu ist er auch nach „Übernehmen“ erst, wenn der Plan fertig war. */
-    closed: () => mode().waitFor({ state: 'detached', timeout: 30_000 }),
+    closed: () => mode().waitFor({ state: 'detached', timeout: patient(30_000) }),
   };
 }
 

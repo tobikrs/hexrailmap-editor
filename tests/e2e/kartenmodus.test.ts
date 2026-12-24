@@ -4,9 +4,10 @@ import { serializePlan } from '../../src/core/file.ts';
 import { createPlan } from '../../src/core/plan.ts';
 import { expectSamePlace, mapMode, region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { clickField, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
 // Jeder Schritt wartet auf einen berechneten Plan; ohne Grafikkarte und neben anderen Tests dauert das.
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { shown, ready, moved, open, closed } = mapMode(() => app);

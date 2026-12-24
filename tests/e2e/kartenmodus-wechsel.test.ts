@@ -5,8 +5,12 @@ import type { Terrain } from '../../src/core/plan.ts';
 import type { GenerateOptions } from '../../src/geo/generate/types.ts';
 import type { MapSession } from '../../src/ui/map-session.svelte.ts';
 import { region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
+
+/** How long the page waits for plan and preview before it gives up. */
+const LIMIT = patient(20_000);
 
 /** In der Seite: eine Sitzung ohne die Oberfläche darum. */
 interface Probe {
@@ -40,7 +44,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await app.page.evaluate((place) => {
+  await app.page.evaluate(({ place, limit }) => {
     const holder = window as unknown as ProbeWindow;
     const { MapSession, MapCamera, fitFrame, excerptOfFrame } = holder.parts;
     holder.probe?.session.stop();
@@ -60,7 +64,7 @@ beforeEach(async () => {
       async settle() {
         const began = performance.now();
         for (let i = 0; i < 3; i++) await frame();
-        while (!(session.current && session.loaded) && performance.now() - began < 20_000) await frame();
+        while (!(session.current && session.loaded) && performance.now() - began < limit) await frame();
         // Die letzten Blockbilder entstehen erst nach dem letzten Block.
         for (let i = 0; i < 20; i++) await frame();
         const drawn = session.blockImages - images;
@@ -81,7 +85,7 @@ beforeEach(async () => {
         };
       },
     };
-  }, region);
+  }, { place: region, limit: LIMIT });
 });
 
 const settle = () => app.page.evaluate(() => (window as unknown as ProbeWindow).probe.settle());
@@ -130,7 +134,7 @@ test.each(CHANGES)('%s: Die alten Blöcke bleiben stehen, bis die neuen da sind'
     do {
       await frame();
       if (!session.covered) bare++;
-    } while (!(session.current && session.loaded) && performance.now() - began < 20000);
+    } while (!(session.current && session.loaded) && performance.now() - began < ${LIMIT});
     return bare;
   })()`);
   expect(uncovered).toBe(0);
@@ -161,7 +165,7 @@ test('Regler wirken auf Plan und Vorschau, die übrigen Einstellungen nur auf de
 
 test('Rasches Ziehen staut sich nicht: 60 Änderungen bestellen einen einzigen Plan, der letzte Wert gilt', async () => {
   await settle();
-  const ordered = await app.page.evaluate(async () => {
+  const ordered = await app.page.evaluate(async (limit) => {
     const { session, frame } = (window as unknown as ProbeWindow).probe;
     const from = session.current!.id;
     // Eine Sekunde lang in jedem Bild ein anderer Wert.
@@ -171,9 +175,9 @@ test('Rasches Ziehen staut sich nicht: 60 Änderungen bestellen einen einzigen P
     }
     session.change({ hillDensity: 2, riverDensity: 0.5 });
     const began = performance.now();
-    while (!session.current && performance.now() - began < 20_000) await frame();
+    while (!session.current && performance.now() - began < limit) await frame();
     return (session.current?.id ?? Infinity) - from;
-  });
+  }, LIMIT);
   // Pläne sind durchgezählt. Jede Änderung verwirft die Blöcke, ehe der Plan dazu bestellt ist: nur der letzte zählt.
   expect(ordered).toBe(1);
   const last = await settle();
