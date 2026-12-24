@@ -528,7 +528,7 @@ function numberLines(place: Pick<Place, 'kind' | 'numbers'>, dice: Dice): string
 
 /** Largest size at which stacked three digit numbers stay inside the ring, by number of lines. */
 const STACKED_MM: Readonly<Record<number, number>> = { 2: 3.4, 3: 2.5 };
-/** The dash makes the upper line of „222–224“ wider, so its corners need a little more room. */
+/** The dash makes the upper line of “222–224” wider, so its corners need a little more room. */
 const DASHED_MM = 3.1;
 
 /** Thick red ring inside the whole field; special destinations are filled completely. */

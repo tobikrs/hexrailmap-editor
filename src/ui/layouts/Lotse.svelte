@@ -1,6 +1,7 @@
 <script lang="ts">
   import '@fontsource-variable/geist/wght.css';
   import '@fontsource-variable/fraunces/opsz.css';
+  import { APP_NAME, APP_SUBTITLE } from '../../core/app-name.ts';
   import { TERRAIN_NAMES } from '../../core/plan.ts';
   import { findCommands, type Command } from '../commands.ts';
   import FileMenu from '../FileMenu.svelte';
@@ -193,11 +194,12 @@
 <div class={{ lotse: true, starting: shell.starting }}>
   <main>{@render map({ inset, margin: GAP, cover: editor.panel ? cover : 0 })}</main>
 
-  <h1 class="unseen">Dampfross Map-Editor</h1>
+  <h1 class="unseen">{APP_NAME}</h1>
   {#if shell.starting}
     <section class="start" aria-labelledby="start">
       <div class="switch files"><FileMenu entries={shell.fileEntries} /></div>
       <div class="switch"><Act action={actions.help} class="quiet icon" /></div>
+      <p class="name"><b>{APP_NAME}</b> <span class="note">{APP_SUBTITLE}</span></p>
       <h2 id="start">Welche Landschaft wird dein Spielplan?</h2>
       {@render composer('Ort eingeben, z. B. Hamburg oder Schweiz')}
       <div class="choices">
@@ -212,6 +214,7 @@
       <p class="note">
         <span data-testid="schritt">Du kannst auch eine Plandatei hierher ziehen.</span>
         <button type="button" onclick={() => shell.openFile()}>Datei öffnen</button>
+        <button type="button" class="quiet" onclick={() => shell.openAbout()}>Über, Quellen, Datenschutz</button>
       </p>
     </section>
   {:else}

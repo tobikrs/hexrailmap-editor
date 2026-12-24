@@ -7,8 +7,10 @@
     width?: string;
     onclose: () => void;
     children: Snippet;
+    /** Stays below the scrolling content; the focus does not start here. */
+    footer?: Snippet;
   }
-  let { title, width = '26rem', onclose, children }: Props = $props();
+  let { title, width = '26rem', onclose, children, footer }: Props = $props();
 
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement;
@@ -30,6 +32,7 @@
 <dialog bind:this={dialog} style:width {onclose} aria-label={title}>
   <h2>{title}</h2>
   <div class="body" bind:this={body}>{@render children()}</div>
+  {#if footer}<footer>{@render footer()}</footer>{/if}
   <button
     bind:this={closeButton}
     type="button"
@@ -80,7 +83,12 @@
     padding: 0 var(--s5) var(--s5);
     overflow-y: auto;
   }
-  button {
+  footer {
+    flex: none;
+    padding: var(--s3) var(--s5);
+    border-top: 1px solid var(--line);
+  }
+  dialog > button {
     position: absolute;
     top: var(--s3);
     right: var(--s3);

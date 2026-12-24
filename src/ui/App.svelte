@@ -2,6 +2,7 @@
   import type { Format } from '../core/formats.ts';
   import { onMount } from 'svelte';
   import { checkPlan } from '../core/check.ts';
+  import AboutDialog from './AboutDialog.svelte';
   import { changeDice, type DiceMode } from '../core/commands.ts';
   import { diceName, type Dice } from '../core/dice.ts';
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
@@ -27,6 +28,9 @@
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
   let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'print' | 'help' | 'dice' | null>(null);
+  // No `location` when a test renders on the server.
+  /** “Über, Quellen, Datenschutz” (about) lies on top of whatever is open; `?seite=ueber` opens it right away. */
+  let about = $state(typeof location !== 'undefined' && new URLSearchParams(location.search).get('seite') === 'ueber');
   /** What map mode starts with when it opens. */
   let mapStart = $state.raw<MapStart>({});
   let hoverField = $state<string | null>(null);
@@ -202,7 +206,7 @@
   };
 
   function onkeydown(event: KeyboardEvent): void {
-    if (dialog) return;
+    if (dialog || about) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
       if (event.altKey) return;
@@ -353,6 +357,7 @@
     showExamples: () => (dialog = 'example'),
     openMap,
     openFile: () => fileInput.click(),
+    openAbout: () => (about = true),
     // No blur here: the focus returns to “Ändern” (change) when the panel closes.
     openDice: () => (dialog = 'dice'),
     zoomBy: (factor) => canvas?.zoomBy(factor),
@@ -427,5 +432,9 @@
     onclose={() => (dialog = null)}
   />
 {:else if dialog === 'help'}
-  <HelpDialog onclose={() => (dialog = null)} />
+  <HelpDialog onclose={() => (dialog = null)} onabout={() => (about = true)} />
+{/if}
+
+{#if about}
+  <AboutDialog onclose={() => (about = false)} />
 {/if}

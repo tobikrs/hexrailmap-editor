@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { APP_NAME, APP_SUBTITLE } from '../core/app-name.ts';
   import { TERRAIN_NAMES } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
-  let { onclose }: { onclose: () => void } = $props();
+  let { onclose, onabout }: { onclose: () => void; onabout: () => void } = $props();
 
   const groups: { title: string; rows: [string, string][] }[] = [
     { title: 'Werkzeuge', rows: TOOLS.map((t) => [t.key, t.title]) },
@@ -59,7 +60,14 @@
   ];
 </script>
 
-<Dialog title="Tastenkürzel" width="46rem" {onclose}>
+{#snippet footer()}
+  <div class="about">
+    <p><b>{APP_NAME}</b> <span class="note">{APP_SUBTITLE}</span></p>
+    <button type="button" onclick={onabout}>Über, Quellen, Datenschutz</button>
+  </div>
+{/snippet}
+
+<Dialog title="Tastenkürzel" width="46rem" {onclose} {footer}>
   <div class="groups">
     {#each groups as group (group.title)}
       <section>
@@ -80,6 +88,13 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
     gap: var(--s5);
+  }
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2) var(--s4);
   }
   h3 {
     margin-bottom: var(--s2);

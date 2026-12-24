@@ -267,6 +267,14 @@ Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIO
 - **`storage.ts`** keeps saving in the browser. Displaced plans are under “Frühere Pläne” (earlier plans), at most ten. When the page is closed, the app writes to `localStorage`, because IndexedDB no longer finishes then.
 - **Start view** only without a saved copy. An unreadable saved copy leads to a message.
 
+## About page, licenses, services
+
+- **Name:** `APP_NAME` and `APP_SUBTITLE` in `core/app-name.ts`; `index.html` repeats them. Files (`.dampfross.json`), the internal format and the names of the saved copy in the browser (`aktueller-plan`, `dampfross-ungesichert`, `dampfross.fertiger-plan`) keep the old name, so that existing plans still open. On the printed plan, “Dampfross-Spielplan” names the game.
+- **Page “Über, Quellen, Datenschutz”** (`ui/AboutDialog.svelte`): lies on top of whatever is open. Reachable from help, start view, map mode and `?seite=ueber`. Its privacy text names only what the providers or the app's behaviour bear out; whoever adds a service or changes when it is asked updates it.
+- **Operator** (`ui/operator.ts`): `VITE_CONTACT_NAME`, `VITE_CONTACT_EMAIL`, `VITE_IMPRINT_ADDRESS` at build time. No details in the repository.
+- **Services** (`geo/services.ts`): every address of a foreign host and the message per service; a test rejects addresses elsewhere in `src/`. Starting, drawing, opening a file and printing ask none of them (`tests/e2e/network.test.ts`).
+- **Licenses** (`scripts/licenses.ts`): at build time, the packages behind the modules and assets of page and workers, plus those named in source maps of prebuilt modules, go with their license texts into `dist/licenses.json`. `licenses/<package>.txt` supplies a missing text (`/` written as `__`). `licenses/inlined.json` lists by hand what `@pdf-lib/fontkit` carries inside without a source map, with the texts in `licenses/fontkit/`; **check it when that package changes.** The development server lists the dependencies of `package.json` instead. `tests/unit/licenses.test.ts` builds the app and turns red if a text is missing.
+
 ## Tests and scripts
 
 Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- start`. Imports of TypeScript files carry the extension `.ts`.
@@ -296,6 +304,8 @@ Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- st
 - If a border in the playing field is erased, its pale pieces on the map rim remain.
 - The findings of the check are not marked on the map.
 - Not tested: touch devices, screen readers, browsers other than Chromium. Two-finger zoom is missing.
+
+- The list of code inside `@pdf-lib/fontkit` (`licenses/inlined.json`) was compiled by reading its bundle and is not checked by a test.
 
 ### Print
 

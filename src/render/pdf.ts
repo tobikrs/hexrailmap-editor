@@ -1,4 +1,5 @@
 import fontkit from '@pdf-lib/fontkit';
+import { APP_NAME, APP_SUBTITLE } from '../core/app-name.ts';
 import {
   appendBezierCurve,
   beginText,
@@ -75,7 +76,7 @@ export async function renderPdf(
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
   document.setTitle(title || 'Dampfross-Spielplan');
-  document.setCreator('Dampfross Map-Editor');
+  document.setCreator(`${APP_NAME} (${APP_SUBTITLE})`);
   document.setLanguage('de-DE');
   // Embed fonts completely: with `subset`, pdf-lib loses individual letters in Fira Sans.
   // Without ligatures and kerning, so that the widths match `textWidth`.

@@ -20,16 +20,17 @@
   onMount(() => {
     let gone = false;
     let created: MapLibre | null = null;
-    let reported = false;
+    const reported = new Set<string>();
+    /** Each service once. */
     const report = (text: string) => {
-      if (!reported) onproblem(text);
-      reported = true;
+      if (!reported.has(text)) onproblem(text);
+      reported.add(text);
     };
     void (async () => {
       try {
         const { createBasemap, setMapView } = await import('./basemap.ts');
         if (gone) return;
-        created = createBasemap(box, () => report('Teile der echten Karte ließen sich nicht laden.'));
+        created = createBasemap(box, (problem) => report(`${problem} Die echte Karte ist unvollständig.`));
         map = { map: created, setView: setMapView };
       } catch (error) {
         console.warn('Karte nicht verfügbar', error);

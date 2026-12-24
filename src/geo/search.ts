@@ -1,8 +1,7 @@
 /** Place search with Photon (data from OpenStreetMap). Only on submit, not on every keystroke. */
 import { EARTH_CIRCUMFERENCE, parallelLength } from './mercator.ts';
 import { GeoLoadError, type Services } from './load.ts';
-
-export const SEARCH_URL = 'https://photon.komoot.io/api/';
+import { SEARCH_DOWN, SEARCH_URL } from './services.ts';
 
 export interface SearchHit {
   name: string;
@@ -25,10 +24,9 @@ export async function searchPlaces(
     return parseHits(JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array())));
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new GeoLoadError(
-      'Die Ortssuche antwortet nicht. Du kannst den Ausschnitt auch direkt auf der Karte wählen.',
-      { cause: error },
-    );
+    throw new GeoLoadError(`${SEARCH_DOWN} Du kannst den Ausschnitt auch direkt auf der Karte wählen.`, {
+      cause: error,
+    });
   }
 }
 
