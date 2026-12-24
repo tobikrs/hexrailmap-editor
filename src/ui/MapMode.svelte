@@ -7,7 +7,7 @@
   import { GeoLoadError } from '../geo/load.ts';
   import { lonLatToWorld, nominalKm, projectionOf, toMm, worldPerMmOf, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
-  import { MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
+  import { BORDER_SOURCE, MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
   import { browserServices } from './browser-services.ts';
   import type { Editor } from './editor.svelte.ts';
@@ -115,6 +115,7 @@
     const bundled = needs(here.lattice);
     return [
       ...planSources(here.frame, { elevation: true, borders: false }),
+      ...(options.home === null ? [] : [`${BORDER_SOURCE}, faktischer Stand`]),
       ...(bundled.lands ? ['Küsten und große Flüsse: Natural Earth'] : bundled.rivers ? ['Große Flüsse: Natural Earth'] : []),
       SEARCH_SOURCE,
     ];

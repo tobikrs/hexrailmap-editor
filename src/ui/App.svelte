@@ -155,6 +155,8 @@
   }
 
   function openMap(start: MapStart = {}): void {
+    // Vorher ist der gesicherte Plan noch nicht da, und der Kartenmodus ginge vom leeren aus.
+    if (!restored) return;
     // Übernimmt ein Namensfeld, in dem noch getippt wird.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     editor.dismissMessage();

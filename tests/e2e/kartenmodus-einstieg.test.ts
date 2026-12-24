@@ -91,3 +91,31 @@ test('Plan mit Ort: „Ausschnitt ändern“ an derselben Stelle, auch aus Menü
     await page.keyboard.press('Escape');
   }
 });
+
+test('K und G wirken erst, wenn der gesicherte Plan da ist', async () => {
+  const { page } = app;
+  // Die Sicherung antwortet erst, wenn der Test sie freigibt.
+  await page.addInitScript(() => {
+    const gate = new Promise<void>((resolve) => Object.assign(window, { release: resolve }));
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (...args) => {
+      const request = open(...args);
+      Object.defineProperty(request, 'onsuccess', {
+        set: (done: () => void) => request.addEventListener('success', () => void gate.then(done)),
+      });
+      return request;
+    };
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Tastenkürzel' }).waitFor();
+  await page.keyboard.press('k');
+  await page.keyboard.press('g');
+  expect(await mode().count()).toBe(0);
+
+  await page.evaluate(() => (window as unknown as { release(): void }).release());
+  await page.getByRole('button', { name: 'Ausschnitt ändern' }).waitFor();
+  expect(await mode().count()).toBe(0);
+  await page.keyboard.press('k');
+  await heading('Ausschnitt ändern');
+  await cancel();
+});

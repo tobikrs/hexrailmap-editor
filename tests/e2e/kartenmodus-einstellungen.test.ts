@@ -80,6 +80,9 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   const { page } = app;
   await open();
   const box = await frame();
+  // „Alle Quellen“ nennt die Grenzen erst mit Heimatland; die Liste steht auch geschlossen da.
+  const borderSource = 'Ländergrenzen: Natural Earth, faktischer Stand';
+  expect(await page.getByTestId('quellen').textContent()).not.toContain(borderSource);
   await page.getByLabel('Ausland abgrenzen').check();
   const germany = page.getByRole('checkbox', { name: 'Deutschland' });
   await germany.waitFor();
@@ -87,6 +90,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   await page.getByText(/^Heimatland \(\d+ Länder im Rahmen\)/).waitFor();
   await ready();
   expect(await frame()).toBe(box);
+  expect(await page.getByTestId('quellen').textContent()).toContain(borderSource);
 
   await page.getByTestId('flaeche').focus();
   const here = await shown();
