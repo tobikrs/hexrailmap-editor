@@ -2,83 +2,83 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Ziel
+## Goal
 
-Anwendung, mit der man Dampfross-Spielpläne auf einem Hex-Raster erstellt: von Hand im Editor oder automatisch erzeugt aus der echten Landschaft eines Ortes, mit druckbarem Export.
+An application for creating Dampfross game plans on a hex grid: by hand in the editor, or generated automatically from the real landscape of a place, with printable export.
 
-Dokumentation wird auf Deutsch geschrieben.
+Everything in the repository is written in English. The app's user interface is German. Planning documents outside the repository are German.
 
-## Stand
+## Status
 
-Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus mit Reglern, Heimatland und Plangröße sind fertig. Der Kartenmodus ist der einzige Weg zu Plänen aus echter Landschaft. Schnittstellen und bekannte Schwächen: [`docs/architecture.md`](docs/architecture.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
+Editor, print, generator, playability check, supplement sheet, examples and map mode with sliders, home country and plan size are done. Map mode is the only way to get plans from real landscape. Interfaces and known weaknesses: [`docs/architecture.md`](docs/architecture.md), user guide: [`README.md`](README.md). What comes next is kept outside the repository, see [“Planning documents”](#planning-documents).
 
-## Aufbau
+## Structure
 
-- `src/core/`: Hex-Geometrie, Plan, Befehle, Verlauf, Fähren, Nummern, Spielbarkeits-Check (`check.ts`), Plandatei. Ohne Svelte und Browser.
-- `src/render/`: `scene.ts` erzeugt aus dem Plan Formen in Millimetern, `sheet.ts` ergänzt Legende, Kontrollstrecke und Beiblatt, `tiling.ts` teilt auf Blätter auf. `svg.ts` und `pdf.ts` geben Formen nur aus. Ohne Svelte und Browser.
-- `src/geo/`: Kartendaten laden und lesen, Projektion, Quellenangaben. `generate/` macht daraus den Plan, `live/` rechnet die Vorschau des Kartenmodus in Blöcken. Ohne Svelte und Browser, `generate/` auch ohne Netz; Abruf kommt über `Services` von außen.
-- `src/ui/`: Svelte-Oberfläche; `editor.svelte.ts` hält den Zustand, `pointer.ts` die Werkzeuge.
-- `tests/fixtures/beispiel.dampfross.json`: gemeinsamer Testplan, erzeugt mit `node scripts/beispielplan.ts`.
-- `beispiele/`: drei Pläne mit PDF, erzeugt mit `node scripts/beispiele.ts`; die App lädt die JSON-Dateien über „Beispiel öffnen“.
+- `src/core/`: hex geometry, plan, commands, history, ferries, numbers, playability check (`check.ts`), plan file. No Svelte, no browser.
+- `src/render/`: `scene.ts` turns the plan into shapes in millimetres, `sheet.ts` adds legend, control bar and supplement sheet, `tiling.ts` splits across sheets. `svg.ts` and `pdf.ts` only output shapes. No Svelte, no browser.
+- `src/geo/`: loading and reading map data, projection, source credits. `generate/` turns this into the plan, `live/` computes the preview of map mode in blocks. No Svelte, no browser, `generate/` also no network; fetching comes from outside via `Services`.
+- `src/ui/`: Svelte user interface; `editor.svelte.ts` holds the state, `pointer.ts` the tools.
+- `tests/fixtures/beispiel.dampfross.json`: shared test plan, generated with `node scripts/beispielplan.ts`.
+- `beispiele/`: three plans with PDFs, generated with `node scripts/beispiele.ts`; the app loads the JSON files via “Beispiel öffnen” (open example).
 
-## Regeln
+## Rules
 
-- Der Plan ist unveränderlich. Änderungen laufen nur als `Command` über `History` bzw. `Editor.run`.
-- Felder mit der Spitze nach oben, 12 mm von Kante zu Kante, nur diese Ausrichtung.
-- Kartenstil wie das Original: alles gerade entlang der Feldkanten, Flachland weiß, keine Glättung.
-- Baukosten stehen nur in `src/core/rules.ts`.
-- `src/render/font-metrics.json` entsteht mit `node scripts/font-metrics.mjs`, nicht von Hand ändern.
+- The plan is immutable. Changes go only as a `Command` through `History` or `Editor.run`.
+- Fields are pointy side up, 12 mm from edge to edge, only this orientation.
+- Map style like the original: everything straight along the field edges, flat land white, no smoothing.
+- Building costs live only in `src/core/rules.ts`.
+- `src/render/font-metrics.json` is created with `node scripts/font-metrics.mjs`, do not edit it by hand.
 
-## Befehle
+## Commands
 
 ```bash
-npm run dev       # Entwicklungsserver auf http://localhost:5173
+npm run dev       # development server on http://localhost:5173
 npm run check     # svelte-check
-npm run test      # Unit-Tests
-npm run test:e2e  # Browsertests
-npm run test:live # Prüfung gegen die echten Kartendienste, braucht Netz
-npm run build     # Build nach dist/
-npm run verify    # alles nacheinander, vor jedem Commit
+npm run test      # unit tests
+npm run test:e2e  # browser tests
+npm run test:live # checks against the real map services, needs network
+npm run build     # build into dist/
+npm run verify    # everything in sequence, before every commit
 ```
 
 ## GitHub
 
-Privates Repository `dampfross-map-editor`. Es entstand am 23.12.2026 aus dem Ordner `map-editor/` eines größeren lokalen Repositorys; die Commits wurden dabei umgerechnet und haben neue Kennungen.
+Private repository `dampfross-map-editor`. It was created on 23.12.2026 from the folder `map-editor/` of a larger local repository; the commits were rewritten in the process and have new hashes.
 
-- **`main` auf GitHub ist immer der aktuelle, geprüfte Stand.** Wer `main` ändert, lädt es sofort hoch.
-- **Features entstehen auf `ai/<thema>` und bleiben lokal, bis die Etappe fertig ist.** Dann Branch hochladen und PR anlegen: bereit zum Review, wenn `npm run verify` grün ist und die Doku stimmt, sonst als Entwurf mit einer Liste, was fehlt.
-- **Zusammenführen entscheidet der Nutzer.** Kein Force-Push, keine Branches löschen, Sichtbarkeit nicht ändern.
-- **Jeder Pull Request** durchläuft auf GitHub dieselben Prüfungen wie `npm run verify`. Rot wird nicht zusammengeführt.
-- **Vor jedem Hochladen** auf Geheimnisse, private Daten und große Dateien prüfen.
+- **`main` on GitHub is always the current, checked state.** Whoever changes `main` pushes it immediately.
+- **Features are built on `ai/<topic>` and stay local until the stage is done.** Then push the branch and open a PR: ready for review if `npm run verify` is green and the docs are correct, otherwise as a draft with a list of what is missing.
+- **The user decides about merging.** No force push, do not delete branches, do not change visibility.
+- **Every pull request** runs the same checks on GitHub as `npm run verify`. Red is not merged.
+- **Before every push**, check for secrets, private data and large files.
 
-## Sitzungen, Agenten, Modelle
+## Sessions, agents, models
 
-Gespart wird zuerst am Kontext und Denkaufwand, dann am Modell; die Abnahme bleibt gleich.
+Save first on context and thinking effort, then on the model; the acceptance bar stays the same.
 
-- Neue Sitzung an Etappengrenzen, beim Themenwechsel oder über rund 150.000 Tokens, nie mitten in einer Fehlersuche. Es schreibt immer nur eine.
-- Agenten nur für viel Lesen mit knapper Antwort (Haiku) oder abgegrenzte, testbare Module ab etwa 15 Schritten (Sonnet). Keine parallelen Teams.
-- Opus: Architektur, Geometrie, Generator, Fehlersuche, Karten beurteilen. Sonnet: klar beschriebene Module mit Test. Haiku schreibt keinen Anwendungscode.
-- Scheitert Sonnet zweimal am selben Punkt, übernimmt Opus. Kein Commit von Agenten-Arbeit ohne grüne Tests und Durchsicht.
+- Start a new session at stage boundaries, on a change of topic or above roughly 150,000 tokens, never in the middle of debugging. Only one session writes at a time.
+- Use agents only for lots of reading with a short answer (Haiku) or for self-contained, testable modules of about 15 steps or more (Sonnet). No parallel teams.
+- Opus: architecture, geometry, generator, debugging, judging maps. Sonnet: clearly described modules with tests. Haiku writes no application code.
+- If Sonnet fails twice at the same point, Opus takes over. No commit of agent work without green tests and a review.
 
-## Dokumente
+## Documents
 
-- [`docs/requirements.md`](docs/requirements.md): was das Tool können soll. Vor jeder Planung oder Umsetzung lesen.
-- [`docs/architecture.md`](docs/architecture.md): Schnittstellen, Regeln im Modell, Skripte, bekannte Schwächen. Bei Änderungen am Code mitpflegen.
-- [`docs/decisions.md`](docs/decisions.md): getroffene Entscheidungen mit Begründung.
+- [`docs/requirements.md`](docs/requirements.md): what the tool should be able to do. Read before any planning or implementation.
+- [`docs/architecture.md`](docs/architecture.md): interfaces, rules in the model, scripts, known weaknesses. Keep it up to date when changing code.
+- [`docs/decisions.md`](docs/decisions.md): decisions made, with reasons.
 
-## Planungsdokumente
+## Planning documents
 
-**Pläne, Fortschritt, offene Fragen und Notizen werden nie eingecheckt.** Sie liegen außerhalb dieses Repositorys in `~/dev/games/dampfross/planung/`, Einstieg ist die `README.md` dort.
+**Plans, progress, open questions and notes are never committed.** They live outside this repository in `~/dev/games/dampfross/planung/`; start with the `README.md` there.
 
-- Vor der Arbeit an einer Etappe den zugehörigen Plan lesen, danach dort den Fortschritt nachtragen. Der Ordner gilt für alle Worktrees gemeinsam.
-- Was dauerhaft gilt, kommt hierher: Schnittstellen und Schwächen nach `docs/architecture.md`, Entscheidungen nach `docs/decisions.md`.
-- Offene Punkte nicht stillschweigend selbst festlegen, sondern in `offene-fragen.md` nachtragen.
-- In eingecheckten Dateien und Commit-Texten stehen keine Namen, wörtlichen Zitate oder Angaben zu Konten, Tarifen und Kosten. Statt eines Namens „Nutzer“ schreiben.
+- Before working on a stage, read its plan, then record the progress there. The folder is shared by all worktrees.
+- What applies permanently goes here: interfaces and weaknesses into `docs/architecture.md`, decisions into `docs/decisions.md`.
+- Do not silently settle open points yourself; add them to `offene-fragen.md`.
+- Committed files and commit messages contain no names, verbatim quotes or details about accounts, pricing tiers and costs. Write “user” instead of a name.
 
-## Alter Prototyp
+## Old prototype
 
-[tobikrs/dampfross-map-generator](https://github.com/tobikrs/dampfross-map-generator) (letzter Push Februar 2021): Vue 2, Vuetify 2, `hexapi`, Pug. Zeichnet ein Raster aus "flat"-Hexfeldern mit Koordinaten auf ein Canvas; Geländetypen, Flüsse, Kartendaten und Export fehlen. Als Referenz gedacht, er legt den Stack der Neuentwicklung nicht fest.
+[tobikrs/dampfross-map-generator](https://github.com/tobikrs/dampfross-map-generator) (last push February 2021): Vue 2, Vuetify 2, `hexapi`, Pug. Draws a grid of "flat" hex fields with coordinates on a canvas; terrain types, rivers, map data and export are missing. Meant as a reference, it does not determine the stack of the new development.
 
-## Umgebung
+## Environment
 
-Entwicklung unter WSL2. Node 26 (über nvm), npm und `/usr/bin/chromium` sind vorhanden, ebenso `pdfinfo`, `pdffonts`, `pdftotext` und `pdftoppm`, mit denen die Tests PDFs nachmessen. Browsertests nutzen dieses Chromium über `playwright-core`, ohne Browser-Download.
+Development under WSL2. Node 26 (via nvm), npm and `/usr/bin/chromium` are available, as are `pdfinfo`, `pdffonts`, `pdftotext` and `pdftoppm`, which the tests use to measure PDFs. Browser tests use this Chromium via `playwright-core`, without downloading a browser.

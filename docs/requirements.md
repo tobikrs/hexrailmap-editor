@@ -1,46 +1,46 @@
-# Anforderungen Map-Editor
+# Map Editor Requirements
 
-Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt um die seither entschiedenen Punkte. Das ist kein Umsetzungsplan.
+Taken from the original description of the idea (December 2026), extended by the points decided since. This is not an implementation plan.
 
-## Editor (erster Schritt)
+## Editor (first step)
 
-- Hexagonales Raster, dessen Felder (Tiles) bearbeitet werden können.
-- Felder bekommen die verschiedenen Flächentypen (Gelände): Flachland, Hügel, Meer, See.
-- Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
-- Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
-- Spielpläne im Quer- und im Hochformat für A3, A2 und A1, dazu eigene Größen. Ein Feld ist immer 12 mm breit.
-- Orte tragen Würfelnummern, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
-- Die Würfel gehören zum Plan: Vorgabe sind zwei W6 (11–66), möglich sind zwei oder drei aus W4, W6, W8 und W10. Jeder Würfel liefert eine Stelle, nie zählt die Summe. Ein Bedienfeld im Kartenmodus und im Editor stellt sie ein und zeigt vorher, was daraus folgt; Format und Würfel ändern einander nie von selbst.
-- Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
-- Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
-- Ein Spielbarkeits-Check nennt Hindernisse fürs Spielen und springt zur Stelle.
+- A hexagonal grid whose fields (tiles) can be edited.
+- Fields get the different surface types (terrain): flat land, hill, sea, lake.
+- Rivers can be drawn on the **edges** between fields.
+- Fields are pointy side up, and the map style uses straight lines like the original board.
+- Maps in landscape and portrait for A3, A2 and A1, plus custom sizes. A field is always 12 mm wide.
+- Places carry dice numbers, large cities two or three of them; there are also special destinations S1–S6 and ferries.
+- The dice belong to the plan: the default is two d6 (11–66), and two or three of d4, d6, d8 and d10 are possible. Each die gives one digit, the sum never counts. A panel in map mode and in the editor sets them and shows beforehand what follows; format and dice never change each other on their own.
+- Further cities can be shown as red dots with names. They do not take part in the game; you can deselect them when generating.
+- The cut-off fields at the map rim show pale terrain up to the frame and are not part of the game.
+- A playability check names obstacles to playing and jumps to the spot.
 
-## Generator aus echter Geografie
+## Generator from real geography
 
-- Man kann einen Ort auf der Erde eingeben.
-- Eine echte Kartendarstellung liegt im Hintergrund.
-- Daraus wird automatisch ein Spielplan erzeugt, der Berge, Flüsse, Wasser, Land und die Umrisse in das Hex-Raster und die Spielelemente übersetzt.
-- Das Ergebnis soll wie eine Karte wirken, die in Raster und Elemente des Spiels passt.
-- Der erzeugte Plan soll idealerweise nachbearbeitet werden können. Er muss nicht fertig sein, soll aber viel Grundstruktur liefern.
-- Länder außerhalb des Spielgebiets lassen sich beim Generieren als Ausland abgrenzen; im Plan steht dafür eine Grenze.
+- You can enter a place on Earth.
+- A real map is shown in the background.
+- From it, a game plan is generated automatically that translates mountains, rivers, water, land and outlines into the hex grid and the game elements.
+- The result should look like a map that fits the grid and the elements of the game.
+- Ideally, you can edit the generated plan afterwards. It does not have to be finished, but should provide much of the basic structure.
+- Countries outside the playing area can be marked off as abroad when generating; in the plan, a border stands for this.
 
 ## Zoom
 
-- Rein- und rauszoomen.
-- Auch ein detaillierter Ausschnitt, etwa eine einzelne Stadt, soll auf dieser Ebene ein interessantes Spielfeld ergeben.
+- Zoom in and out.
+- A detailed excerpt, such as a single city, should also make an interesting playing field at this level.
 
-## Export und Druck
+## Export and print
 
-Ganz wesentlich: Das Editierte muss sich exportieren und gut ausdrucken lassen.
+Absolutely essential: what you edit must be exportable and print well.
 
-- Druck auf DIN A3, größere Pläne als ein Bogen A2 oder A1.
-- Alternativ Druck auf mehrere DIN-A4-Seiten, die man zusammenklebt.
-- Felder messen gedruckt 12 mm von Kante zu Kante.
-- Auf Wunsch ein Beiblatt mit Ortsliste nach Würfelnummern, Legende und Baukosten.
+- Printing on DIN A3, larger plans as one A2 or A1 sheet.
+- Alternatively, printing on several DIN A4 pages that you glue together.
+- When printed, fields measure 12 mm from edge to edge.
+- On request, a supplement sheet with the list of places by dice number, legend and building costs.
 
-## Grenzen
+## Borders
 
-Ergänzt am 23.12.2026; vorher war Ausland ein Gelände.
+Added on 23.12.2026; before that, abroad was a terrain.
 
-- Die Auslandsgrenze ist eine Linie, die auf den Kanten gezogen und dargestellt wird wie ein Fluss. Als Gelände sah Ausland in der Auswahl aus wie eine Stadt.
-- Eine Linie muss keine Bedingungen erfüllen, um als Grenze zu gelten.
+- The border to abroad is a line that is drawn and displayed on the edges like a river. As a terrain, abroad looked like a city in the selection.
+- A line does not have to meet any conditions to count as a border.
