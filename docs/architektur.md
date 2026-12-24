@@ -272,6 +272,7 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Ist nur ein kleines Land die Heimat, reicht der Platz nicht für 36 Nummern und sechs Sonderziele. Kartenmodus und Prüfung melden das.
 - In umstrittenen Gebieten folgt die Zuordnung den Länderflächen von Natural Earth. Mit Israel als Heimat steht Jerusalem deshalb für die Palästinensischen Gebiete. Von Hand umbenennen oder „Nachbarländer selbst“ wählen.
 - Einzelne Namen bleiben fremdsprachig, wenn OpenStreetMap keinen deutschen kennt.
+- Gesuchte Orte, die auf der Datumsgrenze liegen (etwa Taveuni), nennt Photon mit der Breite der ganzen Welt. Der Kartenmodus zeigt sie viel zu weit, danach von Hand heranzoomen.
 - Am Planrand kennt die Hügelregel nur das Gelände im Plan. Flüsse der Liste folgen der nächsten Feldecke und wirken etwas eckig.
 
 ### Live-Rechnung

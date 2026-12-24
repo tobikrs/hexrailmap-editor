@@ -41,16 +41,15 @@ test('appears below 15 km per field, disappears further out and can be hidden', 
   await app.screenshot('uebersicht-1280x800');
 
   // Below the column, covering neither frame, bottom bar nor attribution.
-  const [x, y, width, height] = (await mode().getAttribute('data-frame'))!.split(',').map(Number) as [number, number, number, number];
+  const left = Number((await mode().getAttribute('data-frame'))!.split(',')[0]);
   const own = await boxOf(card());
   const settings = await boxOf(page.getByTestId('einstellungen'));
   const status = await boxOf(page.getByTestId('kartenstatus'));
   expect(settings.y + settings.height).toBeLessThanOrEqual(own.y);
-  expect(own.x + own.width).toBeLessThan(x);
+  expect(own.x + own.width).toBeLessThan(left);
   expect(own.x + own.width).toBeLessThan(status.x);
   expect(own.width).toBeGreaterThanOrEqual(190);
   expect(own.width).toBeLessThanOrEqual(200);
-  expect(x + width + y + height).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Übersichtskarte ausblenden' }).click();
   expect(await card().count()).toBe(0);
