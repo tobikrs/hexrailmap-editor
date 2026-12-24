@@ -1,337 +1,359 @@
-# Architektur
+# Architecture
 
-Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so ist, steht in [`decisions.md`](decisions.md), was das Tool können soll, in [`requirements.md`](requirements.md).
+Interfaces, rules and known weaknesses of the map editor. Why something is the way it is, is in [`decisions.md`](decisions.md); what the tool should be able to do, in [`requirements.md`](requirements.md).
 
-## Grundsätze
+## Terms
 
-- **Ein Zeichenweg für Bildschirm und Papier.** `render/scene.ts` erzeugt aus dem Plan Formen in Millimetern, `svg.ts` und `pdf.ts` geben sie nur aus. Der Druck sieht deshalb aus wie der Editor.
-- **Der Plan ist unveränderlich.** Jede Änderung ist ein Befehl und ein Schritt zum Rückgängigmachen.
-- **`core`, `render` und `geo` kennen weder Svelte noch Browser** und laufen in Node. Netzabrufe kommen über `Services` von außen.
-- **Kein Zufall im Generator:** gleiche Daten und Einstellungen ergeben denselben Plan.
+The documentation uses these words throughout. Where the code already has a word, it takes precedence.
 
-## Raster (`core/hex.ts`)
+| German | English | In the code |
+| --- | --- | --- |
+| Plan | plan | `Plan` |
+| Kartenmodus | map mode | `MapMode` |
+| Feld | field (hex) | `Field`, `FieldKey` |
+| Ort | place | `Place`, kind `town` |
+| Stadtpunkt | town dot | kind `dot` |
+| Sonderziel | special destination | kind `special` |
+| Fähre | ferry | `Ferry` |
+| Hügel | hill | `hill` |
+| Flachland | flat land | `land` |
+| Rahmen | frame | `Frame` |
+| Ausschnitt | excerpt | `Excerpt` |
+| Beiblatt | supplement sheet | `buildSupplements` |
+| Klebekante | glue edge | `glue` |
+| Beschnitt | bleed | `bleed` |
+| Würfel | dice | `Dice` |
 
-- Felder stehen mit der Spitze nach oben, ungerade Reihen sind um ein halbes Feld nach rechts versetzt.
-- Jedes Feld, jede Ecke und jede Kante hat genau einen Schlüssel: Feld `"spalte,zeile"` ab 0, Ecke `"x,y"` auf einem ganzzahligen Gitter, Kante `"ecke|ecke"`.
-- `fieldCenter`, `vertexPoint` und `edgeMidpoint` geben Millimeter ab der linken oberen Planecke, `fieldAt`, `vertexAt` und `edgeAt` rechnen zurück.
-- `edgeNet` liefert das Netz der Kanten, `netPath` den besten Weg darauf, `shortestPath` ist die allgemeine Suche.
+## Principles
+
+- **One drawing path for screen and paper.** `render/scene.ts` turns the plan into shapes in millimetres, `svg.ts` and `pdf.ts` only output them. So the print looks like the editor.
+- **The plan is immutable.** Every change is a command and one undo step.
+- **`core`, `render` and `geo` know neither Svelte nor the browser** and run in Node. Network requests come from outside via `Services`.
+- **No randomness in the generator:** the same data and settings give the same plan.
+
+## Grid (`core/hex.ts`)
+
+- Fields are pointy side up, odd rows are shifted right by half a field.
+- Every field, vertex and edge has exactly one key: field `"col,row"` starting at 0, vertex `"x,y"` on an integer grid, edge `"vertex|vertex"`.
+- `fieldCenter`, `vertexPoint` and `edgeMidpoint` give millimetres from the top left corner of the plan, `fieldAt`, `vertexAt` and `edgeAt` convert back.
+- `edgeNet` delivers the network of edges, `netPath` the best way on it, `shortestPath` is the general search.
 
 ## Plan (`core/plan.ts`)
 
-- **Gelände** liegt zeilenweise in `terrain`, Index `row * cols + col`.
-- **Flüsse** (`rivers`) liegen nur zwischen zwei Landfeldern des Plans, nie am Wasser und nie am äußeren Rand. Eine Mündung endet an einer Ecke, die ein Wasserfeld berührt.
-- **Grenzen** (`borders`) sind ebenfalls eine Kantenmenge, auch am Kartenrand. `landAreas` in `ferries.ts` lässt das Streckennetz nicht über sie.
-- **Häfen** gibt es genau an Fährenden ohne Ort; sie entstehen und verschwinden automatisch.
-- **Fähren** mit leerem `path` sind unterbrochen (`brokenFerries`). Sie heilen von selbst, sobald wieder ein Weg über Wasser besteht.
-- **Ortsarten:** `town`, `special` und `dot`. Stadtpunkte (`dot`) spielen nicht mit; wer über `plan.places` rechnet, filtert mit `inGame`.
-- **Kartenrand** (`rim.ts`): Die angeschnittenen Felder gehören nicht zum Spiel. `terrainAt` bleibt außerhalb des Plans `undefined`, deshalb sehen Regeln, Prüfung und Fähren den Rand nicht. `surfaceAt` liefert sein Gelände, `Plan.rim` enthält nur Abweichungen vom automatischen Zustand.
-- **Bezug zur Erde:** `geo` (Mittelpunkt, Meter je Feld) und `sources` (Quellenangaben) stehen in jedem erzeugten Plan.
-- **Einstellungen** (`settings`, optional): Hügel, Flüsse, Ortsnummern, rote Punkte, Heimatland (`Country.id`, `null` ohne) und Art der Sonderziele, mit denen der Plan erzeugt wurde. Von Hand gezeichnete und ältere Pläne haben keine; die Würfel gehören nicht hinein.
-- **Würfel** (`dice`, optional): nur gesetzt, wenn nicht mit zwei W6 gespielt wird; lesen immer über `diceOf(plan)`.
+- **Terrain** is stored row by row in `terrain`, index `row * cols + col`.
+- **Rivers** (`rivers`) lie only between two land fields of the plan, never at water and never at the outer rim. A mouth ends at a vertex that touches a water field.
+- **Borders** (`borders`) are also a set of edges, on the map rim, too. `landAreas` in `ferries.ts` does not let the route network cross them.
+- **Harbours** exist exactly at ferry ends without a place; they appear and disappear automatically.
+- **Ferries** with an empty `path` are broken (`brokenFerries`). They heal by themselves as soon as there is a way over water again.
+- **Kinds of place:** `town`, `special` and `dot`. Town dots (`dot`) do not take part in the game; whoever computes over `plan.places` filters with `inGame`.
+- **Map rim** (`rim.ts`): the cut-off fields are not part of the game. `terrainAt` stays `undefined` outside the plan, so rules, check and ferries do not see the rim. `surfaceAt` delivers its terrain, `Plan.rim` holds only deviations from the automatic state.
+- **Relation to the Earth:** every generated plan has `geo` (centre, metres per field) and `sources` (source credits).
+- **Settings** (`settings`, optional): hills, rivers, place numbers, red dots, home country (`Country.id`, `null` for none) and kind of special destinations with which the plan was generated. Hand-drawn and older plans have none; the dice do not belong in there.
+- **Dice** (`dice`, optional): only set if the game is not played with two d6; always read them via `diceOf(plan)`.
 
-### Würfel (`core/dice.ts`)
+### Dice (`core/dice.ts`)
 
-`Dice` sind die Seitenzahlen in Lesereihenfolge: zwei oder drei aus 4, 6, 8, 10, kleinster zuerst. Bei drei Würfeln zählt der erste nur halb: untere Hälfte 1, obere 2. W4 mit zwei W6 und drei W6 ergeben deshalb dieselben Nummern, bleiben im Plan aber unterscheidbar. `diceFromSides` bringt die Würfel in diese Reihenfolge.
+`Dice` are the numbers of sides in reading order: two or three of 4, 6, 8, 10, smallest first. With three dice, the first counts only half: lower half 1, upper half 2. A d4 with two d6 and three d6 therefore give the same numbers but remain distinguishable in the plan. `diceFromSides` puts the dice into this order.
 
-- Jeder Würfel liefert eine Stelle, W10 zählt die 10 als 0. **Die Nummer 0 gibt es** (zwei W10, „00“), Nummern also nie auf wahr oder falsch prüfen.
-- `townNumbers(dice)` nennt alle Ortsnummern (16 bis 200), `regionNumbers(dice)` dieselben je Gegend.
-- `numberLabel(dice, art, nummer)` und `placeLabel(dice, ort)` sind die einzige Schreibweise, für Karte, Beiblatt, Oberfläche, Prüfung und Suche.
-- Sonderziele bleiben S1–S6 und hängen nicht an den Würfeln.
+- Each die gives one digit, a d10 counts 10 as 0. **The number 0 exists** (two d10, “00”), so never test numbers for true or false.
+- `townNumbers(dice)` lists all place numbers (16 to 200), `regionNumbers(dice)` the same by region.
+- `numberLabel(dice, kind, number)` and `placeLabel(dice, place)` are the only spelling, for map, supplement sheet, user interface, check and search.
+- Special destinations remain S1–S6 and do not depend on the dice.
 
-### Nummern
+### Numbers
 
-- `Place.numbers` ist aufsteigend, leer heißt ohne Nummer. Orte tragen höchstens drei Würfelnummern, Sonderziele eine von S1–S6 (`maxNumbers`, `numbersFor(plan, art)`).
-- `numberOwners(plan, art)` ordnet jeder Nummer ihren Ort zu. Doppelte verdeckt es; wer sie prüfen will, zählt über `Place.numbers`.
-- `addNumber` nimmt eine vergebene Nummer dem anderen Ort weg, `changeNumber` und `removeNumber` ändern und entfernen. `updatePlace` ändert nur Name und Art.
-- `numberPlaces(places, wanted?, dice?)` nummeriert nach Gegenden, `wanted` nennt die Anzahl je Ort, ohne `dice` gelten zwei W6. Ein Ort wird nie geteilt; passt eine Mischung nicht in Gegenden zu 4, 8 oder 10, bekommt ein Ort eine Nummer weniger. Sind mehr Nummern gewünscht, als es gibt, geben zuerst Städte ihre zusätzlichen ab.
-- **Würfel ändern:** `diceChange(plan, dice)` sagt vorher, was geschieht (`suggested`, `canKeep`, `losing`, `unnumbered`), `changeDice(dice, 'keep' | 'renumber')` tut es in einem Schritt. Ändert sich die Stellenzahl, geht nur `renumber`. `settings.numbers` folgt (`wishFor`): Wer die Obergrenze wollte, will die neue, sonst bleibt die Zahl, soweit sie passt.
-- **Für die Oberfläche:** `diceName`, `numberRange`, `readingNote` (dieselbe Lesehilfe wie auf dem Beiblatt), `exampleRoll` (fester Beispielwurf je Würfelsatz) und `diceFit` (ab 15 Feldern je Nummer passt es, ab 10 wird es eng).
+- `Place.numbers` is ascending, empty means no number. Places carry at most three dice numbers, special destinations one of S1–S6 (`maxNumbers`, `numbersFor(plan, kind)`).
+- `numberOwners(plan, kind)` maps each number to its place. It hides duplicates; to check for them, count via `Place.numbers`.
+- `addNumber` takes a taken number away from the other place, `changeNumber` and `removeNumber` change and remove. `updatePlace` changes only name and kind.
+- `numberPlaces(places, wanted?, dice?)` numbers by region, `wanted` gives the count per place, without `dice` two d6 apply. A place is never split; if a mix does not fit into regions of 4, 8 or 10, a place gets one number less. If more numbers are wanted than exist, cities give up their additional ones first.
+- **Changing dice:** `diceChange(plan, dice)` says beforehand what will happen (`suggested`, `canKeep`, `losing`, `unnumbered`), `changeDice(dice, 'keep' | 'renumber')` does it in one step. If the number of digits changes, only `renumber` works. `settings.numbers` follows (`wishFor`): whoever wanted the upper limit wants the new one, otherwise the count stays as far as it fits.
+- **For the user interface:** `diceName`, `numberRange`, `readingNote` (the same reading aid as on the supplement sheet), `exampleRoll` (a fixed example roll per dice set) and `diceFit` (from 15 fields per number it fits, from 10 it gets tight).
 
-### Befehle und Verlauf
+### Commands and history
 
-- `editor.run(command)` führt einen Befehl aus. Einen ganzen Plan setzt `editor.replace(plan, text)`, ein einziger Rückgängig-Schritt; dabei werden Flüsse am Wasser entfernt, Fähren geführt und Häfen angelegt.
+- `editor.run(command)` executes a command. `editor.replace(plan, text)` sets a whole plan, as a single undo step; in doing so, rivers at water are removed, ferries routed and harbours created.
 
-### Prüfung (`core/check.ts`)
+### Check (`core/check.ts`)
 
-`checkPlan(plan)` liefert Befunde `{ severity, text, target? }`, Fehler zuerst. `editor.jumpTo(target)` wählt die Stelle aus und rückt sie ins Bild.
+`checkPlan(plan)` delivers findings `{ severity, text, target? }`, errors first. `editor.jumpTo(target)` selects the spot and moves it into view.
 
-- **Fehler:** keine einzige oder doppelte Nummern, Ort im Wasser, unerreichbarer Ort, Fähre ohne Wasserverbindung.
-- **Warnungen:** freie Nummern, Ort ohne Nummer oder Namen, fehlende Sonderziele, Orte direkt nebeneinander, doppelte Fähre.
+- **Errors:** no number at all or duplicate numbers, place in water, unreachable place, ferry without a water connection.
+- **Warnings:** free numbers, place without number or name, missing special destinations, places directly next to each other, duplicate ferry.
 
-### Formate (`core/formats.ts`)
+### Formats (`core/formats.ts`)
 
-`FORMATS` nennt je Format Papier, Ausrichtung, Spalten, Zeilen und Rand; das erste ist die Vorgabe. `formatOf(cols, rows)` ordnet eine Größe zu, `null` heißt „Eigene“. `turnedFor` liefert das gedrehte Format, wenn ein gesuchtes Gebiet nicht zum Rahmen passt. Die Plandatei speichert kein Format.
+`FORMATS` lists paper, orientation, columns, rows and margin per format; the first one is the default. `formatOf(cols, rows)` assigns a size, `null` means “Eigene” (custom). `turnedFor` delivers the turned format if a searched area does not fit the frame. The plan file stores no format.
 
-## Plandatei (`core/file.ts`)
+## Plan file (`core/file.ts`)
 
-JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird Format 4, mit anderen Würfeln als zwei W6 Format 5 mit `dice`; ältere Programmstände melden dann „neuere Version“. `settings` kam ohne neue Nummer hinzu: Das Feld darf fehlen, ungültige Werte lehnt `parsePlan` ab.
+JSON with a version number, extension `.dampfross.json`. Format 4 is saved, with dice other than two d6 format 5 with `dice`; older program versions then report “neuere Version” (newer version). `settings` was added without a new number: the field may be missing, `parsePlan` rejects invalid values.
 
-| Format | Änderung | Beim Öffnen |
+| Format | Change | On opening |
 | --- | --- | --- |
-| 5 | `"dice":[6,8]`, nur bei anderen Würfeln | aktuell |
-| 4 | `borders` statt Gelände „Ausland“ | aktuell |
-| 3 | `"numbers":[25,26]` statt `"number":25` | wird umgewandelt (`abroad.ts`) |
-| 2 | eine Nummer je Ort | wird umgewandelt |
-| 1 | anders ausgerichtete Felder | wird abgelehnt |
+| 5 | `"dice":[6,8]`, only with other dice | current |
+| 4 | `borders` instead of the terrain “Ausland” (abroad) | current |
+| 3 | `"numbers":[25,26]` instead of `"number":25` | is converted (`abroad.ts`) |
+| 2 | one number per place | is converted |
+| 1 | fields oriented differently | is rejected |
 
-Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“.
+The same conversion applies to the saved copy in the browser and “Frühere Pläne” (earlier plans).
 
-## Zeichnen und Druck (`src/render/`)
+## Drawing and print (`src/render/`)
 
-- **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. Zweistellige stehen nebeneinander („25/26“), dreistellige untereinander, drei aufeinanderfolgende als „222–“ über „224“. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
-- **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
-- **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplements` das Beiblatt: bis 36 Nummern eine Seite, darüber Seiten mit der Ortsliste in drei Spalten (bis 120 je Seite) und eine letzte mit dem Rest. Mit anderen Würfeln steht oben, welcher vorn zählt.
-- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten. Papiere sind A4 bis A1; `paperMargin` gibt 10 mm, bei A2 und A1 15 mm. `shopPaper` nennt das kleinste Papier, auf das der Plan als ein Bogen passt (ab A3), `singleSheetBeyondA3` dasselbe nur für Pläne, die auf A3 nicht passen; dort ist die Druckerei im Dialog vorgewählt.
-- **Druckerei:** `buildShopSheet` gibt eine Seite, `buildShopSupplements` eine oder mehrere, jede in Endformat plus Beschnitt (`Sheet.bleed`), ohne Schnitt- und Klebemarken, die Karte mit Koordinaten in 2,12 mm statt 1,7 mm (`SHOP_COORDINATE_MM`). `renderPdf` setzt dafür `TrimBox` und `BleedBox`.
-- **`cmyk.ts`**: die einzige Zuordnung von Bildschirmfarbe zu CMYK. `cmykColors(plan, { inkSaving })` geht als `cmyk` an `renderPdf`; eine Farbe ohne Eintrag ist ein Fehler. **Wer in `style.ts` oder in einer Zeichenfunktion eine Farbe ergänzt oder ändert, trägt sie hier ein.** Die zwei Grenzfarben mischt `cmyk.ts` mit demselben Anteil (`borderShare`) wie der Bildschirm. Ohne die Option bleibt das PDF in RGB.
-- **Streifen:** ab 330 mm Breite Titel, Legende und Kontrollstrecke nebeneinander, ab 230 mm Titel neben der Kontrollstrecke und die Legende darunter, sonst alles untereinander.
-- **`turned`** an einer Textform dreht sie um 90°; genutzt für die Klebekante zwischen Blättern untereinander.
-- **`block.ts`**: `blockShapes` und `riverShape` zeichnen für den Kartenmodus einen Block mit den Maßen aus `scene.ts`.
-- **`pdf.ts`**: `renderPdf` läuft auch in Node. `ui/export.ts` lädt Schriften und PDF-Bibliothek erst beim Export.
-- **Maße:** Feld 12,0 mm, verkleinert auf zwei A4-Blätter 11,3 mm. Die Kontrollstrecke misst immer 100 mm. `tests/unit/print.test.ts` misst nach.
+- **`scene.ts`**: `buildScene(plan, options)`. The red border of a place lies under outlines, rivers and borders, the numbers above. Two-digit ones stand side by side (“25/26”), three-digit ones stacked, three consecutive ones as “222–” above “224”. `borderPen` delivers width and colour of the border per scale, also for the legend.
+- **`labels.ts`**: dimensions of the place symbols (`RING`, `DOT_RADIUS`) and position of the names.
+- **`sheet.ts`**: `buildCanvas` gives map and strip with title, sources, legend and control bar, `buildImage` the same with a white margin, `buildSupplements` the supplement sheet: up to 36 numbers one page, above that pages with the list of places in three columns (up to 120 per page) and a last one with the rest. With other dice, the top states which one counts first.
+- **`tiling.ts`**: `layoutPages` computes number of sheets and scale, `buildPages` the finished pages. Papers are A4 to A1; `paperMargin` gives 10 mm, on A2 and A1 15 mm. `shopPaper` names the smallest paper the plan fits on as one sheet (from A3), `singleSheetBeyondA3` the same only for plans that do not fit on A3; for these, the print shop is preselected in the dialog.
+- **Print shop:** `buildShopSheet` gives one page, `buildShopSupplements` one or more, each in trim size plus bleed (`Sheet.bleed`), without cut and glue marks, the map with coordinates in 2.12 mm instead of 1.7 mm (`SHOP_COORDINATE_MM`). `renderPdf` sets `TrimBox` and `BleedBox` for this.
+- **`cmyk.ts`**: the only mapping from screen colour to CMYK. `cmykColors(plan, { inkSaving })` goes to `renderPdf` as `cmyk`; a colour without an entry is an error. **Whoever adds or changes a colour in `style.ts` or in a drawing function enters it here.** `cmyk.ts` mixes the two border colours with the same share (`borderShare`) as the screen. Without the option, the PDF stays in RGB.
+- **Strip:** from 330 mm width, title, legend and control bar side by side, from 230 mm title beside the control bar with the legend below, otherwise everything stacked.
+- **`turned`** on a text shape rotates it by 90°; used for the glue edge between sheets stacked one above the other.
+- **`block.ts`**: `blockShapes` and `riverShape` draw a block for map mode with the dimensions from `scene.ts`.
+- **`pdf.ts`**: `renderPdf` also runs in Node. `ui/export.ts` loads fonts and PDF library only on export.
+- **Dimensions:** field 12.0 mm, scaled down to two A4 sheets 11.3 mm. The control bar always measures 100 mm. `tests/unit/print.test.ts` re-measures.
 
-## Kartendaten (`src/geo/`)
+## Map data (`src/geo/`)
 
-- **`load.ts`** lädt, was der Generator braucht. Die Adresse der Vektorkacheln enthält einen Datumsstand, deshalb immer über das TileJSON holen.
-- **`mercator.ts`** rechnet zwischen Welt und Planmillimetern. `nominalKm` rechnet die Feldbreite auf 50° Breite um; Regeln je Maßstab richten sich danach und ändern sich beim Verschieben nicht.
-- **`overview.ts`** macht aus den Bögen der Länderflächen (`countries-110m`) einen SVG-Pfad, an der Datumsgrenze getrennt, und rechnet Fenster und Rahmen der Übersichtskarte.
-- **`large-rivers.json`** ist die Flussliste nach Rang aus Natural Earth, gepackt 210 KB. Sie wird erst ab 9 km je Feld geladen und entsteht mit `node scripts/flussliste.ts <Ordner>`.
-- **`names.ts`** wählt deutsche oder lateinische Namen, **`sources.ts`** die Quellenangaben, **`search.ts`** fragt Photon.
+- **`load.ts`** loads what the generator needs. The address of the vector tiles contains a date stamp, so always get it via the TileJSON.
+- **`mercator.ts`** converts between world and plan millimetres. `nominalKm` converts the field width to 50° latitude; rules by scale are based on it and do not change on panning.
+- **`overview.ts`** turns the arcs of the country areas (`countries-110m`) into an SVG path, split at the date line, and computes window and frame of the overview map.
+- **`large-rivers.json`** is the river list by rank from Natural Earth, 210 KB packed. It is only loaded from 9 km per field and is created with `node scripts/flussliste.ts <folder>`.
+- **`names.ts`** chooses German or Latin names, **`sources.ts`** the source credits, **`search.ts`** queries Photon.
 
-| Zweck | Quelle |
+| Purpose | Source |
 | --- | --- |
-| Gewässer, Flüsse, Orte, Fährlinien, Hintergrundkarte | OpenFreeMap (OpenStreetMap) |
-| Höhen | Terrain Tiles auf AWS (Terrarium-PNG) |
-| Ortssuche | Photon, nur beim Absenden der Suche |
-| Länderflächen | `world-atlas` (Natural Earth), fest eingebaut |
-| Große Flüsse | Natural Earth, fest eingebaut |
+| Waters, rivers, places, ferry lines, background map | OpenFreeMap (OpenStreetMap) |
+| Elevations | Terrain Tiles on AWS (Terrarium PNG) |
+| Place search | Photon, only on submitting the search |
+| Country areas | `world-atlas` (Natural Earth), built in |
+| Major rivers | Natural Earth, built in |
 
 ## Generator (`src/geo/generate/`)
 
-`generatePlan(data, options, given)` liefert `{ plan, stats, notes }`. `stats` und die fertigen Hinweise in `notes` werden nicht gespeichert.
+`generatePlan(data, options, given)` delivers `{ plan, stats, notes }`. `stats` and the finished hints in `notes` are not saved.
 
-`options.dice` sind die Würfel des Plans, `options.numbers` höchstens so viele, wie sie hergeben. Bis zu N/9 Städte bekommen zwei Nummern.
+`options.dice` are the dice of the plan, `options.numbers` at most as many as they provide. Up to N/9 cities get two numbers.
 
-**Reihenfolge:** Wasser, Hügel, Flüsse, Grenzen und Rand, Fähren, Orte mit Sonderzielen und Nummern. Fähren kommen vor den Orten, weil Inseln ohne Verbindung keine Orte bekommen.
+**Order:** water, hills, rivers, borders and rim, ferries, places with special destinations and numbers. Ferries come before places, because islands without a connection get no places.
 
-- **`given`** übernimmt feststehende Teile unverändert: `coast`, `hills`, `rivers`. `riversInland` macht breite Flüsse immer zu Binnenwasser. So gleicht der fertige Plan der Vorschau.
-- **Hügel** (`hills.ts`): `HillMap` rechnet auf einem beliebig großen Raster, `hillsOnBoard` wendet sie auf den Plan an.
-- **Flüsse** (`rivers.ts`, `corners.ts`): ab 9 km je Feld aus der Liste nach Rang, darunter aus den Kacheln.
-- **Ausland:** Der Generator rechnet intern mit Auslandsfeldern (`Ground`), `withAbroadAsBorders` macht daraus Grenzen. Zu welchem Land ein Feld gehört, steht in `Country.fields`; `countriesIn(lands, frame)` füllt das nach derselben Regel wie die Vorschau, siehe „Land je Feld“ unter [Live-Rechnung](#live-rechnung-srcgeolive).
-- **Sonderziele ohne Heimatland** (`chooseSpecials`) sind Orte außerhalb des Plans, höchstens eine längere Planseite weit.
-- **Sonderziele mit Heimatland** (`countries.ts`, `places.ts`): `borderFields` sammelt die Grenzfelder je Nachbarland, `mainCities` die wichtigste Stadt, `neighbourSpecials` wählt aus.
+- **`given`** takes over fixed parts unchanged: `coast`, `hills`, `rivers`. `riversInland` always makes wide rivers inland water. This way, the finished plan matches the preview.
+- **Hills** (`hills.ts`): `HillMap` computes on a grid of any size, `hillsOnBoard` applies it to the plan.
+- **Rivers** (`rivers.ts`, `corners.ts`): from 9 km per field from the list by rank, below that from the tiles.
+- **Abroad:** internally, the generator computes with abroad fields (`Ground`), `withAbroadAsBorders` turns them into borders. Which country a field belongs to is in `Country.fields`; `countriesIn(lands, frame)` fills this by the same rule as the preview, see “Country per field” under [Live computation](#live-computation-srcgeolive).
+- **Special destinations without a home country** (`chooseSpecials`) are places outside the plan, at most one longer plan side away.
+- **Special destinations with a home country** (`countries.ts`, `places.ts`): `borderFields` collects the border fields per neighbouring country, `mainCities` the most important city, `neighbourSpecials` selects.
 
-## Live-Rechnung (`src/geo/live/`)
+## Live computation (`src/geo/live/`)
 
-Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in Blöcken von 8 × 8 Feldern. Spalten und Zeilen sind überall Eingabe.
+Computes terrain, rivers and, with a home country, the border for map mode in blocks of 8 × 8 fields. Columns and rows are input everywhere.
 
-| Modul | Aufgabe |
+| Module | Task |
 | --- | --- |
-| `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `middleOf`, `frameAt`) |
-| `lands.ts`, `coast.ts`, `river-net.ts` | Landmassen, Küstenregel, Flüsse nah dran |
-| `countries.ts` | `CountryMap`: Land je Feld, für Vorschau und fertigen Plan dieselbe Regel |
-| `river-choice.ts` | `RiverChoice`: welche Flüsse unter 9 km je Feld bei weniger als 100 % bleiben |
-| `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
-| `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen und Landmassen, mit Heimatland auch Ausland und Grenze |
-| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt. Scheitert ein Abruf, der noch zum vorigen Ausschnitt gehört, zählt das nicht als Ausfall, sondern wird neu versucht |
-| `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
-| `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
-| `plan-worker.ts` | Rechnet den fertigen Plan in einem zweiten Worker; Einstieg ist `src/ui/plan-worker.ts` |
-| `files.ts` | Der zweite Worker holt seine Dateien über den Kachelspeicher des ersten (`MessageChannel`) |
+| `grid.ts` | zoom steps (`latticeAt`, `stepFor`), grid of an existing plan (`latticeOfPlan`), blocks, excerpt for the frame (`cornerFor`, `middleOf`, `frameAt`) |
+| `lands.ts`, `coast.ts`, `river-net.ts` | landmasses, coast rule, rivers up close |
+| `countries.ts` | `CountryMap`: country per field, the same rule for preview and finished plan |
+| `river-choice.ts` | `RiverChoice`: which rivers remain below 9 km per field at less than 100 % |
+| `list-rivers.ts`, `map-tile.ts`, `measure.ts` | rivers of the list per block, reading tiles, water share and elevations per field |
+| `live-map.ts` | `LiveMap`: a block with terrain, hills, rivers and landmasses, with a home country also abroad and border |
+| `tile-store.ts` | tile store: at most 6 requests at once, discards waiting ones for a new excerpt. If a request that still belongs to the previous excerpt fails, it does not count as an outage but is retried |
+| `preview.ts`, `worker.ts` | control from the centre outwards, messages of the worker; the entry point is `src/ui/live-worker.ts` |
+| `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: from preview to finished plan |
+| `plan-worker.ts` | computes the finished plan in a second worker; the entry point is `src/ui/plan-worker.ts` |
+| `files.ts` | the second worker fetches its files through the tile store of the first (`MessageChannel`) |
 
-**Ablauf:** `Preview.show({ lattice, from, to, home, hillDensity, riverDensity, version })` liefert Blöcke, `planPart` schneidet daraus den Plan, `loadPlanData` und `finishPlan` machen ihn fertig.
+**Flow:** `Preview.show({ lattice, from, to, home, hillDensity, riverDensity, version })` delivers blocks, `planPart` cuts the plan out of them, `loadPlanData` and `finishPlan` finish it.
 
-**Beim Verschieben springt nichts.** Das Raster ist an der Welt verankert, ein Block hängt nur von Zoomstufe und Ort ab, nie vom Ausschnitt. Braucht eine Regel etwas von weiter weg, bleibt der Block offen, bis die Kachel da ist. Er erscheint später, aber nie falsch.
+**Nothing jumps on panning.** The grid is anchored to the world, a block depends only on zoom step and location, never on the excerpt. If a rule needs something from further away, the block stays open until the tile is there. It appears later, but never wrong.
 
-**Küste ab 9 km je Feld: Land geht vor Meer.** Was über Land verbunden ist, bleibt verbunden. Jedes Land ab einem Viertel Feld bekommt ein Feld, Inseln ab 0,6 Feldern. Stoßen getrennte Landmassen aneinander, wird das schwächere Feld Meer. Alle Schwellen stehen oben in `coast.ts`.
+**Coast from 9 km per field: land takes precedence over sea.** What is connected over land stays connected. Every piece of land of a quarter field or more gets a field, islands from 0.6 fields. If separate landmasses touch, the weaker field becomes sea. All thresholds are at the top of `coast.ts`.
 
-**Land je Feld** (`CountryMap`): Es zählt das Land mit dem größten Anteil am Feld, gemessen an rund 320 Punkten, die in jedem Feld gleich liegen. Wo die Länderflächen nur Meer kennen, an Küsten und auf kleinen Inseln, zählt das nächste Land der Welt. Beides hängt nur vom Ort ab, nicht vom Block oder vom Ausschnitt. Ob das Feld überhaupt Land ist, entscheiden weiter Küste und Kacheln.
+**Country per field** (`CountryMap`): the country with the largest share of the field counts, measured at about 320 points that lie the same in every field. Where the country areas only know sea, on coasts and small islands, the nearest country in the world counts. Both depend only on the location, not on the block or the excerpt. Whether the field is land at all is still decided by coast and tiles.
 
-- `measured(field)`: gemessenes Land oder `null` im Meer.
-- `at(field)`: das Land, zu dem das Feld gehört, sobald es Land ist.
+- `measured(field)`: measured country or `null` in the sea.
+- `at(field)`: the country the field belongs to as soon as it is land.
 
-**Heimatland:** `home` ist überall eine Liste von `Country.id`, `null` heißt: kein Ausland, keine Grenze. `LiveMap` merkt sich Blöcke ohne Heimatland und leitet Ausland, Grenze und Hügel daraus ab, ein Wechsel kostet deshalb nur 1 bis 3 ms je Block.
+**Home country:** `home` is everywhere a list of `Country.id`, `null` means: no abroad, no border. `LiveMap` keeps blocks without a home country and derives abroad, border and hills from them, so a change costs only 1 to 3 ms per block.
 
-| In `Block` | Inhalt |
+| In `Block` | Content |
 | --- | --- |
-| `borders` | Grenze zwischen Heimat und Ausland, dieselben Kanten wie im fertigen Plan; nie am Wasser, leer ohne Heimatland |
-| `abroad` | je Feld, ob es Land im Ausland ist; `null` ohne Heimatland |
-| `terrain` | im Ausland `land` statt `hill` |
-| `hills` | Hügel ohne Rücksicht auf Ausland, für den fertigen Plan |
+| `borders` | border between home and abroad, the same edges as in the finished plan; never at water, empty without a home country |
+| `abroad` | per field, whether it is land abroad; `null` without a home country |
+| `terrain` | abroad `land` instead of `hill` |
+| `hills` | hills regardless of abroad, for the finished plan |
 
-**Einstellungen ändern und Länder abfragen:**
+**Changing settings and querying countries:**
 
-| Stelle | Schnittstelle |
+| Where | Interface |
 | --- | --- |
-| Oberfläche | `session.change({ hillDensity: 0.5 })` nimmt jede Auswahl aus `GenerateOptions`, `session.options` liest sie. `session.home = ['756']` oder `null` ist die Kurzform für das Heimatland. `current` passt erst wieder, wenn der neue Plan da ist |
-| Länder | `await session.countries()` nennt `{ id, name }` der Länder unter dem Rahmen, deutsch sortiert, `null` bei einem Fehler. Der Worker beantwortet dafür `countries` mit `id` und `area` |
-| Vorschau-Worker | `home`, `hillDensity`, `riverDensity` und `version` in `show`; ohne Angabe gelten 100 % |
-| Plan-Worker | `options` im Auftrag `plan`, vollständige `GenerateOptions` |
+| User interface | `session.change({ hillDensity: 0.5 })` takes any selection from `GenerateOptions`, `session.options` reads it. `session.home = ['756']` or `null` is the short form for the home country. `current` only fits again once the new plan is there |
+| Countries | `await session.countries()` lists `{ id, name }` of the countries under the frame, sorted in German order, `null` on an error. For this, the worker answers `countries` with `id` and `area` |
+| Preview worker | `home`, `hillDensity`, `riverDensity` and `version` in `show`; if not given, 100 % applies |
+| Plan worker | `options` in the job `plan`, complete `GenerateOptions` |
 
-- **Vorschau:** Nur `home`, `hillDensity` und `riverDensity` verwerfen die Blöcke. Ortsnummern, rote Punkte und Sonderziele ändern allein den fertigen Plan.
-- **`version`:** Die Seite zählt hoch, sobald sie Blöcke verwirft. Der Worker schickt dann alle neu, auch die anderer Zoomstufen, und die Seite übergeht Nachrichten mit alter Nummer. Wer Blöcke verwirft, ohne hochzuzählen, wartet vergeblich auf neue.
-- **Rasches Ziehen staut sich nicht:** `change` rechnet nicht selbst. Bestellt wird mit dem Stand beim nächsten Bildschirmbild, Überholtes verfällt. Im Test führten 60 Änderungen zu einem einzigen Plan.
+- **Preview:** only `home`, `hillDensity` and `riverDensity` discard the blocks. Place numbers, red dots and special destinations change only the finished plan.
+- **`version`:** the page counts up as soon as it discards blocks. The worker then sends all of them anew, including those of other zoom steps, and the page ignores messages with an old number. Whoever discards blocks without counting up waits in vain for new ones.
+- **Fast dragging does not pile up:** `change` does not compute itself. The order is placed with the state at the next screen frame, outdated ones expire. In a test, 60 changes led to a single plan.
 
-**Flüsse unter 9 km je Feld:** In Städten wechselt ein Fluss oft den Namen. `river-net.ts` verbindet die Stücke, schließt kurze Lücken und führt Hauptflüsse durch Wasserflächen weiter, damit Städte erkennbar bleiben.
+**Rivers below 9 km per field:** in cities, a river often changes its name. `river-net.ts` connects the pieces, closes short gaps and carries main rivers on through water areas, so that cities remain recognisable.
 
-**Regler für Hügel und Flüsse** (0 bis 200 %, im Code 0 bis 2). Vorschau und fertiger Plan rechnen gleich, denn der Plan übernimmt die Blöcke. Bei 100 % bleibt alles, wie es ohne Regler war.
+**Sliders for hills and rivers** (0 to 200 %, in the code 0 to 2). Preview and finished plan compute the same, because the plan takes over the blocks. At 100 %, everything stays as it was without a slider.
 
-| Was | Regel |
+| What | Rule |
 | --- | --- |
-| Hügel | `HillMap` mit `hillDensity`, wie in `generatePlan`; bei 0 % keine Höhenkacheln |
-| Flüsse ab 9 km je Feld | `shiftedRank` in `rivers.ts` verschiebt den Rang, gemeinsam mit `layRivers`. Anders als in `generatePlan` kommen keine Flüsse aus den Kacheln dazu |
-| Flüsse darunter, unter 100 % | `RiverChoice`: vom Netz bei 100 % bleiben ganze Flüsse ab einer Mindestlänge, bei 50 % rund 24 Felder, dazu jeder Fluss, in den ein bleibender mündet. Kürzere bleiben als Verbindung von höchstens 48 Feldern zwischen zwei verschiedenen Stellen an bleibenden Flüssen oder Seen; Ringe und das Meer zählen nicht |
-| Flüsse darunter, über 100 % | Auch kürzere benannte Flüsse zählen, bei 200 % ab gut 2 statt 9 Feldern. Das Netz bei 100 % ist die Vorgabe (`given`) und verliert keine Kante |
+| Hills | `HillMap` with `hillDensity`, as in `generatePlan`; at 0 % no elevation tiles |
+| Rivers from 9 km per field | `shiftedRank` in `rivers.ts` shifts the rank, together with `layRivers`. Unlike in `generatePlan`, no rivers from the tiles are added |
+| Rivers below that, under 100 % | `RiverChoice`: of the network at 100 %, whole rivers of a minimum length or more remain, at 50 % about 24 fields, plus every river that a remaining one flows into. Shorter ones remain as a connection of at most 48 fields between two different points on remaining rivers or lakes; rings and the sea do not count |
+| Rivers below that, over 100 % | shorter named rivers count, too, at 200 % from just over 2 instead of 9 fields. The network at 100 % is the given (`given`) and loses no edge |
 
-`LiveMap.setDensity` vergisst nur, was von der geänderten Dichte abhängt.
+`LiveMap.setDensity` only forgets what depends on the changed density.
 
-**Hinweise für die Nutzung:**
+**Notes on usage:**
 
-- Die Grenze eines Blocks zeichnet `borderShape` (`render/block.ts`) mit Strich und Farbe aus `borderPen`; liegt sie an einem Fluss, rückt sie auf die Seite, die `Block.abroad` nennt.
-- Zur Wahl stehen Länder mit mindestens einem Feld. Ein Heimatland außerhalb des Rahmens ist erlaubt: Dann ist alles Ausland, und der Plan bekommt keine Orte.
-- `loadPlanData` lädt keine Höhen. In `planSources` trotzdem `elevation: true` angeben, denn die Hügel stammen daraus.
-- Die Nachricht `state` nennt in `error` den Grund eines Fehlers, in `missing` die offenen Blöcke.
-- Die Nachricht `block` nennt in `ms` die Rechenzeit, `null` bei einem Block aus dem Speicher.
+- `borderShape` (`render/block.ts`) draws the border of a block with the line and colour from `borderPen`; if it lies on a river, it moves to the side that `Block.abroad` names.
+- Countries with at least one field are available for selection. A home country outside the frame is allowed: then everything is abroad, and the plan gets no places.
+- `loadPlanData` loads no elevations. Nevertheless, pass `elevation: true` in `planSources`, because the hills come from them.
+- The message `state` names the reason for an error in `error`, the open blocks in `missing`.
+- The message `block` names the computing time in `ms`, `null` for a block from the cache.
 
-## Kartenmodus (`src/ui/`)
+## Map mode (`src/ui/`)
 
-Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein.
+Full screen over the editor: the blue frame stays put, the map moves underneath. It is the way to plans from real landscape: `Shell.openMap({ place?, search? })` leads into it from start view, bar, menu, keys (K and G) and command search.
 
-Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Die Würfel behält nur „Ausschnitt ändern“, ein neuer Plan hat zwei W6; der Regler „Ortsnummern“ reicht bis zu ihrer Obergrenze. Geändert werden sie über das Würfel-Panel und wirken wie jede andere Einstellung. Über dem Regler steht die vergebene Zahl nur, wenn der fertige Plan zu Rahmen und Spalte passt (`Settled.options`), sonst das Ziel („höchstens 50“). Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
+Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIONS`. Only “Ausschnitt ändern” (change excerpt) keeps the dice, a new plan has two d6; the “Ortsnummern” (place numbers) slider goes up to their upper limit. They are changed via the dice panel and take effect like any other setting. Above the slider, the assigned count is shown only if the finished plan matches frame and side column (`Settled.options`), otherwise the target (“höchstens 50”, at most 50). A plan with a location says “Ausschnitt ändern”, otherwise “Aus echter Landschaft” (from real landscape). An older plan with borders without `settings` gets the country under the centre as its home country. If nothing has changed, “Übernehmen” (apply) replaces nothing.
 
-| Modul | Aufgabe |
+| Module | Task |
 | --- | --- |
-| `MapMode.svelte` | Oberfläche, Gesten, Tastatur, Suche, Übernehmen, Quellenangaben, Messwerte |
-| `MapSettings.svelte` | Spalte links: Größe, Regler, Würfel, Ortsnummern, Heimatland, Sonderziele, Hinweise |
-| `DiceDialog.svelte` | Würfel-Panel für Kartenmodus und Editor; „Nummern im Plan“ nur, wenn ein Plan übergeben ist und Nummern trägt |
-| `DiceRow.svelte`, `DiceFaces.svelte` | Zeile „Würfel“ mit „Ändern“ in Spalte und Ortsliste |
-| `SizeChoice.svelte` | Format oder eigene Spalten und Zeilen mit Satz zu Feldzahl und Blättern (`sheetCount`), auch für „Neuer Plan“ |
-| `Overview.svelte` | Übersichtskarte unter der Spalte, unter 15 km je Feld; Geometrie in `geo/overview.ts` |
-| `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
-| `wheel.ts` | Mausrad, Wischen und Spreizen unterscheiden, auch für die Zeichenfläche des Editors |
-| `map-session.svelte.ts` | `MapSession` verbindet Kamera, beide Worker und Zeichenfläche und bestellt den Plan, wenn die Karte ruht |
-| `map-layers.ts`, `paint.ts` | Blöcke samt Flüssen als Bilder zwischenspeichern und zeichnen |
-| `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern, einmal mit und einmal ohne Kartenrand |
-| `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
-| `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
+| `MapMode.svelte` | user interface, gestures, keyboard, search, applying, source credits, measurements |
+| `MapSettings.svelte` | left side column: size, sliders, dice, place numbers, home country, special destinations, notes |
+| `DiceDialog.svelte` | dice panel for map mode and editor; “Nummern im Plan” (numbers in the plan) only if a plan is passed in and carries numbers |
+| `DiceRow.svelte`, `DiceFaces.svelte` | “Würfel” (dice) row with “Ändern” (change) in the side column and the list of places |
+| `SizeChoice.svelte` | format or custom columns and rows with a sentence on the number of fields and sheets (`sheetCount`), also for “Neuer Plan” (new plan) |
+| `Overview.svelte` | overview map below the side column, under 15 km per field; geometry in `geo/overview.ts` |
+| `map-camera.ts` | `MapCamera`: panning, momentum, zoom in steps, snapping to whole fields, conversion between screen, grid and plan. No browser, time comes from outside |
+| `wheel.ts` | telling mouse wheel, swiping and pinching apart, also for the editor's drawing area |
+| `map-session.svelte.ts` | `MapSession` connects camera, both workers and drawing area and orders the plan when the map is at rest |
+| `map-layers.ts`, `paint.ts` | caching blocks including rivers as images and drawing them |
+| `plan-worker.ts` | draws the finished plan without place numbers, once with and once without the map rim |
+| `map-measure.ts` | frame rate and time per block, measurement run over Hamburg, Switzerland and Tyrol |
+| `hand-work.ts` | detects whether the plan has been worked on by hand |
 
-**Formatvorschlag.** Nach einer Suche bietet die Spalte das gedrehte Format an, solange der Ort im Rahmen liegt. Annehmen setzt die Größe und fliegt den Treffer neu an.
+**Format suggestion.** After a search, the side column offers the turned format as long as the place is in the frame. Accepting it sets the size and flies to the hit anew.
 
-**Einstellungen ändern.** Regler warten 0,15 s, dann verfallen die Blöcke (`BlockLayers.expire`): Das alte Bild bleibt stehen, bis das neue gerechnet ist. Eine neue Größe behält Mitte und Zoomstufe.
+**Changing settings.** Sliders wait 0.15 s, then the blocks expire (`BlockLayers.expire`): the old picture stays until the new one is computed. A new size keeps centre and zoom step.
 
-**Der Rahmen steht fest.** `fitFrame` rechnet mit der Höhe von Kopf- und Fußleiste, deshalb sind beide während einer Sitzung gleich hoch: Maßstab und Meldung haben zusammen zwei Zeilen, eine Fehlermeldung bekommt beide, und die Quellenangabe in der Leiste ist eine feste kurze Zeile.
+**The frame stays put.** `fitFrame` calculates with the height of top bar and footer bar, so both keep the same height during a session: scale and message together have two lines, an error message gets both, and the source credit in the bar is a fixed short line.
 
-**Zoomstufen.** Feste Stufen von 213 bis 0,15 km je Feld. Hat ein Plan einen eigenen Maßstab, ersetzt sein Gitter die nächste Stufe (`excerptOfFrame`). So öffnet er deckungsgleich, und Übernehmen ohne Bewegen ändert den Ausschnitt nicht.
+**Zoom steps.** Fixed steps from 213 to 0.15 km per field. If a plan has its own scale, its grid replaces the nearest step (`excerptOfFrame`). So it opens congruently, and applying without moving does not change the excerpt.
 
-**Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zu Ausschnitt und Einstellungen passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
+**Valid plan.** `MapSession.current` returns the finished plan only if the camera is at rest and it matches excerpt and settings. Whoever applies asks `current` and not `status`, which lags one frame behind the movement.
 
-**Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
+**Applying** is a single undo step (`editor.replace`). `editor.markPristine` keeps a checksum of the plan file without title in `localStorage`; the examples set it, too. If the plan differs from it and is not empty, map mode warns before replacing.
 
-**Beim Schieben nur fertige Bilder.** Je Bildschirmbild werden Bilder verrückt; viele Striche und Beschneiden entlang der Feldkanten passieren vorher und nur einmal. Blockbilder zeichnet der Browser ohne Grafikkarte (`willReadFrequently`), denn mit ihr meldet sich die Arbeit erst später und die Frist je Bild griffe nicht.
+**Only finished images while panning.** Per screen frame, images are moved; many strokes and clipping along the field edges happen beforehand and only once. The browser draws block images without a graphics card (`willReadFrequently`), because with one, the work only reports back later and the time limit per frame would not apply.
 
-**Anzeige beim Rechnen.** Neue Blockbilder blenden ein, das deckt auch den Wechsel der Zoomstufe weich ab; der alte Plan geht dabei als Überblendung. Wo noch Blöcke fehlen, liegt ein blasses Feldraster unter einem wandernden Licht, und über die Felder im Rahmen läuft es bis zum fertigen Plan in Blau. Der Rahmen atmet nur leise. Mit „weniger Bewegung“ im System steht alles still. Verläufe füllen nur den Streifen, in dem das Licht gerade ist, sonst kosten sie Bildrate.
+**Display while computing.** New block images fade in, which also softly covers a change of zoom step; the old plan goes as a cross-fade. Where blocks are still missing, a pale field grid lies under a wandering light, and it runs in blue over the fields in the frame until the plan is finished. The frame only breathes quietly. With “reduce motion” set in the system, everything stands still. Gradients fill only the strip where the light currently is, otherwise they cost frame rate.
 
-**Quellen.** Unten rechts steht nur die Angabe von OpenFreeMap, alles Weitere öffnet „Alle Quellen“. Die Liste steht auch geschlossen im Dokument.
+**Sources.** At the bottom right there is only the credit for OpenFreeMap, everything else is opened by “Alle Quellen” (all sources). The list is in the document even when closed.
 
-**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern. Der Bericht nennt Bildrate, Zeit der Seite je Bild und Rechenzeit je Block. „Bis zum fertigen Plan“ zählt vom Loslassen oder von der letzten Änderung bis zum fertigen Plan.
+**Measurements:** key M in map mode. “Messlauf starten” (start measurement run) drives the same route in three areas with fresh workers. The report states frame rate, time of the page per frame and computing time per block. “Bis zum fertigen Plan” (until the plan is finished) counts from letting go or from the last change until the finished plan.
 
-## Oberfläche (`src/ui/`)
+## User interface (`src/ui/`)
 
-- **`editor.svelte.ts`** hält den Zustand, `App.svelte` Tastenkürzel und Dialoge (`dialog`), `layouts/Lotse.svelte` die Anordnung. Neuer Dialog: Muster `NewPlanDialog.svelte`.
-- **Würfel-Panel:** im Editor ein Dialog von `App.svelte` (`Shell.openDice`), sodass dessen Tastenkürzel ruhen; im Kartenmodus liegt es neben dessen `<dialog>`, damit Tasten nicht die Karte bewegen. Knöpfe an ihrer Grenze tragen `aria-disabled` statt `disabled`, sonst ginge der Fokus verloren. Schließen nur über `Dialog.close()`, dann kehrt der Fokus zurück.
-- **`tools.ts`** und **`preview.ts`**: neue Werkzeuge an beiden Stellen ergänzen. `previewPoint` und `previewField` sagen, was ein Klick träfe, `nextStep` liefert den Text für den nächsten Schritt.
-- **`pointer.ts`**: Fluss und Grenze teilen sich Zeichnen, Vorschau und Radierer (`LINES`). `eraseTarget` entscheidet für Radierer und Vorschau gemeinsam.
-- **`tokens.css`** enthält alle Farben, Schriftgrößen und Abstände, `app.css` die gemeinsamen Formen. Komponenten verwenden nur diese Werte.
-- **`storage.ts`** sichert laufend im Browser. Verdrängte Pläne liegen unter „Frühere Pläne“, höchstens zehn. Beim Schließen der Seite schreibt die App in den `localStorage`, weil IndexedDB dann nicht mehr fertig wird.
-- **Startansicht** nur ohne Sicherung. Eine unlesbare Sicherung führt zu einer Meldung.
+- **`editor.svelte.ts`** holds the state, `App.svelte` keyboard shortcuts and dialogs (`dialog`), `layouts/Lotse.svelte` the layout. New dialog: follow the pattern of `NewPlanDialog.svelte`.
+- **Dice panel:** in the editor a dialog of `App.svelte` (`Shell.openDice`), so that its keyboard shortcuts rest; in map mode it lies beside its `<dialog>`, so that keys do not move the map. Buttons at their limit carry `aria-disabled` instead of `disabled`, otherwise focus would be lost. Close only via `Dialog.close()`, then focus returns.
+- **`tools.ts`** and **`preview.ts`**: add new tools in both places. `previewPoint` and `previewField` say what a click would hit, `nextStep` delivers the text for the next step.
+- **`pointer.ts`**: river and border share drawing, preview and eraser (`LINES`). `eraseTarget` decides for eraser and preview together.
+- **`tokens.css`** contains all colours, font sizes and spacings, `app.css` the shared shapes. Components use only these values.
+- **`storage.ts`** keeps saving in the browser. Displaced plans are under “Frühere Pläne” (earlier plans), at most ten. When the page is closed, the app writes to `localStorage`, because IndexedDB no longer finishes then.
+- **Start view** only without a saved copy. An unreadable saved copy leads to a message.
 
-## Tests und Skripte
+## Tests and scripts
 
-Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e -- start`. Importe von TypeScript-Dateien tragen die Endung `.ts`.
+Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- start`. Imports of TypeScript files carry the extension `.ts`.
 
-- **Browsertests:** `startApp()` in `tests/e2e/helper.ts` startet Entwicklungsserver und Chromium, `errors` sammelt Konsolenfehler. `startMapApp()` in `kartenmodus-helfer.ts` beantwortet die Kartendienste aus gespeicherten Daten und kann einzelne ausfallen lassen. `tests/e2e/map.ts` rechnet Planmaße in Bildschirmpunkte um und liest den gespeicherten Plan. Screenshots landen in `tests/e2e/screenshots/`.
-- **Auf GitHub** laufen bei jedem Pull Request und auf `main` dieselben Prüfungen wie `npm run verify` (`.github/workflows/verify.yml`), ohne die echten Kartendienste. `CHROMIUM_PATH` nennt dort den Browser, `E2E_WORKERS` die Zahl gleichzeitiger Browser und `E2E_SLOWDOWN`, um wie viel länger Tests dauern und warten dürfen; ohne Angabe gelten `/usr/bin/chromium`, vier und einfach. Aktionen sind auf eine Commit-Kennung festgelegt. Wer eine aktualisiert, ändert Kennung und Kommentar.
-- **WebGL ohne Grafikkarte** braucht die Schalter in `CHROMIUM_ARGS`.
-- **`beispiel-format2` und `beispiel-format3`** in `tests/fixtures/` sind alte Plandateien. Nicht neu erzeugen, sie prüfen die Umwandlung.
-- **Gespeicherte Kartendaten** in `tests/fixtures/` sind zusammen höchstens 10 MB groß.
+- **Browser tests:** `startApp()` in `tests/e2e/helper.ts` starts development server and Chromium, `errors` collects console errors. `startMapApp()` in `kartenmodus-helfer.ts` answers the map services from stored data and can let individual ones fail. `tests/e2e/map.ts` converts plan dimensions into screen points and reads the saved plan. Screenshots end up in `tests/e2e/screenshots/`.
+- **On GitHub**, every pull request and `main` run the same checks as `npm run verify` (`.github/workflows/verify.yml`), without the real map services. There, `CHROMIUM_PATH` names the browser, `E2E_WORKERS` the number of simultaneous browsers and `E2E_SLOWDOWN` how much longer tests take and may wait; if not given, `/usr/bin/chromium`, four and single apply. Actions are pinned to a commit hash. Whoever updates one changes hash and comment.
+- **WebGL without a graphics card** needs the switches in `CHROMIUM_ARGS`.
+- **`beispiel-format2` and `beispiel-format3`** in `tests/fixtures/` are old plan files. Do not regenerate them, they test the conversion.
+- **Stored map data** in `tests/fixtures/` is at most 10 MB in total.
 
-| Befehl | Zweck |
+| Command | Purpose |
 | --- | --- |
-| `node scripts/referenz.ts` | Referenzpläne neben der echten Karte in `referenz/`, dazu Kennzahlen; auch `breite,länge,meterJeFeld[,spalten,zeilen]`, `--zahlen`, `--neu` |
-| `node scripts/vorschau.ts` | Live-Rechnung in sechs Gegenden: Zeit je Block, Abweichungen, Bild neben dem fertigen Plan; auch `breite,länge,kmJeFeld[,spalten,zeilen]`, `--zahlen`, `--heimat=Schweiz[,Italien]`, `--huegel=50` und `--fluesse=200` in Prozent |
-| `node scripts/testkacheln.ts` | gespeicherte Kartendaten neu bauen, mit `--vorschau [gegend]` nur die der Live-Rechnung |
-| `node scripts/beispielplan.ts` | gemeinsamen Testplan neu erzeugen |
-| `node scripts/beispiele.ts` | Beispielpläne und PDFs neu erzeugen, nötig nach Änderungen am Kartenstil |
+| `node scripts/referenz.ts` | reference plans next to the real map in `referenz/`, plus key figures; also `lat,lon,metresPerField[,cols,rows]`, `--zahlen`, `--neu` |
+| `node scripts/vorschau.ts` | live computation in six areas: time per block, deviations, picture next to the finished plan; also `lat,lon,kmPerField[,cols,rows]`, `--zahlen`, `--heimat=Schweiz[,Italien]`, `--huegel=50` and `--fluesse=200` in per cent |
+| `node scripts/testkacheln.ts` | rebuild stored map data, with `--vorschau [area]` only that of the live computation |
+| `node scripts/beispielplan.ts` | regenerate the shared test plan |
+| `node scripts/beispiele.ts` | regenerate example plans and PDFs, necessary after changes to the map style |
 
-## Bekannte Schwächen
+## Known weaknesses
 
 ### Editor
 
-- Ein bestehender Plan lässt sich nicht vergrößern oder beschneiden.
-- Die Zeichenfläche des Editors lässt sich nicht mit der Tastatur bedienen, alles andere schon.
-- Zwei Fenster teilen sich eine Sicherung, der zuletzt geänderte Plan gewinnt, mit Meldung.
-- Auf sehr großen Plänen reagiert das Malen träge: je Mausbewegung rund 0,05 s beim Standardplan, 0,44 s bei 120 × 80 Feldern (Chromium ohne Grafikkarte).
-- Wird eine Grenze im Spielfeld radiert, bleiben ihre blassen Stücke am Kartenrand stehen.
-- Die Befunde der Prüfung sind nicht auf der Karte markiert.
-- Nicht geprüft: Touchgeräte, Vorleseprogramme, andere Browser als Chromium. Zoomen mit zwei Fingern fehlt.
+- An existing plan cannot be enlarged or cropped.
+- The editor's drawing area cannot be operated with the keyboard, everything else can.
+- Two windows share one saved copy, the plan changed last wins, with a message.
+- On very large plans, painting reacts sluggishly: per mouse move about 0.05 s on the standard plan, 0.44 s on 120 × 80 fields (Chromium without a graphics card).
+- If a border in the playing field is erased, its pale pieces on the map rim remain.
+- The findings of the check are not marked on the map.
+- Not tested: touch devices, screen readers, browsers other than Chromium. Two-finger zoom is missing.
 
-### Druck
+### Print
 
-- Ein Probedruck auf Papier steht aus, auch einer aus der Druckerei. Die CMYK-Werte sind nicht am Druck geprüft, die Vorschau im Dialog zeigt die Bildschirmfarben.
-- Das Druckerei-PDF ist kein PDF/X: ohne Ausgabeprofil und Überdruckangaben.
-- Im Druckerei-PDF sind Quellenzeilen (ab rund 5,7 pt, bei sehr langen weniger) und die Erläuterungen der Legende (5,95 pt) kleiner als 6 pt.
-- Bei A3 liegt die Karte nur rund 12 mm von der Schnittkante (Rand 10 mm), manche Druckereien verlangen 15 mm.
-- Bei 120 × 80 Feldern braucht der Druckdialog rund 10 s zum Öffnen (Chromium ohne Grafikkarte), weil die Vorschau alle Blätter zeichnet.
-- Die Blattzahl unter der Größenauswahl rechnet mit der Legende eines leeren Plans. Bei eigenen Größen nahe einer Blattgrenze kann ein voller Plan ein Blatt mehr brauchen.
-- Die Schrift kennt Latein, Griechisch und Kyrillisch. Anderes erscheint im PDF als Kästchen.
-- Schnittkanten können durch Ortsnamen laufen.
-- PNG-Dateien enthalten keine Angabe zur Druckgröße. Zum Drucken ist das PDF gedacht.
+- A test print on paper is outstanding, also one from a print shop. The CMYK values have not been checked in print, the preview in the dialog shows the screen colours.
+- The print shop PDF is not PDF/X: no output profile and no overprint settings.
+- In the print shop PDF, source lines (from about 5.7 pt, smaller for very long ones) and the legend's explanations (5.95 pt) are smaller than 6 pt.
+- On A3, the map is only about 12 mm from the trim edge (margin 10 mm), some print shops require 15 mm.
+- With 120 × 80 fields, the print dialog takes about 10 s to open (Chromium without a graphics card), because the preview draws all sheets.
+- The number of sheets below the size selection is computed with the legend of an empty plan. With custom sizes close to a sheet limit, a full plan may need one sheet more.
+- The font covers Latin, Greek and Cyrillic. Anything else appears as boxes in the PDF.
+- Cut edges can run through place names.
+- PNG files contain no information on print size. The PDF is meant for printing.
 
 ### Generator
 
-- Die App hängt von kostenlosen Diensten ohne Zusage ab: OpenFreeMap, Höhenkacheln auf AWS, Photon.
-- Höchstens 8 Fähren je Plan. In Inselgegenden bleiben kleine Inseln ohne Ort und Fähre.
-- Schmale Seen bekommen absichtlich ein Feld, das sie nicht zur Hälfte füllen. In der Schweiz stimmen deshalb nur 50 % der Wasserfelder mit der echten Fläche überein.
-- Die Bedeutung einer Stadt stammt aus dem Rang in den Kartendaten, nicht aus Einwohnerzahlen.
-- Hauptstädte im Ausschnitt zählen mit, auch im nicht gemeinten Land. Wer nur ein Land meint, grenzt das Ausland ab.
-- Ist nur ein kleines Land die Heimat, reicht der Platz nicht für 36 Nummern und sechs Sonderziele. Kartenmodus und Prüfung melden das.
-- In umstrittenen Gebieten folgt die Zuordnung den Länderflächen von Natural Earth. Mit Israel als Heimat steht Jerusalem deshalb für die Palästinensischen Gebiete. Von Hand umbenennen oder „Nachbarländer selbst“ wählen.
-- Einzelne Namen bleiben fremdsprachig, wenn OpenStreetMap keinen deutschen kennt.
-- Gesuchte Orte, die auf der Datumsgrenze liegen (etwa Taveuni), nennt Photon mit der Breite der ganzen Welt. Der Kartenmodus zeigt sie viel zu weit, danach von Hand heranzoomen.
-- Am Planrand kennt die Hügelregel nur das Gelände im Plan. Flüsse der Liste folgen der nächsten Feldecke und wirken etwas eckig.
+- The app depends on free services without any guarantee: OpenFreeMap, elevation tiles on AWS, Photon.
+- At most 8 ferries per plan. In island areas, small islands remain without place and ferry.
+- Narrow lakes deliberately get a field that they do not fill by half. In Switzerland, therefore, only 50 % of the water fields match the real area.
+- The importance of a city comes from the rank in the map data, not from population figures.
+- Capitals in the excerpt count, too, even in a country not meant. Whoever means only one country marks off abroad.
+- If only a small country is home, there is not enough room for 36 numbers and six special destinations. Map mode and check report this.
+- In disputed areas, the assignment follows the country areas of Natural Earth. With Israel as home, Jerusalem therefore stands for the Palestinian territories. Rename it by hand or choose “Nachbarländer selbst” (neighbouring countries themselves).
+- Some names remain in a foreign language if OpenStreetMap knows no German one.
+- Searched places that lie on the date line (such as Taveuni) are reported by Photon with the width of the whole world. Map mode shows them much too far out; zoom in by hand afterwards.
+- At the plan edge, the hill rule only knows the terrain in the plan. Rivers of the list follow the nearest field vertex and look somewhat angular.
 
-### Live-Rechnung
+### Live computation
 
-- Unter 9 km je Feld glättet der fertige Plan die Küste nach dem Ausschnitt. Meist wechseln deshalb bis zu 2,6 % der Felder beim Anhalten, in Schärengebieten 3 bis 11 %, dazu einzelne Flusskanten am Wasser.
-- Ein Block braucht im Median 2 bis 11 ms, am längsten im Hochgebirge, dort bei 200 % Flüssen rund 12 ms. Einzelne Küstenblöcke brauchen bis rund 100 ms.
-- Unter 100 % Flüssen dauert ein Block nah dran länger, denn die Länge der Flüsse zählt über den Ausschnitt hinaus: Für 25 Blöcke entstehen bei Lyon und Warschau rund 55 Flussnetze. Nur für die Blöcke unter dem Plan sind es bei 50 % im Median 12 bis 13 ms (Lyon), 8 bis 10 ms (Warschau) und 17 bis 18 ms (Tirol) statt 6 bis 9 ms, einzelne bis rund 135 ms. Mit einem Block Rand ringsum verteilt sich das auf 5 bis 6 ms. Es bremst nur den Worker, nicht das Bild.
-- An diesen Küstenfeldern weichen mit Heimatland auch einzelne Grenzkanten ab, in den Stichproben höchstens 6 je Plan. Ab 9 km je Feld stimmen alle überein.
-- Mehr als 100 % Flüsse ändern wenig, wo die Daten nichts mehr hergeben: zwischen 9 und 16 km je Feld gar nichts, um Hamburg, Berlin und Lübeck kaum etwas.
-- Weniger als 100 % lichten Kanalgegenden wie Berlin und Holland kaum aus, denn dort verbindet fast jedes Stück zwei andere. Wo es nur kurze Flüsse gibt, bleibt umgekehrt fast keiner, etwa um Kopenhagen.
-- Ein Fluss zählt nur so weit als einer, wie seine Stücke in den Daten zusammenhängen. Die Weser unterhalb von Bremen gilt deshalb als eigener Fluss von rund 20 Feldern und fehlt bei 50 % auf dem Plan der Nordseeküste.
-- Unter 100 % Flüssen lädt die Vorschau nah dran mehr Kacheln, weil sie Flüsse weiter verfolgt: an der Nordsee 107 statt 85 Dateien, in Tirol 118 statt 57.
-- Zwischen zwei Stellungen über 100 % können bis zu 8 Flusskanten den Platz wechseln, und einzelne Hügel werden beim Erhöhen zu Pässen. Die Zahl der Hügel und Flusskanten nimmt nie ab.
-- In dünn besiedelten Gegenden bleiben einige Nummern frei, weil die Ortssuche höchstens eine feinere Kachelstufe nachlädt.
-- Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.
+- Below 9 km per field, the finished plan smooths the coast according to the excerpt. So on stopping, usually up to 2.6 % of the fields change, in skerry areas 3 to 11 %, plus single river edges at water.
+- A block takes a median of 2 to 11 ms, longest in high mountains, there about 12 ms at 200 % rivers. Single coastal blocks take up to about 100 ms.
+- Below 100 % rivers, a block up close takes longer, because the length of rivers counts beyond the excerpt: for 25 blocks, about 55 river networks arise at Lyon and Warsaw. For the blocks under the plan alone, at 50 % the median is 12 to 13 ms (Lyon), 8 to 10 ms (Warsaw) and 17 to 18 ms (Tyrol) instead of 6 to 9 ms, single ones up to about 135 ms. With one block of margin all round, this spreads to 5 to 6 ms. It only slows the worker, not the picture.
+- On these coastal fields, with a home country, single border edges also differ, in the samples at most 6 per plan. From 9 km per field, all match.
+- More than 100 % rivers changes little where the data have nothing more to give: between 9 and 16 km per field nothing at all, around Hamburg, Berlin and Lübeck hardly anything.
+- Less than 100 % hardly thins out canal areas such as Berlin and Holland, because there almost every piece connects two others. Where there are only short rivers, conversely almost none remains, for example around Copenhagen.
+- A river only counts as one as far as its pieces are connected in the data. The Weser below Bremen therefore counts as a separate river of about 20 fields and is missing at 50 % on the plan of the North Sea coast.
+- Below 100 % rivers, the preview loads more tiles up close, because it follows rivers further: on the North Sea 107 instead of 85 files, in Tyrol 118 instead of 57.
+- Between two settings above 100 %, up to 8 river edges can swap places, and single hills turn into passes when raising. The number of hills and river edges never decreases.
+- In sparsely populated areas, some numbers remain free, because the place search loads at most one finer tile level.
+- Wide canals that appear in the tiles only as areas are missing, such as the North Sea Canal west of Amsterdam.
 
-### Kartenmodus
+### Map mode
 
-- Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
-- Bis zum fertigen Plan, gemessen ohne Grafikkarte mit den echten Diensten bei 37 km je Feld (Chromium, Zeichenfläche im Hauptspeicher):
+- The preview shows places without numbers. The numbers only appear in the applied plan.
+- Until the finished plan, measured without a graphics card with the real services at 37 km per field (Chromium, drawing area in main memory):
 
-  | Felder | erstes Öffnen | nach dem Verschieben |
+  | Fields | First opening | After panning |
   | --- | --- | --- |
   | 32 × 24 | 7 s | 3 s |
   | 46 × 34 | 8 s | 3 s |
-  | 66 × 51 | 10 bis 12 s | 4 s |
+  | 66 × 51 | 10 to 12 s | 4 s |
 
-  Mit nachgebildeter Grafikkarte wie in den Browsertests sind es 11, 17 und 35 s, weil das Planbild dann erst beim Senden aus dem Worker und sehr langsam gerastert wird. Die Zeit bis zum fertigen Plan ist mit echter Grafikkarte nicht gemessen.
-- Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
-- Mit Grafikkarte sind es 60 Bilder je Sekunde, auch im Hochgebirge und bei 46 × 34 und 66 × 51 Feldern. Ein Block braucht dabei im Median (Fenster 1536 × 779):
+  With an emulated graphics card as in the browser tests, it is 11, 17 and 35 s, because the plan image is then only rasterised, and very slowly, when sent from the worker. The time until the finished plan has not been measured with a real graphics card.
+- No touch gestures. `Ctrl` + mouse wheel counts like a two-finger pinch.
+- With a graphics card, it is 60 frames per second, also in high mountains and with 46 × 34 and 66 × 51 fields. A block takes a median of (window 1536 × 779):
 
-  | Felder | Hamburg | Schweiz | Tirol |
+  | Fields | Hamburg | Switzerland | Tyrol |
   | --- | --- | --- | --- |
   | 46 × 34 | 3 ms | 4 ms | 8 ms |
   | 66 × 51 | 3 ms | 3 ms | 7 ms |
 
-  Mit nachgebildeter Grafikkarte, wie in den Browsertests, bleibt die Rate bei höchstens 20.
+  With an emulated graphics card, as in the browser tests, the rate stays at 20 at most.

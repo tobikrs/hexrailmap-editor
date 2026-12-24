@@ -14,7 +14,7 @@ Made during implementation, grouped by work stage. The requirements are in [`req
 ### Changed by the user on 23.12.2026
 
 - **Map style:** straight lines and exact to the field like the original board instead of “softly drawn”. Flat land and abroad white, hills orange-brown with outline and hatching, water blue with wavy lines, rivers and red border straight on the field edges, places as red hexagon rings with names in capitals, ship symbol instead of anchor, field coordinates, blue frame.
-- **Orientation:** hexagons pointy side up instead of flat top. Standard plan 32 × 24 fields (390 × 252,9 mm) instead of 38 × 21. Plans in the old grid (format 1) are rejected, not converted.
+- **Orientation:** hexagons pointy side up instead of flat top. Standard plan 32 × 24 fields (390 × 252.9 mm) instead of 38 × 21. Plans in the old grid (format 1) are rejected, not converted.
 
 ### Decided independently
 
@@ -33,7 +33,7 @@ Made during implementation, grouped by work stage. The requirements are in [`req
 - **A4 cuts up the whole A3 sheet** including the strip into parts of equal width. Title, legend and control bar are thereby spread over the sheets.
 - **Only the map is scaled down**, never the strip. So the control bar always measures 100 mm.
 - **Smaller plans are not scaled up**, larger ones are spread over several sheets or, on request, scaled down to 1 × A3 or 2 × A4. The program chooses the orientation that needs the fewest sheets.
-- **Fonts embedded in full** (about 0,5 MB per PDF). With subset embedding, `pdf-lib` lost individual letters of Fira Sans.
+- **Fonts embedded in full** (about 0.5 MB per PDF). With subset embedding, `pdf-lib` lost individual letters of Fira Sans.
 - **Glue edge marked only in the sheet margin**, not on the map.
 - **PNG at 300 dpi**; less for very large plans, because browsers limit the image size.
 - **Broken ferries are not printed**, and the print dialog points this out. A ferry is broken if, after the terrain has been changed, there is no longer a way over water between its harbours. There is then no course to draw, and it could not be used in the game. In the editor it remains, dashed in red, so that you can repair or delete it.
@@ -105,14 +105,14 @@ Made during implementation, grouped by work stage. The requirements are in [`req
 
 ### “Lotse” interface, requested by the user on 23.12.2026
 
-- **Style of variant D, layout of variant A:** no sidebar, slim elements at the edge, the map in the foreground. The four other interfaces were removed after the user's confirmation. This section takes precedence where it contradicts the drawing table above.
+- **Style of variant D, layout of variant A:** no sidebar, slim elements at the edge, the map in the foreground. The four other interfaces were removed after the user's confirmation. This section takes precedence where it contradicts the drawing-table design above.
 - **Fraunces instead of Instrument Serif** for headings, titles and the next step, after comparing fonts.
 
 ### “Lotse” interface, decided independently
 
 - **Vertical bars on the left and right, only a shallow row at the top, nothing at the bottom.** On wide windows, the height limits the map. On low windows (up to 740 pixels), the tool names are beside the symbols instead of below them, so the bar gets wider instead of taller.
 - **Next step and search share one box.** Unused, it shows the step; on click or with `/` it becomes an input. The earlier suggestions appear there first as “Als Nächstes” (next).
-- **Properties and lists lie over the map only as long as you need them.** Unlike in the drawing table, the map reserves no space for them. If the selected place is at the right edge, they appear on the left. Next to an open list, the map moves instead on a jump.
+- **Properties and lists lie over the map only as long as you need them.** Unlike in the drawing-table design, the map reserves no space for them. If the selected place is at the right edge, they appear on the left. Next to an open list, the map moves instead on a jump.
 - **The main button is “Drucken” (print)**, black as in variant D.
 
 ## Acceptance
@@ -149,7 +149,7 @@ Made during implementation, grouped by work stage. The requirements are in [`req
 
 - **Inside the border, the field is white**, also on hills: building into a place always costs the same. The terrain only shows as a narrow strip at the field edge, and the status line names it.
 - **Special destinations fill the whole field red**, in ink saving mode as a double border.
-- **Next to rivers and borders, the border of a place moves inwards,** also next to the pale ones at the map rim, and stays equally thick all round, with a narrow gap; otherwise the red national border would merge with it. The number is in the middle of the top of the border. Ferries end at the border.
+- **Next to rivers and borders, the border of a place moves inwards,** also next to the pale ones at the map rim, and stays equally thick all round, with a narrow gap; otherwise the red national border would merge with it. The number sits in the middle, inside the border. Ferries end at the border.
 - **A town dot is a third kind of place** (`dot`) without a number. Check, numbering and supplement sheet skip it. It may also lie abroad, only not in water. In the list of places, it has its own group.
 - **Generator, on by default:** at most one dot per 48 fields (16 on the standard plan), at least two fields away from places and three from other dots. With a home country, domestic and foreign cities alternate, otherwise all of them would be abroad on the map of Germany. Places and numbers stay the same with and without dots.
 
@@ -288,10 +288,10 @@ Implemented on 24.12.2026 according to an approved plan.
 ### Decided independently
 
 - **On accepting the suggestion, the zoom is fitted anew;** when switching via the buttons, centre and zoom step stay.
-- **“Much taller than wide” means a height-to-width ratio of 1,25 or more,** for landscape up to 0,8. With a custom size, there is no suggestion.
+- **“Much taller than wide” means a height-to-width ratio of 1.25 or more,** for landscape up to 0.8. With a custom size, there is no suggestion.
 - **The suggestion disappears** as soon as the searched place has left the frame.
 - **One sentence below the selection** states the number of fields and sheets, also for “Eigene” (custom). It replaces “füllt ein A3-Blatt” (fills an A3 sheet).
-- **The overview map shows about 2.500 km in width,** but at least three times the frame, from `countries-110m`.
+- **The overview map shows about 2,500 km in width,** but at least three times the frame, from `countries-110m`.
 - **It starts collapsed below a window height of 800 pixels.**
 - **The glue edge between sheets stacked one above the other is set upright** in the left sheet margin, because there is no room for a horizontal line there.
 - **The command search knows “Neuer Plan A2 hoch” (new plan A2 portrait) and so on,** but shows these entries only when searching.
@@ -303,7 +303,7 @@ Implemented on 24.12.2026 according to an approved plan.
 
 - **Page in trim size plus bleed,** `TrimBox` and `BleedBox`, only white paper outside, no cut marks. Default 3 mm, 0 to 20 mm.
 - **Fixed CMYK values for coated paper,** no conversion. Text and grey lines are pure black without chromatic colours.
-- **Coordinates in 2,12 mm (6 pt).** “AA46” and “BW46” fit into the field, also next to river and border.
+- **Coordinates in 2.12 mm (6 pt).** “AA46” and “BW46” fit into the field, also next to river and border.
 - **The PDFs for printing yourself stay in RGB and unchanged.**
 - **No promise of PDF/X.**
 
@@ -334,7 +334,7 @@ Implemented on 24.12.2026 according to an approved plan.
 - **If the numbers are not enough when redistributing,** cities give up their additional ones first, before a place gets none.
 - **“Behalten” (keep) is only suggested if all numbers of the old dice still exist,** even if the plan does not use the dropped ones at all. Without assigned numbers, it is always suggested.
 - **If the requested count was at the upper limit,** it moves along when the dice change.
-- **A city's three-digit numbers are stacked** in 3,4 mm, and in 2,5 mm for three that are not consecutive.
+- **A city's three-digit numbers are stacked** in 3.4 mm, and in 2.5 mm for three that are not consecutive.
 - **The supplement sheet does not split a region across two columns.** Up to 36 numbers, it has two columns as before.
 
 ## Dice panel
