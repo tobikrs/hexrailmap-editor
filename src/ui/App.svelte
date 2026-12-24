@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Format } from '../core/formats.ts';
   import { onMount } from 'svelte';
   import { checkPlan } from '../core/check.ts';
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
@@ -149,6 +150,13 @@
     download(serializePlan(editor.plan), name, 'application/json');
     editor.filePlan = editor.plan;
     editor.notify(`Gespeichert als „${name}“ im Download-Ordner.`);
+  }
+
+  /** Format preselected in „Neuer Plan“. */
+  let newFormat = $state.raw<Format | undefined>(undefined);
+  function openNew(format?: Format): void {
+    newFormat = format;
+    dialog = 'new';
   }
 
   function openMap(start: MapStart = {}): void {
@@ -325,13 +333,14 @@
       };
     },
     fileEntries: [
-      { label: 'Neuer leerer Plan', run: () => (dialog = 'new') },
+      { label: 'Neuer leerer Plan', run: () => openNew() },
       { label: 'Neuer Plan aus Landschaft', run: () => openMap({ search: true }) },
       { label: 'Datei öffnen', keys: 'Strg + O', run: () => fileInput.click() },
       { label: 'Frühere Pläne', run: () => (dialog = 'earlier') },
       { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
     ],
     startBlank: () => (starting = false),
+    openNew,
     showExamples: () => (dialog = 'example'),
     openMap,
     openFile: () => fileInput.click(),
@@ -388,7 +397,7 @@
 />
 
 {#if dialog === 'new'}
-  <NewPlanDialog {editor} onclose={() => (dialog = null)} />
+  <NewPlanDialog {editor} start={newFormat} onclose={() => (dialog = null)} />
 {:else if dialog === 'earlier'}
   <EarlierDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'example'}

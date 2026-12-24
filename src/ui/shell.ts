@@ -1,5 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { Finding } from '../core/check.ts';
+import type { Format } from '../core/formats.ts';
 import type { Point } from '../core/hex.ts';
 import { TERRAIN_NAMES, type Terrain } from '../core/plan.ts';
 import type { Editor } from './editor.svelte.ts';
@@ -31,6 +32,8 @@ export interface Shell {
   readonly actions: Record<ActionId, Action>;
   readonly fileEntries: { label: string; keys?: string; run: () => void }[];
   startBlank(): void;
+  /** Opens „Neuer Plan“, optionally with a format preselected. */
+  openNew(format?: Format): void;
   showExamples(): void;
   /** Öffnet den Kartenmodus: den Weg zu einem Plan aus echter Landschaft. */
   openMap(start?: MapStart): void;

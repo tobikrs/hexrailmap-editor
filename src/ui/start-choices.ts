@@ -1,14 +1,13 @@
 import { addFerry, addPlace, setRivers } from '../core/commands.ts';
 import {
   boardSize,
-  DEFAULT_COLS,
-  DEFAULT_ROWS,
   edgeBetween,
   edgeNet,
   fieldVertices,
   netPath,
   type VertexKey,
 } from '../core/hex.ts';
+import { FORMATS, formatName } from '../core/formats.ts';
 import { createPlan, isWater, terrainAt, type Plan, type Terrain } from '../core/plan.ts';
 import { buildScene } from '../render/scene.ts';
 import { shapesToSvg } from '../render/svg.ts';
@@ -76,7 +75,7 @@ export const startChoices = (): Choice[] => [
   {
     id: 'blank',
     title: 'Leerer Plan',
-    text: `${DEFAULT_COLS} × ${DEFAULT_ROWS} Felder, füllt ein A3-Blatt.`,
+    text: `${formatName(FORMATS[0]!)}: ${FORMATS[0]!.cols} × ${FORMATS[0]!.rows} Felder. Auch A2, A1 und Hochformat.`,
     drawing: shapesToSvg(buildScene(sketch(''.padEnd(COLS * ROWS, '.')))),
   },
   {

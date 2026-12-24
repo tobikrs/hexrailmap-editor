@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { Format } from '../core/formats.ts';
   import { DEFAULT_COLS, DEFAULT_ROWS, boardSize } from '../core/hex.ts';
   import {
     createPlan,
@@ -13,11 +15,12 @@
   import { fillsSheet } from '../render/tiling.ts';
   import SizeChoice from './SizeChoice.svelte';
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, start, onclose }: { editor: Editor; start?: Format | undefined; onclose: () => void } =
+    $props();
 
   let title = $state('');
-  let cols = $state<number | null>(DEFAULT_COLS);
-  let rows = $state<number | null>(DEFAULT_ROWS);
+  let cols = $state<number | null>(untrack(() => start?.cols ?? DEFAULT_COLS));
+  let rows = $state<number | null>(untrack(() => start?.rows ?? DEFAULT_ROWS));
   let terrain = $state<Terrain>('land');
 
   const valid = (n: number | null, max: number): n is number =>
