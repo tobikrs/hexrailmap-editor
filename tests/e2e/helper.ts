@@ -52,8 +52,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
-    // Fehlende Elemente schnell melden, nicht erst am Testende.
-    page.setDefaultTimeout(6_000);
+    // Fehlende Elemente schnell melden, nicht erst am Testende. Slower machines need more patience.
+    page.setDefaultTimeout(Number(process.env['E2E_TIMEOUT'] ?? 6_000));
     // Das erste Laden übersetzt die ganze App; auf einem ausgelasteten Rechner dauert das länger.
     page.setDefaultNavigationTimeout(30_000);
     const errors: string[] = [];
