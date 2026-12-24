@@ -1,8 +1,9 @@
 /** The overview map in the map mode: only close up, can be folded away, only shows. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 150_000 });
+vi.setConfig({ testTimeout: patient(150_000) });
 
 let app: MapApp;
 const { mode, shown, ready, moved } = mapMode(() => app);
@@ -19,7 +20,7 @@ const card = () => app.page.getByTestId('uebersicht');
 const boxOf = async (locator: ReturnType<typeof card>) => (await locator.boundingBox())!;
 const zoom = async (name: 'Näher heran' | 'Weiter weg') => {
   const from = (await shown()).key;
-  await app.page.getByRole('button', { name }).click({ timeout: 30_000 });
+  await app.page.getByRole('button', { name }).click({ timeout: patient(30_000) });
   return moved(from);
 };
 
@@ -36,8 +37,8 @@ test('appears below 15 km per field, disappears further out and can be hidden', 
   const start = await shown();
   await page.getByRole('button', { name: /Ostfriesland/ }).click();
   await moved(start.key);
-  await card().waitFor({ timeout: 30_000 });
-  await expect.poll(async () => (await card().locator('path').first().getAttribute('d'))!.length, { timeout: 30_000 }).toBeGreaterThan(1000);
+  await card().waitFor({ timeout: patient(30_000) });
+  await expect.poll(async () => (await card().locator('path').first().getAttribute('d'))!.length, { timeout: patient(30_000) }).toBeGreaterThan(1000);
   await app.screenshot('uebersicht-1280x800');
 
   // Below the column, covering neither frame, bottom bar nor attribution.
@@ -58,20 +59,20 @@ test('appears below 15 km per field, disappears further out and can be hidden', 
 
   let at = await shown();
   while (at.geo.metersPerField < 15_000) at = await zoom('Weiter weg');
-  await expect.poll(() => card().count(), { timeout: 30_000 }).toBe(0);
+  await expect.poll(() => card().count(), { timeout: patient(30_000) }).toBe(0);
   expect(await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).count()).toBe(0);
   await zoom('Näher heran');
-  await card().waitFor({ timeout: 30_000 });
+  await card().waitFor({ timeout: patient(30_000) });
 });
 
 test('starts folded in a low window', async () => {
   const { page } = app;
   await page.getByRole('button', { name: 'Abbrechen' }).click();
-  await mode().waitFor({ state: 'detached', timeout: 30_000 });
+  await mode().waitFor({ state: 'detached', timeout: patient(30_000) });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole('button', { name: /^(Plan aus echter Landschaft|Echte Landschaft)/ }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^(Plan aus echter Landschaft|Echte Landschaft)/ }).click({ timeout: patient(30_000) });
   await ready();
-  await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).waitFor({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).waitFor({ timeout: patient(30_000) });
   expect(await card().count()).toBe(0);
   await app.screenshot('uebersicht-1280x720-zu');
 
@@ -79,7 +80,7 @@ test('starts folded in a low window', async () => {
   await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).click();
   await card().waitFor();
   await page.getByLabel('Ausland abgrenzen').check();
-  await page.getByRole('checkbox', { name: 'Deutschland' }).waitFor({ timeout: 30_000 });
+  await page.getByRole('checkbox', { name: 'Deutschland' }).waitFor({ timeout: patient(30_000) });
   await ready();
   const column = page.getByTestId('einstellungen');
   const [settings, own] = [await boxOf(column), await boxOf(card())];

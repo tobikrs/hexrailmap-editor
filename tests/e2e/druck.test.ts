@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { startApp, type App } from './helper.ts';
+import { patient, startApp, type App } from './helper.ts';
 import { FIXTURE, showPlaces } from './map.ts';
 
 let app: App;
@@ -21,7 +21,7 @@ afterAll(async () => {
 async function save(button: string): Promise<{ name: string; path: string }> {
   const { page } = app;
   const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 20_000 }),
+    page.waitForEvent('download', { timeout: patient(20_000) }),
     page.getByRole('button', { name: button }).click(),
   ]);
   return { name: download.suggestedFilename(), path: await download.path() };
