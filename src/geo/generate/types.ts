@@ -1,4 +1,5 @@
 import type { FieldKey, Point } from '../../core/hex.ts';
+import { DEFAULT_DICE, type Dice } from '../../core/dice.ts';
 import type { PlanSettings } from '../../core/plan.ts';
 import type { Rect } from '../mercator.ts';
 
@@ -104,7 +105,9 @@ export interface GenerateOptions {
   hillDensity: number;
   /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
   riverDensity: number;
-  /** Gewünschte Zahl vergebener Nummern, höchstens 36. Große Städte bekommen mehrere davon. */
+  /** The dice of the plan. They belong to the plan, not to its settings. */
+  dice: Dice;
+  /** Gewünschte Zahl vergebener Nummern, höchstens so viele, wie die Würfel hergeben. Große Städte bekommen mehrere davon. */
   numbers: number;
   ferries: boolean;
   specials: boolean;
@@ -122,6 +125,7 @@ export type Density = Pick<GenerateOptions, 'hillDensity' | 'riverDensity'>;
 export const DEFAULT_OPTIONS: GenerateOptions = {
   hillDensity: 1,
   riverDensity: 1,
+  dice: DEFAULT_DICE,
   numbers: 36,
   ferries: true,
   specials: true,

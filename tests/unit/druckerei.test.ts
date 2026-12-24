@@ -11,7 +11,7 @@ import { buildCanvas } from '../../src/render/sheet.ts';
 import type { Sheet } from '../../src/render/shapes.ts';
 import {
   buildShopSheet,
-  buildShopSupplement,
+  buildShopSupplements,
   PAPER_SIZES,
   shopPaper,
 } from '../../src/render/tiling.ts';
@@ -94,6 +94,6 @@ test('no sheet for a plan bigger than A1', () => {
 });
 
 test('the supplement gets the same bleed on A4', async () => {
-  const file = await pdf('supplement', buildShopSupplement(createPlan(32, 24), { bleed: 3 }));
+  const file = await pdf('supplement', buildShopSupplements(createPlan(32, 24), { bleed: 3 })[0]!);
   expect(boxes(file).Trim).toEqual(near([3, 3, 213, 300]));
 });

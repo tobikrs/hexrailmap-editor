@@ -34,7 +34,7 @@ test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
     buffer: Buffer.from(serializePlan(wet())),
   });
   const panel = page.getByTestId('pruefung');
-  await panel.getByText('2 Fehler, 1 Warnung').waitFor();
+  await panel.getByText('1 Fehler, 2 Warnungen').waitFor();
   await panel.click();
 
   // Nahe an die linke obere Ecke, damit der Ort außerhalb des Bildes liegt.
@@ -61,6 +61,6 @@ test('aktualisiert sich nach Änderungen', async () => {
   await panel.getByText('1 Fehler, 1 Warnung').waitFor();
   await page.keyboard.press('o');
   await clickField(page, 2, 2);
-  // Ein Ort ohne Namen kommt als Warnung dazu.
-  await panel.getByText('1 Fehler, 2 Warnungen').waitFor();
+  // The first number is given out, so the missing ones are only a hint; the unnamed town adds one.
+  await panel.getByText('3 Warnungen').waitFor();
 });

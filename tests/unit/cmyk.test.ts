@@ -12,7 +12,7 @@ import { renderPdf } from '../../src/render/pdf.ts';
 import { borderPen } from '../../src/render/scene.ts';
 import type { Sheet } from '../../src/render/shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE } from '../../src/render/style.ts';
-import { buildShopSheet, buildShopSupplement } from '../../src/render/tiling.ts';
+import { buildShopSheet, buildShopSupplements } from '../../src/render/tiling.ts';
 import { busy, fonts } from './druck-helfer.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'dampfross-cmyk-'));
@@ -64,7 +64,7 @@ function textColors(words: readonly string[]): { mode: string; color: string }[]
 async function shop(plan: Plan, inkSaving: boolean, sheets?: Sheet[]): Promise<Uint8Array> {
   const pages = sheets ?? [
     buildShopSheet(plan, { bleed: 3, inkSaving }),
-    buildShopSupplement(plan, { bleed: 3, inkSaving }),
+    buildShopSupplements(plan, { bleed: 3, inkSaving })[0]!,
   ];
   return renderPdf(pages, fonts, plan.title, { cmyk: cmykColors(plan, { inkSaving }) });
 }

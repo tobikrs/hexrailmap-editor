@@ -35,14 +35,30 @@ describe('Spielbarkeits-Check', () => {
     const plan = { ...createPlan(9, 6), places: [place('0,0', [11]), place('4,0', [11]), place('0,4', [])] };
     const errors = texts(plan, 'error');
     expect(errors.join('\n')).toMatch(/Nummer 11 ist doppelt.*Ort 0,0.*Ort 4,0/);
-    expect(errors.join('\n')).toMatch(/35 Nummern fehlen: 12, 13/);
     expect(texts(plan, 'warning')).toEqual(
-      expect.arrayContaining(['Ort 0,4 hat keine Nummer.', 'Sonderziele fehlen: S1, S2, S3, S4, S5, S6.']),
+      expect.arrayContaining([
+        '35 von 36 Nummern sind frei. Wer eine davon würfelt, nimmt die nächste vergebene.',
+        'Ort 0,4 hat keine Nummer.',
+        'Sonderziele fehlen: S1, S2, S3, S4, S5, S6.',
+      ]),
     );
     const special = (field: string) => place(field, [1], { kind: 'special' });
     expect(texts({ ...plan, places: [special('0,0'), special('4,0')] }, 'error').join()).toMatch(
       /Nummer S1 ist doppelt/,
     );
+  });
+
+  test('free numbers are a hint, an error only if none is given out', () => {
+    const towns = (count: number) =>
+      Array.from({ length: count }, (_, i) => place(`${i % 9},${Math.floor(i / 9)}`, [11 + i]));
+    const one = { ...createPlan(9, 6), places: towns(1), dice: [6, 8] };
+    expect(texts(one, 'error')).toEqual([]);
+    expect(texts(one, 'warning')).toContain(
+      '47 von 48 Nummern sind frei. Wer eine davon würfelt, nimmt die nächste vergebene.',
+    );
+    expect(texts({ ...one, places: [] }, 'error')).toEqual(['Keine der 48 Nummern ist vergeben.']);
+    const last = { ...one, dice: [4, 4], places: [11, 12, 13, 14, 21, 22, 23, 24, 31, 32, 33, 34, 41, 42, 43].map((n, i) => place(`${i % 9},${Math.floor(i / 9)}`, [n])) };
+    expect(texts(last, 'warning')).toContain('1 von 16 Nummern ist frei. Wer sie würfelt, nimmt die nächste vergebene.');
   });
 
   test('Stadtpunkte spielen nicht mit und ergeben keinen Befund', () => {

@@ -5,6 +5,7 @@
  */
 import { withAbroadAsBorders, type Ground } from '../../core/abroad.ts';
 import { replacePlan } from '../../core/commands.ts';
+import { isDefaultDice, townNumbers } from '../../core/dice.ts';
 import { landAreas } from '../../core/ferries.ts';
 import type { EdgeKey, FieldKey, Point } from '../../core/hex.ts';
 import { numberPlaces } from '../../core/numbering.ts';
@@ -49,7 +50,7 @@ export interface Stats {
   riverEdges: number;
   mouths: Mouths;
   towns: number;
-  /** Vergebene Nummern 11–66; mehr als `towns`, wenn Städte mehrere haben. */
+  /** Vergebene Ortsnummern; mehr als `towns`, wenn Städte mehrere haben. */
   numbers: number;
   specials: number;
   /** Städte ohne Nummer. */
@@ -83,7 +84,9 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   const board = createBoard(cols, rows);
   const notes: string[] = [];
   const { raster, coast } = given.coast ? keepCoast(board, given.coast) : coastOf(board, data, given.riversInland);
-  const { home } = options;
+  const { home, dice } = options;
+  // No plan can carry more numbers than its dice give.
+  const wanted = Math.min(options.numbers, townNumbers(dice).length);
   const countryOf = new Map(data.countries.flatMap(({ id, fields }) => fields.map((field) => [field, id] as const)));
   const country = board.center.map((_, f) => countryOf.get(keyOf(board, f)) ?? null);
   const others = home === null ? [] : data.countries.filter(({ id }) => !home.includes(id));
@@ -132,7 +135,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   });
 
   let plan: Plan = withAbroadAsBorders(
-    { ...createPlan(cols, rows), rivers: rivers.edges },
+    { ...createPlan(cols, rows), rivers: rivers.edges, ...(!isDefaultDice(dice) && { dice }) },
     ground,
     fillRim(cols, rows, ground, raster, abroad),
   );
@@ -172,8 +175,8 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
     if (mass !== mainland && !islanders.has(mass)) islanders.set(mass, spot);
   }
   const pickTowns = (taken: readonly Special[]) =>
-    chooseTowns(board, spots, options.numbers, [...islanders.values()], taken);
-  const share = (taken: readonly Special[]) => shareNumbers(pickTowns(taken), options.numbers);
+    chooseTowns(board, spots, wanted, [...islanders.values()], taken);
+  const share = (taken: readonly Special[]) => shareNumbers(pickTowns(taken), wanted);
   const total = (chosen: readonly NumberedSpot[]) => chosen.reduce((sum, town) => sum + town.count, 0);
   let specials: readonly Special[] = [];
   if (options.specials) {
@@ -212,17 +215,18 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   const dots = options.dots ? pickDots() : [];
   const places = toPlaces(board, towns, specials, dots);
   const counts = new Map(places.map((place, i) => [place, towns[i]?.count ?? 1]));
-  plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!) };
-  const numbers = total(towns);
+  plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!, dice) };
+  // Counted on the plan: regions of 4, 8 or 10 cannot take every mix of cities.
+  const numbers = plan.places.reduce((sum, p) => sum + (p.kind === 'town' ? p.numbers.length : 0), 0);
   // Dieselben Regeln wie im Editor, etwa Häfen an Fährenden ohne Ort.
   plan = replacePlan(plan).apply(plan);
 
-  if (numbers < options.numbers) {
+  if (numbers < wanted) {
     const reason =
-      reachable.size < options.numbers * 5
+      reachable.size < wanted * 5
         ? 'Auf dem Plan ist zu wenig zusammenhängendes Land für mehr Orte.'
         : 'Die Kartendaten nennen hier nicht mehr Orte.';
-    notes.push(`Nur ${numbers} statt ${options.numbers} Nummern vergeben: ${reason}`);
+    notes.push(`Nur ${numbers} statt ${wanted} Nummern vergeben: ${reason}`);
   }
   if (!data.elevation && !given.hills && options.hillDensity > 0) {
     notes.push('Ohne Hügel, weil keine Höhendaten vorliegen.');

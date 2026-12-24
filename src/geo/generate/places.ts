@@ -147,8 +147,6 @@ export function chooseTowns(
   return best;
 }
 
-/** Höchstens so viele Städte je Plan mit 36 Nummern bekommen zwei Nummern. */
-const MAX_DOUBLES = 4;
 /** Vorsprung in `stature`, ab dem die erste Stadt klar herausragt und drei Nummern bekommt. */
 const TRIPLE_LEAD = 4;
 
@@ -178,7 +176,8 @@ export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedS
   const cities = big < 0 ? ranked.length : big;
 
   const triple = numbers >= 24 && cities > 0 && ranked.length > 1 && value(0) - value(1) >= TRIPLE_LEAD;
-  const doubles = Math.min(MAX_DOUBLES, Math.floor(numbers / 9));
+  // Up to one city in nine numbers gets two: 4 with 36, 7 with 64.
+  const doubles = Math.floor(numbers / 9);
   // Schnitt hinter der Stadt mit dem größten Abstand zur nächsten, bei Gleichstand der spätere.
   const first = triple ? 1 : 0;
   const most = Math.min(cities, first + doubles);

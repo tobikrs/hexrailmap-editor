@@ -4,18 +4,18 @@ import { fieldDistance, parseField, type FieldKey } from './hex.ts';
 import {
   canBuildOn,
   describeField,
-  numberLabel,
+  diceOf,
   numbersFor,
   inGame,
   PLACE_NAMES,
   placeAt,
-  placeLabel,
   terrainOf,
   type Ferry,
   type Place,
   type PlaceKind,
   type Plan,
 } from './plan.ts';
+import { numberLabel, placeLabel, type Dice } from './dice.ts';
 
 export type Severity = 'error' | 'warning';
 
@@ -39,9 +39,9 @@ export const MIN_PLACE_DISTANCE = 2;
 const atPlace = (place: Place): Target => ({ type: 'place', id: place.id, field: place.field });
 const atFerry = (ferry: Ferry): Target => ({ type: 'ferry', id: ferry.id, field: ferry.from });
 
-const nameOf = (place: Place): string => {
+const nameOf = (dice: Dice, place: Place): string => {
   const kind = PLACE_NAMES[place.kind];
-  const label = placeLabel(place);
+  const label = placeLabel(dice, place);
   const name = place.name || `${kind} ohne Namen (${describeField(place.field)})`;
   return label ? `${name} (${label})` : name;
 };
@@ -66,40 +66,47 @@ type Report = (text: string, target?: Target) => void;
 
 function checkNumbers(plan: Plan, kind: PlaceKind, error: Report, warn: Report): void {
   const places = plan.places.filter((p) => p.kind === kind);
+  const dice = diceOf(plan);
   // Nicht über `numberOwners`: Das würde doppelte Nummern verdecken.
   const owners = new Map<number, Place[]>();
   for (const place of places) {
     for (const n of place.numbers) owners.set(n, [...(owners.get(n) ?? []), place]);
-    if (place.numbers.length === 0) warn(`${nameOf(place)} hat keine Nummer.`, atPlace(place));
+    if (place.numbers.length === 0) warn(`${nameOf(dice, place)} hat keine Nummer.`, atPlace(place));
   }
   for (const [n, list] of owners) {
     if (list.length < 2) continue;
     error(
-      `Nummer ${numberLabel(kind, n)} ist doppelt vergeben: ${list.map(nameOf).join(' und ')}.`,
+      `Nummer ${numberLabel(dice, kind, n)} ist doppelt vergeben: ${list.map((p) => nameOf(dice, p)).join(' und ')}.`,
       atPlace(list[1]!),
     );
   }
-  const all = numbersFor(kind);
+  const all = numbersFor(plan, kind);
   const missing = all.filter((n) => !owners.has(n));
   if (missing.length === 0) return;
-  const list = missing.map((n) => numberLabel(kind, n)).join(', ');
   if (kind === 'town') {
-    const count = missing.length === 1 ? '1 Nummer fehlt' : `${missing.length} Nummern fehlen`;
-    error(missing.length === all.length ? 'Keine der 36 Nummern ist vergeben.' : `${count}: ${list}.`);
+    // Free numbers do not stop a game, only a plan without any number does.
+    if (missing.length === all.length) error(`Keine der ${all.length} Nummern ist vergeben.`);
+    else if (missing.length === 1) {
+      warn(`1 von ${all.length} Nummern ist frei. Wer sie würfelt, nimmt die nächste vergebene.`);
+    } else {
+      warn(`${missing.length} von ${all.length} Nummern sind frei. Wer eine davon würfelt, nimmt die nächste vergebene.`);
+    }
   } else {
+    const list = missing.map((n) => numberLabel(dice, kind, n)).join(', ');
     warn(`${missing.length === 1 ? 'Ein Sonderziel fehlt' : 'Sonderziele fehlen'}: ${list}.`);
   }
 }
 
 function checkPositions(plan: Plan, error: Report, warn: Report): void {
   const reachable: Place[] = [];
+  const dice = diceOf(plan);
   const places = plan.places.filter(inGame);
   for (const place of places) {
     if (!place.name) {
       warn(`${PLACE_NAMES[place.kind]} auf ${describeField(place.field)} hat keinen Namen.`, atPlace(place));
     }
     if (canBuildOn(terrainOf(plan, place.field))) reachable.push(place);
-    else error(`${nameOf(place)} liegt im Wasser.`, atPlace(place));
+    else error(`${nameOf(dice, place)} liegt im Wasser.`, atPlace(place));
   }
 
   // Hauptnetz ist der Verbund mit den meisten Orten, bei Gleichstand der größere.
@@ -121,7 +128,7 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
       const reason = home.has(openGroup(place))
         ? 'liegt hinter einer Grenze und ist nicht erreichbar.'
         : 'ist weder über Land noch per Fähre erreichbar.';
-      error(`${nameOf(place)} ${reason}`, atPlace(place));
+      error(`${nameOf(dice, place)} ${reason}`, atPlace(place));
     }
   }
 
@@ -130,7 +137,7 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
       if (fieldDistance(parseField(place.field), parseField(other.field)) >= MIN_PLACE_DISTANCE) {
         continue;
       }
-      warn(`${nameOf(place)} und ${nameOf(other)} liegen direkt nebeneinander.`, atPlace(place));
+      warn(`${nameOf(dice, place)} und ${nameOf(dice, other)} liegen direkt nebeneinander.`, atPlace(place));
     }
   });
 }

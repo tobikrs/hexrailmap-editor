@@ -48,8 +48,8 @@ Danach blendet der Regler „Echte Karte“ unten rechts im Editor die Landschaf
 - Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
 - Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
 - Rechts stehen Ausschnitt ändern bzw. Echte Landschaft, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
-- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
-- „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
+- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt die Nummern (bei zwei W6 11–66) nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
+- „Prüfung“ nennt, was dem Spielen im Weg steht, etwa doppelte Nummern oder unerreichbare Orte; freie Nummern sind nur ein Hinweis. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
 
 ### Speichern

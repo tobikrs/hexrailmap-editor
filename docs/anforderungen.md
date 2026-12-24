@@ -9,7 +9,8 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 - Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
 - Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
 - Spielpläne im Quer- und im Hochformat für A3, A2 und A1, dazu eigene Größen. Ein Feld ist immer 12 mm breit.
-- Orte tragen die Würfelnummern 11–66, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
+- Orte tragen Würfelnummern, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
+- Die Würfel gehören zum Plan: Vorgabe sind zwei W6 (11–66), möglich sind zwei oder drei aus W4, W6, W8 und W10. Jeder Würfel liefert eine Stelle, nie zählt die Summe. Ein Bedienfeld dafür folgt noch.
 - Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
 - Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
 - Ein Spielbarkeits-Check nennt Hindernisse fürs Spielen und springt zur Stelle.

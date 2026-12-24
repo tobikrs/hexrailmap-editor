@@ -1,5 +1,6 @@
 import { FORMATS, formatName } from '../core/formats.ts';
-import { describeField, PLACE_NAMES, placeLabel, TERRAIN_NAMES } from '../core/plan.ts';
+import { placeLabel } from '../core/dice.ts';
+import { describeField, diceOf, PLACE_NAMES, TERRAIN_NAMES } from '../core/plan.ts';
 import type { IconName } from './Icon.svelte';
 import { BRUSH_SIZES, pickBrushSize, pickTerrain, type Shell } from './shell.ts';
 import { TERRAIN_KEYS, TOOLS } from './tools.ts';
@@ -107,8 +108,8 @@ export function allCommands(shell: Shell): Command[] {
     list.push({
       id: `ort-${place.id}`,
       label: place.name || `${PLACE_NAMES[place.kind]} ohne Namen (${describeField(place.field)})`,
-      words: `${PLACE_NAMES[place.kind]} ${placeLabel(place)}`,
-      note: placeLabel(place),
+      words: `${PLACE_NAMES[place.kind]} ${placeLabel(diceOf(shell.editor.plan), place)}`,
+      note: placeLabel(diceOf(shell.editor.plan), place),
       icon: place.kind,
       group: 'Orte auf dem Plan',
       run: () => editor.jumpTo({ type: 'place', id: place.id, field: place.field }),

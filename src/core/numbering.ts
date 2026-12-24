@@ -1,16 +1,13 @@
 import { distance, fieldCenter, parseField, type Point } from './hex.ts';
+import { DEFAULT_DICE, regionNumbers, type Dice } from './dice.ts';
 import { numberOwners, numbersFor, type Place, type PlaceKind, type Plan } from './plan.ts';
-import { MAX_TOWN_NUMBERS, TOWN_NUMBERS } from './rules.ts';
+import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS } from './rules.ts';
 
 /** Kleinste freie Nummer oder `null`, wenn alle vergeben sind. */
 export function nextNumber(plan: Plan, kind: PlaceKind): number | null {
   const owners = numberOwners(plan, kind);
-  return numbersFor(kind).find((n) => !owners.has(n)) ?? null;
+  return numbersFor(plan, kind).find((n) => !owners.has(n)) ?? null;
 }
-
-/** So viele Gegenden wie Zehnerstellen, je Gegend so viele Nummern wie Einerstellen. */
-const REGIONS = 6;
-const REGION_SIZE = 6;
 
 const centerOf = (place: Place): Point => {
   const { col, row } = parseField(place.field);
@@ -43,24 +40,30 @@ function fits(room: readonly number[], sizes: readonly number[]): boolean {
 }
 
 /**
- * Teilt Orte in sechs räumlich zusammenhängende Gegenden mit höchstens sechs Nummern. `sizes` nennt
- * die Zahl der Nummern je Ort (1 bis 3, zusammen höchstens 36); ein Ort wird nie geteilt. Die
+ * Teilt Orte in räumlich zusammenhängende Gegenden, ohne Angabe sechs mit höchstens sechs Nummern;
+ * die Zahlen folgen aus den Würfeln, siehe `regionNumbers`. `sizes` nennt die Zahl der Nummern je
+ * Ort (1 bis 3, zusammen höchstens so viele, wie hineinpassen); ein Ort wird nie geteilt. Die
  * Gegenden sind so gleich groß, wie es die Orte zulassen.
  *
  * Start in der Reihenfolge von Nordwest nach Südost, danach teilen je zwei Gegenden ihre Orte
  * bestmöglich neu auf, bis sich nichts mehr verbessert.
  */
-export function regionGroups(points: readonly Point[], sizes: readonly number[]): number[] {
+export function regionGroups(
+  points: readonly Point[],
+  sizes: readonly number[],
+  regions = 6,
+  regionSize = 6,
+): number[] {
   const total = sizes.reduce((a, b) => a + b, 0);
   const order = points.map((_, i) => i).sort((a, b) => diagonal(points[a]!) - diagonal(points[b]!));
   const groups = new Array<number>(points.length).fill(0);
-  const room = new Array<number>(REGIONS).fill(REGION_SIZE);
+  const room = new Array<number>(regions).fill(regionSize);
   const open = [0, 0, 0, 0];
   for (const size of sizes) open[size]!++;
   let done = 0;
   for (const i of order) {
     const size = sizes[i]!;
-    const wish = Math.floor((done * REGIONS) / total);
+    const wish = Math.floor((done * regions) / total);
     open[size]!--;
     const group = room
       .map((_, g) => g)
@@ -75,9 +78,9 @@ export function regionGroups(points: readonly Point[], sizes: readonly number[])
   for (let round = 0, improved = true; improved && round < 60; round++) {
     improved = false;
     const centers = room.map((_, g) => center(points, sizes, groups, g));
-    for (let a = 0; a < REGIONS; a++) {
-      for (let b = a + 1; b < REGIONS; b++) {
-        if (split(points, sizes, groups, a, b, centers)) improved = true;
+    for (let a = 0; a < regions; a++) {
+      for (let b = a + 1; b < regions; b++) {
+        if (split(points, sizes, groups, a, b, centers, regionSize)) improved = true;
       }
     }
   }
@@ -103,6 +106,7 @@ function split(
   a: number,
   b: number,
   centers: readonly Point[],
+  regionSize: number,
 ): boolean {
   const items = groups.flatMap((g, i) => (g === a || g === b ? [i] : []));
   const total = items.reduce((sum, i) => sum + sizes[i]!, 0);
@@ -118,7 +122,7 @@ function split(
     for (const [load, { cost, chosen }] of best) {
       const sum = load + sizes[i]!;
       const candidate = cost + extra(i);
-      if (sum <= REGION_SIZE && candidate < (next.get(sum)?.cost ?? Infinity)) {
+      if (sum <= regionSize && candidate < (next.get(sum)?.cost ?? Infinity)) {
         next.set(sum, { cost: candidate, chosen: [...chosen, i] });
       }
     }
@@ -130,7 +134,7 @@ function split(
     cost: own.reduce((sum, i) => sum + extra(i), 0),
   };
   const [winner] = [...best]
-    .filter(([load]) => total - load <= REGION_SIZE)
+    .filter(([load]) => total - load <= regionSize)
     .sort(([l1, s1], [l2, s2]) => imbalance(l1) - imbalance(l2) || s1.cost - s2.cost);
   if (!winner) return false;
   const [load, { cost, chosen }] = winner;
@@ -141,8 +145,26 @@ function split(
 }
 
 /**
- * Nummeriert Orte nach Gegend: sechs Gegenden von Nordwest nach Südost bekommen die Zehnerstellen,
- * innerhalb der Gegend läuft die Einerstelle ebenso. Die Nummern eines Ortes liegen nebeneinander.
+ * How many numbers each town is after. If that is more than there are, cities give up their extra
+ * numbers before any town goes without: this only happens when the dice get smaller.
+ */
+function wishes(towns: readonly Place[], wanted: (place: Place) => number, capacity: number): Map<Place, number> {
+  const wish = new Map(towns.map((p) => [p, Math.min(wanted(p), MAX_TOWN_NUMBERS)]));
+  let over = [...wish.values()].reduce((sum, n) => sum + n, -capacity);
+  for (let most = MAX_TOWN_NUMBERS; most > 1; most--) {
+    for (let i = towns.length - 1; i >= 0 && over > 0; i--) {
+      if (wish.get(towns[i]!) !== most) continue;
+      wish.set(towns[i]!, most - 1);
+      over--;
+    }
+  }
+  return wish;
+}
+
+/**
+ * Nummeriert Orte nach Gegend: die Gegenden von Nordwest nach Südost bekommen die vorderen Stellen
+ * (bei zwei W6 sechs Zehnerstellen), innerhalb der Gegend läuft die letzte Stelle ebenso. Die
+ * Nummern eines Ortes liegen nebeneinander.
  *
  * `wanted` nennt die Zahl der Nummern je Ort, ohne Angabe bleibt sie wie bisher. Orte ohne Nummer
  * bekommen eine, solange noch welche frei sind. Sonderziele werden von links oben nach rechts unten
@@ -151,38 +173,52 @@ function split(
 export function numberPlaces(
   places: readonly Place[],
   wanted: (place: Place) => number = (place) => place.numbers.length,
+  dice: Dice = DEFAULT_DICE,
 ): Place[] {
-  let free = TOWN_NUMBERS.length;
+  const regions = regionNumbers(dice);
+  const regionSize = regions[0]!.length;
+  const room = regions.map(() => regionSize);
+  let free = regions.length * regionSize;
   const count = new Map<Place, number>();
+  /** Towns per number of numbers, as `fits` expects them. */
+  const sizes = [0, 0, 0, 0];
   const give = (place: Place, wish: number) => {
-    const size = Math.min(wish, MAX_TOWN_NUMBERS, free);
-    if (size > 0) count.set(place, size);
-    free -= Math.max(0, size);
+    let size = Math.max(0, Math.min(wish, free));
+    // Regions of 4, 8 or 10 cannot take every mix: a town is never split.
+    const packs = (n: number) => fits(room, sizes.map((c, i) => c + Number(i === n)));
+    while (size > 0 && !packs(size)) size--;
+    if (size === 0) return;
+    count.set(place, size);
+    sizes[size]!++;
+    free -= size;
   };
   const all = places.filter((p) => p.kind === 'town');
-  for (const place of all) give(place, wanted(place));
+  const wish = wishes(all, wanted, free);
+  for (const place of all) give(place, wish.get(place)!);
   for (const place of all) if (!count.has(place)) give(place, 1);
 
   const towns = [...count.keys()];
-  const groups = regionGroups(towns.map(centerOf), [...count.values()]);
-  const members = Array.from({ length: REGIONS }, (_, g) =>
-    towns.filter((_, i) => groups[i] === g).sort((a, b) => diagonal(centerOf(a)) - diagonal(centerOf(b))),
-  ).filter((group) => group.length > 0);
+  const groups = regionGroups(towns.map(centerOf), [...count.values()], regions.length, regionSize);
+  const members = regions
+    .map((_, g) =>
+      towns.filter((_, i) => groups[i] === g).sort((a, b) => diagonal(centerOf(a)) - diagonal(centerOf(b))),
+    )
+    .filter((group) => group.length > 0);
   const mean = (group: Place[]) =>
     group.reduce((s, p) => s + diagonal(centerOf(p)), 0) / group.length;
   members.sort((a, b) => mean(a) - mean(b));
 
   const numbers = new Map<string, number[]>();
-  members.forEach((group, tens) => {
-    let next = (tens + 1) * 10 + 1;
+  members.forEach((group, region) => {
+    let next = 0;
     for (const place of group) {
-      numbers.set(place.id, Array.from({ length: count.get(place)! }, () => next++));
+      numbers.set(place.id, regions[region]!.slice(next, (next += count.get(place)!)));
     }
   });
   places
     .filter((p) => p.kind === 'special')
     .sort((a, b) => diagonal(centerOf(a)) - diagonal(centerOf(b)))
-    .slice(0, numbersFor('special').length)
+    .slice(0, SPECIAL_NUMBERS.length)
     .forEach((place, i) => numbers.set(place.id, [i + 1]));
   return places.map((p) => ({ ...p, numbers: numbers.get(p.id) ?? [] }));
 }

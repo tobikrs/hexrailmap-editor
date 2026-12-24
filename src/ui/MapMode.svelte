@@ -3,6 +3,8 @@
   import { turnedFor } from '../core/formats.ts';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
   import { cornerFor, fieldUnder, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
+  import { DEFAULT_DICE, townNumbers } from '../core/dice.ts';
+  import { diceOf } from '../core/plan.ts';
   import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
   import { needs } from '../geo/live/live-map.ts';
   import { GeoLoadError } from '../geo/load.ts';
@@ -50,7 +52,15 @@
   const heading = placed ? 'Ausschnitt ändern' : 'Aus echter Landschaft';
 
   /** Womit der Kartenmodus beginnt; bei älteren Plänen mit Grenzen kommt das Heimatland noch dazu. */
-  let initial: GenerateOptions = { ...DEFAULT_OPTIONS, ...origin.settings };
+  // Dice belong to the plan: „Ausschnitt ändern“ keeps them, a new plan starts with two W6.
+  const dice = placed ? diceOf(origin) : DEFAULT_DICE;
+  const most = townNumbers(dice).length;
+  let initial: GenerateOptions = {
+    ...DEFAULT_OPTIONS,
+    ...origin.settings,
+    dice,
+    numbers: Math.min(origin.settings?.numbers ?? most, most),
+  };
   /** Was in der Spalte steht; die Sitzung folgt nach kurzer Ruhe. */
   let options = $state.raw<GenerateOptions>(initial);
   let abroad = $state(initial.home !== null || (!origin.settings && origin.borders.size > 0));

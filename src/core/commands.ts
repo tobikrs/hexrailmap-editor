@@ -7,10 +7,12 @@ import {
   type Field,
   type FieldKey,
 } from './hex.ts';
+import { isDefaultDice, townNumbers, type Dice } from './dice.ts';
 import { nextNumber, numberPlaces } from './numbering.ts';
 import {
   canBuildOn,
   canCarryRiver,
+  diceOf,
   maxNumbers,
   numberOwners,
   numbersFor,
@@ -192,7 +194,7 @@ export const addNumber = (id: string, number: number): Command => ({
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place || place.numbers.length >= maxNumbers(place.kind)) return plan;
-    if (place.numbers.includes(number) || !numbersFor(place.kind).includes(number)) return plan;
+    if (place.numbers.includes(number) || !numbersFor(plan, place.kind).includes(number)) return plan;
     const owner = numberOwners(plan, place.kind).get(number);
     return {
       ...plan,
@@ -224,7 +226,7 @@ export const changeNumber = (id: string, from: number, to: number): Command => (
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place?.numbers.includes(from) || place.numbers.includes(to)) return plan;
-    if (!numbersFor(place.kind).includes(to)) return plan;
+    if (!numbersFor(plan, place.kind).includes(to)) return plan;
     const owner = numberOwners(plan, place.kind).get(to);
     return {
       ...plan,
@@ -264,7 +266,63 @@ export const removePlaces = (ids: Iterable<string>): Command => ({
 
 export const renumberPlaces = (): Command => ({
   label: 'Orte nummerieren',
-  apply: (plan) => (plan.places.length ? { ...plan, places: numberPlaces(plan.places) } : plan),
+  apply: (plan) =>
+    plan.places.length ? { ...plan, places: numberPlaces(plan.places, undefined, diceOf(plan)) } : plan,
+});
+
+/** What happens to the numbers when the dice change: they stay where possible, or all are dealt anew. */
+export type DiceMode = 'keep' | 'renumber';
+
+export interface DiceChange {
+  suggested: DiceMode;
+  /** `false`: the numbers change their number of digits, so they can only be dealt anew. */
+  canKeep: boolean;
+  /** Towns that lose at least one of their numbers with `keep`. */
+  losing: readonly Place[];
+  /** Towns that end up without any number with `renumber`. */
+  unnumbered: readonly Place[];
+}
+
+/** What changing the dice would do, before it is done. */
+export function diceChange(plan: Plan, dice: Dice): DiceChange {
+  const towns = plan.places.filter((p) => p.kind === 'town');
+  const numbered = towns.some((p) => p.numbers.length > 0);
+  const next = new Set(townNumbers(dice));
+  const canKeep = !numbered || diceOf(plan).length === dice.length;
+  const allStay = townNumbers(diceOf(plan)).every((n) => next.has(n));
+  return {
+    canKeep,
+    suggested: canKeep && (!numbered || allStay) ? 'keep' : 'renumber',
+    losing: canKeep ? towns.filter((p) => p.numbers.some((n) => !next.has(n))) : towns.filter((p) => p.numbers.length),
+    unnumbered: numberPlaces(plan.places, undefined, dice).filter((p) => p.kind === 'town' && !p.numbers.length),
+  };
+}
+
+/** A wish for as many numbers as the dice give stays one; a lower wish stays unless it no longer fits. */
+const settingsFor = (plan: Plan, dice: Dice): Pick<Plan, 'settings'> => {
+  if (!plan.settings) return {};
+  const [before, after] = [townNumbers(diceOf(plan)).length, townNumbers(dice).length];
+  const { numbers } = plan.settings;
+  return { settings: { ...plan.settings, numbers: numbers >= before ? after : Math.min(numbers, after) } };
+};
+
+/** Changes the dice of the plan in one step. Places, terrain and everything drawn stay. */
+export const changeDice = (dice: Dice, mode: DiceMode): Command => ({
+  label: 'Würfel ändern',
+  apply(plan) {
+    if (dice.join() === diceOf(plan).join()) return plan;
+    const next = new Set(townNumbers(dice));
+    const places =
+      mode === 'renumber' || !diceChange(plan, dice).canKeep
+        ? numberPlaces(plan.places, undefined, dice)
+        : plan.places.map((p) =>
+            p.kind === 'town' && p.numbers.some((n) => !next.has(n))
+              ? { ...p, numbers: p.numbers.filter((n) => next.has(n)) }
+              : p,
+          );
+    const { dice: _, ...rest } = plan;
+    return { ...rest, ...(!isDefaultDice(dice) && { dice }), ...settingsFor(plan, dice), places };
+  },
 });
 
 /** Ohne Wasserverbindung oder bei doppelter Strecke ändert sich nichts. */

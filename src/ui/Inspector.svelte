@@ -11,14 +11,14 @@
     describeField,
     inGame,
     maxNumbers,
-    numberLabel,
+    diceOf,
     numberOwners,
     numbersFor,
     PLACE_NAMES,
     placeAt,
-    placeLabel,
     type Place,
   } from '../core/plan.ts';
+  import { numberLabel, placeLabel, townNumbers, writeNumber } from '../core/dice.ts';
   import CheckPanel from './CheckPanel.svelte';
   import type { Editor } from './editor.svelte.ts';
   import Icon from './Icon.svelte';
@@ -28,16 +28,17 @@
   let nameInput = $state<HTMLInputElement>();
   const place = $derived(editor.selectedPlace);
   const ferry = $derived(editor.selectedFerry);
+  const dice = $derived(diceOf(editor.plan));
 
   /** Orte ohne Nummer stehen oben, dort fällt auf, dass etwas fehlt. */
   const byNumber = (a: Place, b: Place) =>
-    (a.numbers[0] ?? 0) - (b.numbers[0] ?? 0) || a.name.localeCompare(b.name, 'de');
+    (a.numbers[0] ?? -1) - (b.numbers[0] ?? -1) || a.name.localeCompare(b.name, 'de');
   const towns = $derived(editor.plan.places.filter((p) => p.kind === 'town').sort(byNumber));
   const specials = $derived(editor.plan.places.filter((p) => p.kind === 'special').sort(byNumber));
   const dots = $derived(editor.plan.places.filter((p) => p.kind === 'dot').sort(byNumber));
   const freeOf = (kind: Place['kind']) => {
     const owners = numberOwners(editor.plan, kind);
-    return numbersFor(kind).filter((n) => !owners.has(n));
+    return numbersFor(editor.plan, kind).filter((n) => !owners.has(n));
   };
   const freeTowns = $derived(freeOf('town'));
   /** So viele freie Nummern lassen sich noch überblicken; am Anfang sind fast alle frei. */
@@ -61,7 +62,7 @@
   function replaceNumber(target: Place, from: number, to: number): void {
     const other = numberOwners(editor.plan, target.kind).get(to);
     if (!editor.run(changeNumber(target.id, from, to))) return;
-    const freed = `${numberLabel(target.kind, from)} ist wieder frei.`;
+    const freed = `${numberLabel(dice, target.kind, from)} ist wieder frei.`;
     editor.notify(other ? `${lossOf(other, to)} ${freed}` : freed);
   }
 
@@ -72,15 +73,15 @@
 
   function takeNumber(target: Place, number: number): void {
     if (editor.run(removeNumber(target.id, number))) {
-      editor.notify(`${numberLabel(target.kind, number)} ist wieder frei.`);
+      editor.notify(`${numberLabel(dice, target.kind, number)} ist wieder frei.`);
     }
   }
 
   /** Was dem bisherigen Besitzer einer übernommenen Nummer bleibt. */
   function lossOf(owner: Place, number: number): string {
     const left = editor.plan.places.find((p) => p.id === owner.id)!;
-    const rest = left.numbers.length ? `nur noch ${placeLabel(left)}` : 'keine Nummer mehr';
-    return `${numberLabel(owner.kind, number)} übernommen, ${nameOf(owner)} hat jetzt ${rest}.`;
+    const rest = left.numbers.length ? `nur noch ${placeLabel(dice, left)}` : 'keine Nummer mehr';
+    return `${numberLabel(dice, owner.kind, number)} übernommen, ${nameOf(owner)} hat jetzt ${rest}.`;
   }
 
   function onNameKey(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
@@ -102,7 +103,7 @@
   {#if places.length}
     <h3>{title}</h3>
     {@render freeNumbers('town', free, null)}
-    <ul style:--numbers="{Math.max(2, ...places.map((p) => placeLabel(p).length))}ch">
+    <ul style:--numbers="{Math.max(2, ...places.map((p) => placeLabel(dice, p).length))}ch">
       {#each places as p (p.id)}
         <li>
           <button
@@ -112,7 +113,7 @@
             title="Auf der Karte zeigen"
             onclick={() => choose(p)}
           >
-            <b class="tabular">{placeLabel(p) || (p.kind === 'dot' ? '•' : '–')}</b>
+            <b class="tabular">{placeLabel(dice, p) || (p.kind === 'dot' ? '•' : '–')}</b>
             <span class={{ note: !p.name }}>{p.name || 'ohne Namen'}</span>
             {#if inGame(p) && !p.numbers.length}<small>ohne Nummer</small>{/if}
           </button>
@@ -132,11 +133,11 @@
           <button
             type="button"
             class="tabular"
-            title="{numberLabel(kind, n)} an {nameOf(target)} vergeben"
-            onclick={() => giveNumber(target, n)}>{numberLabel(kind, n)}</button
+            title="{numberLabel(dice, kind, n)} an {nameOf(target)} vergeben"
+            onclick={() => giveNumber(target, n)}>{numberLabel(dice, kind, n)}</button
           >
         {:else}
-          <b class="tabular">{numberLabel(kind, n)}</b>
+          <b class="tabular">{numberLabel(dice, kind, n)}</b>
         {/if}
       {/each}
     </p>
@@ -147,13 +148,13 @@
 {#snippet numberOptions(target: Place)}
   {#if free.length}
     <optgroup label="Frei">
-      {#each free as n (n)}<option value={String(n)}>{numberLabel(target.kind, n)}</option>{/each}
+      {#each free as n (n)}<option value={String(n)}>{numberLabel(dice, target.kind, n)}</option>{/each}
     </optgroup>
   {/if}
   {#if taken.length}
     <optgroup label="Vergeben an">
       {#each taken as [n, owner] (n)}
-        <option value={String(n)}>{numberLabel(target.kind, n)} – {nameOf(owner)}</option>
+        <option value={String(n)}>{numberLabel(dice, target.kind, n)} – {nameOf(owner)}</option>
       {/each}
     </optgroup>
   {/if}
@@ -210,18 +211,18 @@
               <div class="number">
                 <select
                   class="tabular"
-                  aria-label="Nummer {numberLabel(place.kind, number)} ändern"
+                  aria-label="Nummer {numberLabel(dice, place.kind, number)} ändern"
                   value={String(number)}
                   onchange={(e) => replaceNumber(place, number, Number(e.currentTarget.value))}
                 >
-                  <option value={String(number)}>{numberLabel(place.kind, number)}</option>
+                  <option value={String(number)}>{numberLabel(dice, place.kind, number)}</option>
                   {@render numberOptions(place)}
                 </select>
                 <button
                   type="button"
                   class="quiet icon"
-                  aria-label="Nummer {numberLabel(place.kind, number)} entfernen"
-                  title="Nummer {numberLabel(place.kind, number)} entfernen"
+                  aria-label="Nummer {numberLabel(dice, place.kind, number)} entfernen"
+                  title="Nummer {numberLabel(dice, place.kind, number)} entfernen"
                   onclick={() => takeNumber(place, number)}
                 >
                   <Icon name="minus" />
@@ -233,6 +234,8 @@
                 aria-label="Nummer hinzufügen"
                 value=""
                 onchange={(e) => {
+                  // Not `Number(value)` on its own: an empty choice would read as the number 00.
+                  if (e.currentTarget.value === '') return;
                   const number = Number(e.currentTarget.value);
                   e.currentTarget.value = '';
                   giveNumber(place, number);
@@ -284,7 +287,7 @@
           <p class="empty note">Noch keine Orte. Wähle das Werkzeug „Ort“ und klicke auf ein Landfeld.</p>
         {/if}
         {@render list(
-          `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${numbersFor('town').length - freeTowns.length} von ${numbersFor('town').length} Nummern vergeben`,
+          `${towns.length} ${towns.length === 1 ? 'Ort' : 'Orte'}, ${numbersFor(editor.plan, 'town').length - freeTowns.length} von ${numbersFor(editor.plan, 'town').length} Nummern vergeben`,
           towns,
           freeTowns,
         )}
@@ -301,7 +304,9 @@
         <footer>
           <button
             type="button"
-            title="Vergibt 11–66 neu: Orte einer Gegend teilen die erste Ziffer. Jeder Ort behält die Anzahl seiner Nummern."
+            title="Vergibt {writeNumber(dice, townNumbers(dice)[0]!)}–{writeNumber(dice, townNumbers(dice).at(-1)!)} neu: Orte einer Gegend teilen {dice.length === 2
+              ? 'die erste Ziffer'
+              : 'die ersten zwei Ziffern'}. Jeder Ort behält die Anzahl seiner Nummern."
             onclick={() => editor.run(renumberPlaces())}>Neu nummerieren</button
           >
         </footer>

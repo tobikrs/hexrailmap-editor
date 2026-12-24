@@ -27,13 +27,24 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 - **Kartenrand** (`rim.ts`): Die angeschnittenen Felder gehören nicht zum Spiel. `terrainAt` bleibt außerhalb des Plans `undefined`, deshalb sehen Regeln, Prüfung und Fähren den Rand nicht. `surfaceAt` liefert sein Gelände, `Plan.rim` enthält nur Abweichungen vom automatischen Zustand.
 - **Bezug zur Erde:** `geo` (Mittelpunkt, Meter je Feld) und `sources` (Quellenangaben) stehen in jedem erzeugten Plan.
 - **Einstellungen** (`settings`, optional): Hügel, Flüsse, Ortsnummern, rote Punkte, Heimatland (`Country.id`, `null` ohne) und Art der Sonderziele, mit denen der Plan erzeugt wurde. Von Hand gezeichnete und ältere Pläne haben keine; die Würfel gehören nicht hinein.
+- **Würfel** (`dice`, optional): nur gesetzt, wenn nicht mit zwei W6 gespielt wird; lesen immer über `diceOf(plan)`.
+
+### Würfel (`core/dice.ts`)
+
+`Dice` sind die Seitenzahlen in Lesereihenfolge: zwei oder drei aus 4, 6, 8, 10, kleinster zuerst. Bei drei Würfeln zählt der erste nur halb: untere Hälfte 1, obere 2. W4 mit zwei W6 und drei W6 ergeben deshalb dieselben Nummern, bleiben im Plan aber unterscheidbar. `diceFromSides` bringt die Würfel in diese Reihenfolge.
+
+- Jeder Würfel liefert eine Stelle, W10 zählt die 10 als 0. **Die Nummer 0 gibt es** (zwei W10, „00“), Nummern also nie auf wahr oder falsch prüfen.
+- `townNumbers(dice)` nennt alle Ortsnummern (16 bis 200), `regionNumbers(dice)` dieselben je Gegend.
+- `numberLabel(dice, art, nummer)` und `placeLabel(dice, ort)` sind die einzige Schreibweise, für Karte, Beiblatt, Oberfläche, Prüfung und Suche.
+- Sonderziele bleiben S1–S6 und hängen nicht an den Würfeln.
 
 ### Nummern
 
-- `Place.numbers` ist aufsteigend, leer heißt ohne Nummer. Orte tragen höchstens drei der 36 Nummern 11–66, Sonderziele eine von S1–S6 (`maxNumbers`, `numbersFor`).
+- `Place.numbers` ist aufsteigend, leer heißt ohne Nummer. Orte tragen höchstens drei Würfelnummern, Sonderziele eine von S1–S6 (`maxNumbers`, `numbersFor(plan, art)`).
 - `numberOwners(plan, art)` ordnet jeder Nummer ihren Ort zu. Doppelte verdeckt es; wer sie prüfen will, zählt über `Place.numbers`.
 - `addNumber` nimmt eine vergebene Nummer dem anderen Ort weg, `changeNumber` und `removeNumber` ändern und entfernen. `updatePlace` ändert nur Name und Art.
-- `numberPlaces(places, wanted?)` nummeriert nach Gegenden, `wanted` nennt die Anzahl je Ort.
+- `numberPlaces(places, wanted?, dice?)` nummeriert nach Gegenden, `wanted` nennt die Anzahl je Ort, ohne `dice` gelten zwei W6. Ein Ort wird nie geteilt; passt eine Mischung nicht in Gegenden zu 4, 8 oder 10, bekommt ein Ort eine Nummer weniger. Sind mehr Nummern gewünscht, als es gibt, geben zuerst Städte ihre zusätzlichen ab.
+- **Würfel ändern:** `diceChange(plan, dice)` sagt vorher, was geschieht (`suggested`, `canKeep`, `losing`, `unnumbered`), `changeDice(dice, 'keep' | 'renumber')` tut es in einem Schritt. Ändert sich die Stellenzahl, geht nur `renumber`. `settings.numbers` folgt: Wer die Obergrenze wollte, will die neue, sonst bleibt die Zahl, soweit sie passt. Eine Oberfläche dafür gibt es noch nicht.
 
 ### Befehle und Verlauf
 
@@ -43,8 +54,8 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 
 `checkPlan(plan)` liefert Befunde `{ severity, text, target? }`, Fehler zuerst. `editor.jumpTo(target)` wählt die Stelle aus und rückt sie ins Bild.
 
-- **Fehler:** fehlende oder doppelte Nummern, Ort im Wasser, unerreichbarer Ort, Fähre ohne Wasserverbindung.
-- **Warnungen:** Ort ohne Nummer oder Namen, fehlende Sonderziele, Orte direkt nebeneinander, doppelte Fähre.
+- **Fehler:** keine einzige oder doppelte Nummern, Ort im Wasser, unerreichbarer Ort, Fähre ohne Wasserverbindung.
+- **Warnungen:** freie Nummern, Ort ohne Nummer oder Namen, fehlende Sonderziele, Orte direkt nebeneinander, doppelte Fähre.
 
 ### Formate (`core/formats.ts`)
 
@@ -52,10 +63,11 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 
 ## Plandatei (`core/file.ts`)
 
-JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird immer das neueste Format. `settings` kam ohne neue Nummer hinzu: Das Feld darf fehlen, ungültige Werte lehnt `parsePlan` ab.
+JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird Format 4, mit anderen Würfeln als zwei W6 Format 5 mit `dice`; ältere Programmstände melden dann „neuere Version“. `settings` kam ohne neue Nummer hinzu: Das Feld darf fehlen, ungültige Werte lehnt `parsePlan` ab.
 
 | Format | Änderung | Beim Öffnen |
 | --- | --- | --- |
+| 5 | `"dice":[6,8]`, nur bei anderen Würfeln | aktuell |
 | 4 | `borders` statt Gelände „Ausland“ | aktuell |
 | 3 | `"numbers":[25,26]` statt `"number":25` | wird umgewandelt (`abroad.ts`) |
 | 2 | eine Nummer je Ort | wird umgewandelt |
@@ -65,11 +77,11 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 
 ## Zeichnen und Druck (`src/render/`)
 
-- **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
+- **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. Zweistellige stehen nebeneinander („25/26“), dreistellige untereinander, drei aufeinanderfolgende als „222–“ über „224“. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
 - **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
-- **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplement` das Beiblatt.
+- **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplements` das Beiblatt: bis 36 Nummern eine Seite, darüber Seiten mit der Ortsliste in drei Spalten (bis 120 je Seite) und eine letzte mit dem Rest. Mit anderen Würfeln steht oben, welcher vorn zählt.
 - **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten. Papiere sind A4 bis A1; `paperMargin` gibt 10 mm, bei A2 und A1 15 mm. `shopPaper` nennt das kleinste Papier, auf das der Plan als ein Bogen passt (ab A3), `singleSheetBeyondA3` dasselbe nur für Pläne, die auf A3 nicht passen; dort ist die Druckerei im Dialog vorgewählt.
-- **Druckerei:** `buildShopSheet` und `buildShopSupplement` geben je eine Seite in Endformat plus Beschnitt (`Sheet.bleed`), ohne Schnitt- und Klebemarken, die Karte mit Koordinaten in 2,12 mm statt 1,7 mm (`SHOP_COORDINATE_MM`). `renderPdf` setzt dafür `TrimBox` und `BleedBox`.
+- **Druckerei:** `buildShopSheet` gibt eine Seite, `buildShopSupplements` eine oder mehrere, jede in Endformat plus Beschnitt (`Sheet.bleed`), ohne Schnitt- und Klebemarken, die Karte mit Koordinaten in 2,12 mm statt 1,7 mm (`SHOP_COORDINATE_MM`). `renderPdf` setzt dafür `TrimBox` und `BleedBox`.
 - **`cmyk.ts`**: die einzige Zuordnung von Bildschirmfarbe zu CMYK. `cmykColors(plan, { inkSaving })` geht als `cmyk` an `renderPdf`; eine Farbe ohne Eintrag ist ein Fehler. **Wer in `style.ts` oder in einer Zeichenfunktion eine Farbe ergänzt oder ändert, trägt sie hier ein.** Die zwei Grenzfarben mischt `cmyk.ts` mit demselben Anteil (`borderShare`) wie der Bildschirm. Ohne die Option bleibt das PDF in RGB.
 - **Streifen:** ab 330 mm Breite Titel, Legende und Kontrollstrecke nebeneinander, ab 230 mm Titel neben der Kontrollstrecke und die Legende darunter, sonst alles untereinander.
 - **`turned`** an einer Textform dreht sie um 90°; genutzt für die Klebekante zwischen Blättern untereinander.
@@ -96,6 +108,8 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 ## Generator (`src/geo/generate/`)
 
 `generatePlan(data, options, given)` liefert `{ plan, stats, notes }`. `stats` und die fertigen Hinweise in `notes` werden nicht gespeichert.
+
+`options.dice` sind die Würfel des Plans, `options.numbers` höchstens so viele, wie sie hergeben. Bis zu N/9 Städte bekommen zwei Nummern.
 
 **Reihenfolge:** Wasser, Hügel, Flüsse, Grenzen und Rand, Fähren, Orte mit Sonderzielen und Nummern. Fähren kommen vor den Orten, weil Inseln ohne Verbindung keine Orte bekommen.
 
@@ -182,7 +196,7 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein.
 
-Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
+Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Die Würfel behält nur „Ausschnitt ändern“, ein neuer Plan hat zwei W6; der Regler „Ortsnummern“ reicht bis zu ihrer Obergrenze. Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
 
 | Modul | Aufgabe |
 | --- | --- |
