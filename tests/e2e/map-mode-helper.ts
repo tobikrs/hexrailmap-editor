@@ -40,7 +40,7 @@ export async function mockServices(app: App): Promise<MapApp['down']> {
       const width = ((region.metersPerField * 32.5) / 1.15 / parallelLength(lat)) * 360;
       const height = (1000 / EARTH_CIRCUMFERENCE) * 360;
       let extent = [lon - width / 2, lat + height / 2, lon + width / 2, lat - height / 2];
-      // „Hochkant“ finds the same spot with an upright extent.
+      // “Hochkant” finds the same spot with an upright extent.
       const upright = url.includes('Hochkant');
       if (upright) extent = [lon - 0.5, lat + 0.9, lon + 0.5, lat - 0.9];
       const features = url.includes('Nirgendwo')

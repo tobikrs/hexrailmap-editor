@@ -3,7 +3,8 @@
  * excerpt, requests that are still waiting lapse. Network and images come from outside.
  */
 import { ELEVATION_TILE } from '../elevation.ts';
-import { ELEVATION_URL, tileTemplate, tileUrl, type Services } from '../load.ts';
+import { tileTemplate, tileUrl, type Services } from '../load.ts';
+import { ELEVATION_URL } from '../services.ts';
 import type { TileId } from '../tiles.ts';
 import type { LiveTiles } from './live-map.ts';
 import { readMapTile, type MapTile } from './map-tile.ts';

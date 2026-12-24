@@ -14,11 +14,11 @@ import {
   type Frame,
   type Rect,
 } from './mercator.ts';
+import { downMessage, ELEVATION_URL, MAP_DOWN, TILEJSON_URL } from './services.ts';
 import { decodeSettlements, decodeTiles, mergeSettlements, type TileBytes, type TileId } from './tiles.ts';
 
-export const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
-export const ELEVATION_URL =
-  'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+
+export { ELEVATION_URL, TILEJSON_URL };
 
 const MAX_TILE_ZOOM = 14;
 /** A tile of the main zoom level shows roughly this many fields across. */
@@ -219,7 +219,7 @@ export async function tileTemplate(services: Services, signal?: AbortSignal): Pr
   } catch {
     // Reported below.
   }
-  throw new GeoLoadError('Der Kartendienst OpenFreeMap antwortet nicht wie erwartet. Bitte später erneut versuchen.');
+  throw new GeoLoadError(`${MAP_DOWN.replace('.', ' wie erwartet.')} Bitte später erneut versuchen.`);
 }
 
 /** A second attempt helps with short outages. */
@@ -235,10 +235,9 @@ async function request(
     } catch (error) {
       if (signal?.aborted) throw error;
       if (attempt === 0) continue;
-      throw new GeoLoadError(
-        'Die Kartendaten ließen sich nicht laden. Bitte die Internetverbindung prüfen und erneut versuchen.',
-        { cause: error },
-      );
+      throw new GeoLoadError(`${downMessage(url)} Bitte die Internetverbindung prüfen und erneut versuchen.`, {
+        cause: error,
+      });
     }
   }
 }

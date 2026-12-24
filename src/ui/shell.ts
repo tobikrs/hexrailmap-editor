@@ -32,12 +32,14 @@ export interface Shell {
   readonly actions: Record<ActionId, Action>;
   readonly fileEntries: { label: string; keys?: string; run: () => void }[];
   startBlank(): void;
-  /** Opens „Neuer Plan“, optionally with a format preselected. */
+  /** Opens “Neuer Plan”, optionally with a format preselected. */
   openNew(format?: Format): void;
   showExamples(): void;
   /** Opens map mode: the way to a plan from real landscape. */
   openMap(start?: MapStart): void;
   openFile(): void;
+  /** Opens “Über, Quellen, Datenschutz” (about). */
+  openAbout(): void;
   /** Opens the dice panel for the open plan. */
   openDice(): void;
   zoomBy(factor: number): void;

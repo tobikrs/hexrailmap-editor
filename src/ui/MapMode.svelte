@@ -10,8 +10,10 @@
   import { GeoLoadError } from '../geo/load.ts';
   import { lonLatToWorld, nominalKm, projectionOf, toMm, worldPerMmOf, type Frame } from '../geo/mercator.ts';
   import { searchPlaces, type SearchHit } from '../geo/search.ts';
+  import { SEARCH_DOWN } from '../geo/services.ts';
   import { BORDER_SOURCE, MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
+  import AboutDialog from './AboutDialog.svelte';
   import { browserServices } from './browser-services.ts';
   import DiceDialog from './DiceDialog.svelte';
   import type { Editor } from './editor.svelte.ts';
@@ -89,6 +91,7 @@
   let taking = $state(false);
   /** Whether the complete list of sources is open. */
   let showSources = $state(false);
+  let showAbout = $state(false);
   /** The overview starts folded in low windows, where the column needs the height. */
   let showOverview = $state(innerHeight >= 800);
 
@@ -405,7 +408,7 @@
       hits = await searchPlaces(wanted, browserServices);
     } catch (reason) {
       console.warn('Ortssuche fehlgeschlagen', reason);
-      searchError = reason instanceof GeoLoadError ? 'Die Ortssuche antwortet nicht. Die Karte lässt sich auch von Hand verschieben.' : 'Die Suche hat nicht geklappt.';
+      searchError = reason instanceof GeoLoadError ? `${SEARCH_DOWN} Die Karte lässt sich auch von Hand verschieben.` : 'Die Suche hat nicht geklappt.';
     } finally {
       searching = false;
     }
@@ -725,6 +728,8 @@
         <button type="button" aria-expanded={showSources} aria-controls="quellenliste" onclick={() => (showSources = !showSources)}>
           Alle Quellen
         </button>
+        ·
+        <button type="button" onclick={() => (showAbout = true)}>Über, Datenschutz</button>
       </p>
     </div>
   </footer>
@@ -733,6 +738,9 @@
 <!-- Beside the map dialog, not inside it: its keys must not steer the map. -->
 {#if showDice}
   <DiceDialog dice={options.dice} {cols} {rows} onapply={setDice} onclose={() => (showDice = false)} />
+{/if}
+{#if showAbout}
+  <AboutDialog onclose={() => (showAbout = false)} />
 {/if}
 
 <style>

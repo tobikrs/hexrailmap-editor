@@ -1,6 +1,19 @@
-# Dampfross Map Editor
+# HexRailMap Editor
 
-Draw, generate from real geography and print maps for Dampfross (Railway Rivals). The app runs entirely in your browser, with no server and no account.
+Draw, generate from real geography and print maps for Dampfross / Railway Rivals. The app runs entirely in your browser, with no server of its own and no account. Its interface is German.
+
+This is an unofficial fan project, not a product of the makers or publishers of the game. The code was written with the help of AI.
+
+**Play it online:** <https://tobikrs.github.io/hexrailmap-editor/> (not online yet).
+
+![The editor with the example plan of Germany](docs/screenshot.png)
+
+## What it does
+
+- Draw a plan by hand: terrain, rivers, borders, places, special destinations and ferries.
+- Or lay a frame over the real world and get a finished plan of the landscape there.
+- Check whether the plan can be played.
+- Print it on your own printer or make a PDF for a print shop.
 
 ## Getting started
 
@@ -11,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Then open `http://localhost:5173` in your Windows browser. Press `Ctrl + C` in the terminal to stop.
+Then open `http://localhost:5173` in your browser. Press `Ctrl + C` in the terminal to stop.
 
 ## A tour
 
@@ -87,6 +100,25 @@ Trim A4 sheets at the cut marks and glue them onto the marked glue edge; the ord
 3. Click “PDF speichern”. With “Mit Beiblatt”, a “Beiblatt speichern” (save supplement sheet) button appears, because the supplement sheet is a separate A4 file.
 
 The file has CMYK colours, embedded fonts, `TrimBox` and `BleedBox` and no cut marks. It is not PDF/X. Compare it with the print shop's data sheet before ordering: on A3, there are 10 mm between trim edge and map, and some shops require 15 mm. Source credits and the legend's explanations are smaller than the 6 pt that some name as the minimum size.
+
+## Data sources
+
+The maps, the example plans in [`beispiele/`](beispiele/) and the stored test data in [`tests/fixtures/`](tests/fixtures/) contain data from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL). Map tiles come from [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/), elevations from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), coasts, major rivers and country areas from [Natural Earth](https://www.naturalearthdata.com/), and the place search is [Photon](https://photon.komoot.io/). The app lists all credits under “Über, Quellen, Datenschutz” (about, sources, privacy).
+
+## Running your own copy
+
+`npm run build` writes the app into `dist/`, which any web server can deliver. Who runs the copy is told by settings in the environment of the build:
+
+| Variable | Effect |
+| --- | --- |
+| `VITE_CONTACT_NAME`, `VITE_CONTACT_EMAIL` | Both together appear under “Kontakt” (contact), otherwise “Folgt in Kürze” (coming soon). |
+| `VITE_IMPRINT_ADDRESS` | Postal address, lines separated by line breaks or `\n`. Together with the name it adds an “Impressum” (imprint), without it there is none. |
+
+The page also names GitHub Pages as its host and the services above as recipients of data; check this text if you host it elsewhere.
+
+## License
+
+[GNU Affero General Public License 3.0](LICENSE) (AGPL-3.0-only). The license texts of the shipped packages are collected by the build and shown in the app.
 
 ## More
 

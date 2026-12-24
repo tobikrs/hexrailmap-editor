@@ -1,0 +1,28 @@
+{
+  "@pdf-lib/fontkit": [
+    { "name": "base64-js", "license": "MIT", "source": "npm package base64-js 1.5.1" },
+    { "name": "base64-arraybuffer", "license": "MIT", "source": "npm package base64-arraybuffer 0.1.5" },
+    { "name": "brotli", "license": "MIT AND Apache-2.0", "source": "@pdf-lib/brotli declares MIT and ships no file: SPDX MIT text; Apache-2.0 for the decoder" },
+    { "name": "buffer", "license": "MIT", "source": "npm package buffer 5.7.1" },
+    { "name": "clone", "license": "MIT", "source": "npm package clone 1.0.4" },
+    { "name": "deep-equal", "license": "MIT", "source": "npm package deep-equal 1.1.2" },
+    { "name": "dfa", "license": "MIT", "source": "declares MIT and ships no file: SPDX MIT text" },
+    { "name": "iconv-lite", "license": "MIT", "source": "npm package iconv-lite 0.4.24" },
+    { "name": "ieee754", "license": "BSD-3-Clause", "source": "npm package ieee754 1.2.1" },
+    { "name": "inherits", "license": "ISC", "source": "npm package inherits 2.0.4" },
+    { "name": "is-arguments", "license": "MIT", "source": "npm package is-arguments 1.2.0" },
+    { "name": "is-date-object", "license": "MIT", "source": "npm package is-date-object 1.1.0" },
+    { "name": "is-regex", "license": "MIT", "source": "npm package is-regex 1.2.1" },
+    { "name": "isarray", "license": "MIT", "source": "README of npm package isarray 1.0.0" },
+    { "name": "node", "license": "MIT", "source": "github.com/nodejs/node, LICENSE, Node.js's own part (events, util, stream, string_decoder)" },
+    { "name": "object-is", "license": "MIT", "source": "npm package object-is 1.1.6" },
+    { "name": "object-keys", "license": "MIT", "source": "npm package object-keys 1.1.1" },
+    { "name": "process", "license": "MIT", "source": "github.com/defunctzombie/node-process, LICENSE" },
+    { "name": "readable-stream", "license": "MIT", "source": "github.com/nodejs/readable-stream, LICENSE" },
+    { "name": "regexp.prototype.flags", "license": "MIT", "source": "npm package regexp.prototype.flags 1.5.4" },
+    { "name": "restructure", "license": "MIT", "source": "github.com/foliojs/restructure, LICENSE" },
+    { "name": "tiny-inflate", "license": "MIT", "source": "npm package tiny-inflate 1.0.3" },
+    { "name": "unicode-properties", "license": "MIT", "source": "npm package @pdf-lib/unicode-properties 0.0.1" },
+    { "name": "unicode-trie", "license": "MIT", "source": "github.com/foliojs/unicode-trie, LICENSE" }
+  ]
+}

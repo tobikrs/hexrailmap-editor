@@ -8,6 +8,11 @@ export const MAP_SOURCE = 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
 export const BORDER_SOURCE = 'Ländergrenzen: Natural Earth';
 export const SEARCH_SOURCE = 'Suche: Photon, Daten © OpenStreetMap-Mitwirkende';
 
+const WORLDWIDE = [
+  'ETOPO1: U.S. National Oceanic and Atmospheric Administration',
+  '3DEP, GMTED2010 und SRTM: U.S. Geological Survey',
+];
+
 /** [text, west, south, east, north]: credit if the excerpt touches the area. */
 const REGIONAL: readonly (readonly [string, number, number, number, number])[] = [
   ['ArcticDEM: DigitalGlobe, Inc., NSF awards 1043681, 1559691, 1542736', -180, 60, 180, 90],
@@ -21,6 +26,12 @@ const REGIONAL: readonly (readonly [string, number, number, number, number])[] =
   ['© Environment Agency copyright and/or database right 2015', -6.5, 49.8, 2, 55.9],
 ];
 
+/** Every credit of the elevation data, for the “Über” (about) page; `elevationSource` picks by excerpt. */
+export const ELEVATION_CREDITS: readonly string[] = [
+  ...REGIONAL.map(([text]) => text),
+  ...WORLDWIDE,
+];
+
 export function elevationSource(frame: Frame): string {
   const { west, south, east, north } = frameCorners(frame);
   const regional = REGIONAL.filter(
@@ -28,8 +39,7 @@ export function elevationSource(frame: Frame): string {
   ).map(([text]) => text);
   return `Höhen: Mapzen/Tilezen Terrain Tiles; ${[
     ...regional,
-    'ETOPO1: U.S. National Oceanic and Atmospheric Administration',
-    '3DEP, GMTED2010 und SRTM: U.S. Geological Survey',
+    ...WORLDWIDE,
   ].join('; ')}`;
 }
 

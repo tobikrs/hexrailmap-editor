@@ -2,6 +2,7 @@
  * Connects camera, preview worker, plan worker and drawing area in map mode. The user interface calls `frame`
  * per screen frame and reads the state.
  */
+import { BOTH_DOWN, ELEVATION_DOWN, MAP_DOWN } from '../geo/services.ts';
 import { boardSize, HEX_RADIUS, type Point } from '../core/hex.ts';
 import type { Plan } from '../core/plan.ts';
 import { BLOCK_HEIGHT, blocksIn, metersAt, type BlockRange, type Lattice } from '../geo/live/grid.ts';
@@ -511,10 +512,10 @@ export function serviceProblem({ failed, failedHeights }: TileStats, fallback: s
   if (failed === 0) return fallback;
   const who =
     failedHeights === failed
-      ? 'Der Höhendienst antwortet nicht.'
+      ? ELEVATION_DOWN
       : failedHeights === 0
-        ? 'Der Kartendienst OpenFreeMap antwortet nicht.'
-        : 'Die Kartendienste antworten nicht.';
+        ? MAP_DOWN
+        : BOTH_DOWN;
   return `${who} Bitte die Internetverbindung prüfen.`;
 }
 

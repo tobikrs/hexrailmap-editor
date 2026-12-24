@@ -33,8 +33,8 @@ beforeEach(async () => {
 const start = () => app.page.getByRole('heading', { name: 'Welche Landschaft wird dein Spielplan?' });
 
 test('the start page loads in German and without console errors', async () => {
-  await app.page.getByRole('heading', { name: 'Dampfross Map-Editor' }).waitFor();
-  expect(await app.page.title()).toBe('Dampfross Map-Editor');
+  await app.page.getByRole('heading', { name: 'HexRailMap Editor' }).waitFor();
+  expect(await app.page.title()).toBe('HexRailMap Editor – für Dampfross / Railway Rivals, kein offizielles Produkt');
   expect(await app.page.locator('html').getAttribute('lang')).toBe('de');
   await app.screenshot('start');
   expect(app.errors).toEqual([]);

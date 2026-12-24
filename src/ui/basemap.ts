@@ -8,8 +8,8 @@ import {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '../core/hex.ts';
-import { ELEVATION_URL, TILEJSON_URL } from '../geo/load.ts';
 import { worldToLonLat } from '../geo/mercator.ts';
+import { ELEVATION_DOWN, ELEVATION_URL, GLYPHS_URL, MAP_DOWN, TILEJSON_URL } from '../geo/services.ts';
 
 setWorkerUrl(workerUrl);
 
@@ -29,7 +29,7 @@ const NAME = [
  */
 const STYLE: StyleSpecification = {
   version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  glyphs: GLYPHS_URL,
   sources: {
     karte: { type: 'vector', url: TILEJSON_URL },
     hoehen: {
@@ -132,7 +132,7 @@ const STYLE: StyleSpecification = {
 };
 
 /** The map accepts no input itself, it follows the view of the editor. */
-export function createBasemap(container: HTMLElement, onError: () => void): MapLibre {
+export function createBasemap(container: HTMLElement, onError: (problem: string) => void): MapLibre {
   const map = new MapLibre({
     container,
     style: STYLE,
@@ -142,7 +142,8 @@ export function createBasemap(container: HTMLElement, onError: () => void): MapL
     locale: { 'Map.Title': 'Echte Karte' },
   });
   map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
-  map.on('error', onError);
+  // A failed source or tile carries the name of its source.
+  map.on('error', (event) => onError((event as { sourceId?: string }).sourceId === 'hoehen' ? ELEVATION_DOWN : MAP_DOWN));
   return map;
 }
 
