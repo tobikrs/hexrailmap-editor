@@ -154,3 +154,20 @@ test('the dice are a setting of the map mode and the slider stays at its stop', 
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   expect((await savedPlan(page)).dice).toEqual([8, 8]);
 });
+
+test('with more numbers than places the slider names what was really given', async () => {
+  const { page } = app;
+  await open();
+  await openDice();
+  for (const name of ['Ein W8 weniger', 'Ein W8 weniger', 'Ein W10 mehr', 'Ein W10 mehr', 'Ein W10 mehr']) await button(name).click();
+  await button('Übernehmen').click();
+  await gone();
+  await slider().fill('200');
+  const given = await givenOf(200);
+  expect(given).toBeLessThan(200);
+  await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
+  await closed();
+  const plan = await savedPlan(page);
+  expect(plan.dice).toEqual([10, 10, 10]);
+  expect(plan.places.filter((p) => p.kind === 'town').flatMap((p) => p.numbers)).toHaveLength(given);
+});

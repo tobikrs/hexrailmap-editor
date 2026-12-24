@@ -357,7 +357,7 @@
   /* Neben den Eigenschaften bleiben einige Zeilen der Liste sichtbar. */
   section + .open {
     flex-shrink: 1;
-    min-height: min(12rem, 50%);
+    min-height: min(17rem, 60%);
   }
   .scroll {
     min-height: 0;

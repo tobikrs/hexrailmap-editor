@@ -313,7 +313,7 @@
   }
   .losing {
     max-height: 4.5rem;
-    margin-left: 1.5rem;
+    margin: calc(-1 * var(--s1)) 0 0 1.5rem;
     overflow-y: auto;
     font-size: var(--text-s);
   }
