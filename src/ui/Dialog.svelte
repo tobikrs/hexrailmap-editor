@@ -13,6 +13,8 @@
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement;
   let closeButton: HTMLButtonElement;
+  /** Closes the dialog the native way, so that the focus returns to where it was. */
+  export const close = (): void => dialog.close();
   $effect(() => {
     dialog.showModal();
     // Muss der Inhalt rollen, bekäme sonst der rollende Bereich den Fokus.

@@ -22,6 +22,9 @@
   --select: #c0239f;
 
   /* Fehler sind dunkelrot und tragen immer ein Zeichen. */
+  /* The die that counts first, red like the towns it names. */
+  --die: #d9232e;
+
   --error: #8f1a14;
   --warning: #7a5200;
 

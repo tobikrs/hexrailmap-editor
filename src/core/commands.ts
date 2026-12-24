@@ -7,7 +7,7 @@ import {
   type Field,
   type FieldKey,
 } from './hex.ts';
-import { isDefaultDice, townNumbers, type Dice } from './dice.ts';
+import { isDefaultDice, townNumbers, wishFor, type Dice } from './dice.ts';
 import { nextNumber, numberPlaces } from './numbering.ts';
 import {
   canBuildOn,
@@ -298,13 +298,10 @@ export function diceChange(plan: Plan, dice: Dice): DiceChange {
   };
 }
 
-/** A wish for as many numbers as the dice give stays one; a lower wish stays unless it no longer fits. */
-const settingsFor = (plan: Plan, dice: Dice): Pick<Plan, 'settings'> => {
-  if (!plan.settings) return {};
-  const [before, after] = [townNumbers(diceOf(plan)).length, townNumbers(dice).length];
-  const { numbers } = plan.settings;
-  return { settings: { ...plan.settings, numbers: numbers >= before ? after : Math.min(numbers, after) } };
-};
+const settingsFor = (plan: Plan, dice: Dice): Pick<Plan, 'settings'> =>
+  plan.settings
+    ? { settings: { ...plan.settings, numbers: wishFor(plan.settings.numbers, diceOf(plan), dice) } }
+    : {};
 
 /** Changes the dice of the plan in one step. Places, terrain and everything drawn stay. */
 export const changeDice = (dice: Dice, mode: DiceMode): Command => ({
