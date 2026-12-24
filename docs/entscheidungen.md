@@ -316,4 +316,3 @@ Umsetzung am 24.12.2026 nach freigegebenem Plan.
 - **Das Beschnittfeld erscheint nur,** wenn die Druckerei gewählt ist.
 - **Verkleinerte Fassungen zum Selbstdrucken bleiben alle im Dialog,** auch A4 verkleinert bei großen Plänen.
 - **PNG und SVG bleiben in Bildschirmfarben,** auch wenn die Druckerei gewählt ist.
-
