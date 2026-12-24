@@ -75,4 +75,18 @@ test('starts folded in a low window', async () => {
   await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).waitFor({ timeout: 30_000 });
   expect(await card().count()).toBe(0);
   await app.screenshot('uebersicht-1280x720-zu');
+
+  // Opened, with the longest column: it ends above the overview and scrolls.
+  await page.getByRole('button', { name: 'Übersichtskarte', exact: true }).click();
+  await card().waitFor();
+  await page.getByLabel('Ausland abgrenzen').check();
+  await page.getByRole('checkbox', { name: 'Deutschland' }).waitFor({ timeout: 30_000 });
+  await ready();
+  const column = page.getByTestId('einstellungen');
+  const [settings, own] = [await boxOf(column), await boxOf(card())];
+  expect(settings.y + settings.height).toBeLessThanOrEqual(own.y);
+  expect(own.y + own.height).toBeLessThanOrEqual(720);
+  expect(await column.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.getByLabel('Nachbarländer selbst').scrollIntoViewIfNeeded();
+  await app.screenshot('uebersicht-1280x720-offen');
 });
