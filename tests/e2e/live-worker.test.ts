@@ -47,6 +47,8 @@ const show = (view: View) =>
         worker.onerror = (event) => reject(new Error(event.message || 'Worker startet nicht'));
         worker.onmessage = ({ data }: MessageEvent<LiveMessage | CountriesMessage>) => {
           if (data.type === 'countries' || data.lattice !== view.lattice.id) return;
+          // Still from an earlier attempt: every failed tile reports on its own.
+          if (data.version !== (view.version ?? 0)) return;
           if (data.type === 'block') blocks.push(data.block);
           else if (data.error || data.missing === 0) resolve({ blocks, error: data.error });
         };
@@ -85,15 +87,16 @@ test.each([
     expect(await show({ lattice, ...range })).toMatchObject({ blocks: [], error: expect.stringContaining('') });
     offline = false;
   }
-  const { blocks, error } = await show({ lattice, ...range });
+  const view = { lattice, ...range, version: 1 };
+  const { blocks, error } = await show(view);
   expect(error).toBeNull();
   expect(new Map(blocks.map((block) => [blockKey(block), block]))).toEqual(expected.blocks);
   // What has been sent already does not come again.
-  expect(await show({ lattice, ...range })).toEqual({ blocks: [], error: null });
+  expect(await show(view)).toEqual({ blocks: [], error: null });
 
   if (homes.length === 0) return;
   const home = [countryId(homes[0]!)];
-  const bordered = await show({ lattice, ...range, home });
+  const bordered = await show({ ...view, home });
   expect(bordered.error).toBeNull();
   const wanted = await previewBlocks(lattice, range, offlineServices(files), { home });
   expect(new Map(bordered.blocks.map((block) => [blockKey(block), block]))).toEqual(wanted.blocks);

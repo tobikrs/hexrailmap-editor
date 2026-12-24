@@ -73,7 +73,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
       async screenshot(name) {
         await mkdir(screenshotDir, { recursive: true });
         const path = `${screenshotDir}${name}.png`;
-        await page.screenshot({ path });
+        // Drawing the whole page takes longer than a click, above all without a graphics card.
+        await page.screenshot({ path, timeout: patient(30_000) });
         return path;
       },
     };
