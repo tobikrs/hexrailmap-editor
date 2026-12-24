@@ -4,7 +4,7 @@ Draw, generate from real geography and print maps for Dampfross / Railway Rivals
 
 This is an unofficial fan project, not a product of the makers or publishers of the game. The code was written with the help of AI.
 
-**Play it online:** <https://tobikrs.github.io/hexrailmap-editor/> (not online yet).
+**Play it online:** <https://tobikrs.github.io/hexrailmap-editor/>
 
 ![The editor with the example plan of Germany](docs/screenshot.png)
 
@@ -106,8 +106,6 @@ The file has CMYK colours, embedded fonts, `TrimBox` and `BleedBox` and no cut m
 “Fehler oder Wunsch melden” (report a bug or a wish) is at the bottom of the help, on the page “Über, Quellen, Datenschutz” and in messages about faults of the app. Before anything goes to GitHub, a window shows all that goes along: version, browser, size of the plan, error text and, only if you tick it, the map excerpt. The title of your plan, place names, file name and search word are removed. GitHub then opens with the form filled in, and nothing is submitted until you do it there. Reports are public and need a free GitHub account.
 
 This is a hobby project, with no promise when you will get an answer.
-
-The repository behind these links is not public yet, so for now they lead nowhere.
 
 ## Data sources
 

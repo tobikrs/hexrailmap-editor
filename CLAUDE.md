@@ -46,13 +46,13 @@ npm run preview:release # builds and starts what a release would put online
 
 ## GitHub
 
-Private repository `dampfross-map-editor`. It was created on 23.12.2026 from the folder `map-editor/` of a larger local repository; the commits were rewritten in the process and have new hashes.
+Repository `tobikrs/hexrailmap-editor`. Everything in it is public or will be. It continues an older private repository; the history was cleaned in the process, so its commits have new hashes.
 
-- **`main` on GitHub is always the current, checked state.** Whoever changes `main` pushes it immediately.
-- **Features are built on `ai/<topic>` and stay local until the stage is done.** Then push the branch and open a PR: ready for review if `npm run verify` is green and the docs are correct, otherwise as a draft with a list of what is missing.
-- **The user decides about merging.** No force push, do not delete branches, do not change visibility.
+- **`main` is always the current, checked state.** Changes reach it only through pull requests, merged with “Squash”.
+- **Features are built on `ai/<topic>` and stay local until the stage is done.** Then push the branch and open a PR: ready for review if `npm run verify` is green and the docs are correct, otherwise as a draft with a list of what is missing. Stacked pull requests are fine.
+- **Titles of pull requests** follow the table under [“Releases”](README.md#releases), a check enforces it.
+- **The user decides about merging,** and only the user merges the pull request with the next version: that puts it online. No force push, do not delete branches, do not change visibility.
 - **Every pull request** runs the same checks on GitHub as `npm run verify`. Red is not merged.
-- **After the move to `hexrailmap-editor`:** work goes through pull requests only, merged with “Squash”. Titles follow the table under [“Releases”](README.md#releases), a check enforces it. Stacked pull requests are fine. Only the user merges the pull request with the next version.
 - **Before every push**, check for secrets, private data and large files.
 
 ## Sessions, agents, models
