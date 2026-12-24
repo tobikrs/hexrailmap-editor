@@ -1,4 +1,4 @@
-import { formatFor, type PaperSize } from '../core/formats.ts';
+import { formatFor, PAPERS, type PaperSize } from '../core/formats.ts';
 import { createPlan, type Plan } from '../core/plan.ts';
 import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
@@ -95,14 +95,18 @@ export function layoutPages(plan: Plan, { paper, fit }: PrintOptions): PageLayou
   return candidates.reduce((best, next) => (next.scale > best.scale + EPSILON ? next : best));
 }
 
+/** The smallest paper a print shop can put the plan on as one sheet in original size. */
+export function shopPaper(plan: Plan): PaperSize | null {
+  return PAPERS.find((paper) => pageCount(layoutPages(plan, { paper, fit: false })) === 1) ?? null;
+}
+
 /**
  * For a plan too big for one A3 sheet: the smallest paper that holds it as one sheet in original
  * size, `null` if it fits A3 or nothing is big enough.
  */
 export function singleSheetBeyondA3(plan: Plan): 'A2' | 'A1' | null {
-  const fits = (paper: Paper) => pageCount(layoutPages(plan, { paper, fit: false })) === 1;
-  if (fits('A3')) return null;
-  return (['A2', 'A1'] as const).find(fits) ?? null;
+  const paper = shopPaper(plan);
+  return paper === 'A3' ? null : paper;
 }
 
 /** Größter Maßstab, bei dem Karte und Streifen in die Fläche passen (Bisektion). */
@@ -157,6 +161,36 @@ export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
   });
   if (!options.supplement) return map;
   return [...map, buildSupplement(plan, { inkSaving: options.inkSaving === true })];
+}
+
+export const DEFAULT_BLEED = 3;
+export const MAX_BLEED = 20;
+
+export interface ShopOptions {
+  /** Added on every side; outside the final format there is only white paper. */
+  bleed: number;
+  inkSaving?: boolean;
+}
+
+/** A page of the final format, grown by the bleed. */
+function withBleed(sheet: Sheet, bleed: number): Sheet {
+  return {
+    width: sheet.width + 2 * bleed,
+    height: sheet.height + 2 * bleed,
+    shapes: [{ type: 'group', x: bleed, y: bleed, children: sheet.shapes }],
+    bleed,
+  };
+}
+
+/** The map as one sheet for a print shop: no cut marks, no glue marks. */
+export function buildShopSheet(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet {
+  const paper = shopPaper(plan);
+  if (!paper) throw new Error('Der Plan passt auf keinen Bogen.');
+  return withBleed(buildPages(plan, { paper, fit: false, inkSaving })[0]!, bleed);
+}
+
+export function buildShopSupplement(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet {
+  return withBleed(buildSupplement(plan, { inkSaving }), bleed);
 }
 
 const INK = '#222222';

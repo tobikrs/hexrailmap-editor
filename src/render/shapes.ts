@@ -54,6 +54,8 @@ export interface Sheet {
   width: number;
   height: number;
   shapes: readonly Shape[];
+  /** Print shop pages only: width of the strip on every side that is cut off. */
+  bleed?: number;
 }
 
 export const rect = (x: number, y: number, w: number, h: number): Path => [

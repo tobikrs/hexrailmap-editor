@@ -31,6 +31,7 @@ import {
   type PDFFont,
   type PDFName,
   type PDFOperator,
+  type PDFPage,
 } from 'pdf-lib';
 import { textWidth, type FontName, type Path, type Shape, type Sheet, type TextShape } from './shapes.ts';
 
@@ -61,6 +62,7 @@ export async function renderPdf(
   }
   for (const sheet of sheets) {
     const page = document.addPage([sheet.width * POINTS_PER_MM, sheet.height * POINTS_PER_MM]);
+    if (sheet.bleed !== undefined) setBoxes(page, sheet.width, sheet.height, sheet.bleed);
     const fonts = {} as Fonts;
     for (const [name, font] of embedded) {
       fonts[name] = { font, key: page.node.newFontDictionary(font.name, font.ref) };
@@ -79,6 +81,13 @@ export async function renderPdf(
     for (const operator of out) page.pushOperators(operator);
   }
   return document.save();
+}
+
+/** The trim box is the final format; media and bleed box are the whole page. */
+function setBoxes(page: PDFPage, width: number, height: number, bleed: number): void {
+  const pt = (mm: number) => mm * POINTS_PER_MM;
+  page.setBleedBox(0, 0, pt(width), pt(height));
+  page.setTrimBox(pt(bleed), pt(bleed), pt(width - 2 * bleed), pt(height - 2 * bleed));
 }
 
 function* fontsIn(shapes: readonly Shape[]): Generator<FontName> {
