@@ -146,11 +146,6 @@ input[type='range'] {
   margin: 0;
   accent-color: var(--ink);
 }
-progress {
-  width: 100%;
-  accent-color: var(--ink);
-}
-
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

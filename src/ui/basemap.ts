@@ -1,16 +1,15 @@
-/** Echte Karte mit MapLibre. Wird erst geladen, wenn sie gebraucht wird. */
+/** Echte Karte hinter dem Plan, mit MapLibre. Wird erst geladen, wenn sie gebraucht wird. */
 import {
   AttributionControl,
   Map as MapLibre,
   setWorkerUrl,
-  type ControlPosition,
   type StyleSpecification,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '../core/hex.ts';
 import { ELEVATION_URL, TILEJSON_URL } from '../geo/load.ts';
-import { lonLatToWorld, worldToLonLat } from '../geo/mercator.ts';
+import { worldToLonLat } from '../geo/mercator.ts';
 
 setWorkerUrl(workerUrl);
 
@@ -129,34 +128,18 @@ const STYLE: StyleSpecification = {
   ],
 };
 
-export interface MapOptions {
-  /** Karte mit Maus und Tasten bedienbar. */
-  interactive: boolean;
-  /** Ecke der Quellenangabe. */
-  sources?: ControlPosition;
-  onError?: () => void;
-}
-
-export function createBasemap(container: HTMLElement, options: MapOptions): MapLibre {
+/** Die Karte nimmt selbst keine Eingaben an, sie folgt dem Ausschnitt des Editors. */
+export function createBasemap(container: HTMLElement, onError: () => void): MapLibre {
   const map = new MapLibre({
     container,
     style: STYLE,
-    interactive: options.interactive,
-    dragRotate: false,
-    pitchWithRotate: false,
-    touchPitch: false,
-    maxPitch: 0,
+    interactive: false,
     fadeDuration: 0,
     attributionControl: false,
-    locale: {
-      'AttributionControl.ToggleAttribution': 'Quellen anzeigen',
-      'Map.Title': 'Echte Karte',
-    },
+    locale: { 'Map.Title': 'Echte Karte' },
   });
-  map.addControl(new AttributionControl({ compact: false }), options.sources ?? 'bottom-right');
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
-  map.on('error', () => options.onError?.());
+  map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+  map.on('error', onError);
   return map;
 }
 
@@ -164,12 +147,6 @@ export function createBasemap(container: HTMLElement, options: MapOptions): MapL
 export function setMapView(map: MapLibre, center: Point, worldPerPixel: number): void {
   const { lon, lat } = worldToLonLat(center);
   map.jumpTo({ center: [lon, lat], zoom: Math.log2(1 / (WORLD_PX * worldPerPixel)) });
-}
-
-/** Mitte und Weltbreite je Bildpunkt der aktuellen Ansicht. */
-export function getMapView(map: MapLibre): { center: Point; worldPerPixel: number } {
-  const { lng, lat } = map.getCenter();
-  return { center: lonLatToWorld(lng, lat), worldPerPixel: 1 / (WORLD_PX * 2 ** map.getZoom()) };
 }
 
 export type { MapLibre };

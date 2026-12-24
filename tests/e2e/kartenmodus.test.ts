@@ -121,7 +121,7 @@ test.each([
   ['hoch', 22, 34],
 ])('Ein vorhandener Plan öffnet deckungsgleich: %s', async (name, cols, rows) => {
   const { page } = app;
-  // Krummer Maßstab, wie ihn der Dialog „Generieren“ erzeugt.
+  // Krummer Maßstab, wie ihn Pläne aus früheren Versionen haben.
   const geo = { lat: 53.6123, lon: 8.0457, metersPerField: 6123 };
   await page.getByTestId('datei').setInputFiles({
     name: `${name}.json`,

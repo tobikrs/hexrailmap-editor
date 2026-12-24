@@ -171,6 +171,74 @@ describe('Kachelspeicher', () => {
     expect(store.stats.failed).toBe(0);
   });
 
+  test('a request from the previous view that fails late does not count against the new view', async () => {
+    const { services, asked, answer, fail } = slowServices();
+    const onChange = vi.fn();
+    const store = new TileStore(services, onChange);
+    store.map(tile(1));
+    await settle();
+    await fail(urlOf(1));
+    // The second attempt is still running when the view changes.
+    store.focus();
+    expect(store.map(tile(1))).toBeUndefined();
+    await fail(urlOf(1));
+    expect(store.stats.failed).toBe(0);
+    expect(onChange).toHaveBeenCalledOnce();
+    // The new view asks again and has two attempts of its own.
+    store.map(tile(1));
+    await settle();
+    expect(asked).toHaveLength(3);
+    await answer(urlOf(1));
+    expect(store.map(tile(1))).toBeDefined();
+  });
+
+  test('the new view does not inherit the late failure of a file it shares with the previous one', async () => {
+    const waiting: ((bytes: Uint8Array | null) => void)[] = [];
+    const failing: ((error: Error) => void)[] = [];
+    const store = new TileStore({
+      decodePng: async () => new Uint8Array(256 * 256 * 4),
+      get: (url) =>
+        url === TILEJSON_URL
+          ? new Promise((resolve, reject) => (waiting.push(resolve), failing.push(reject)))
+          : Promise.resolve(new Uint8Array()),
+    });
+    store.map(tile(1));
+    await settle();
+    // The tile index gets four attempts. The last one is still running when the view changes.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      failing[attempt]!(new Error('offline'));
+      await settle();
+    }
+    store.focus();
+    // Another tile, but it waits for the same tile index that is still being asked for.
+    store.map(tile(2));
+    await settle();
+    failing[3]!(new Error('offline'));
+    await settle();
+    expect(store.stats.failed).toBe(0);
+    waiting[4]!(tilejson);
+    await settle();
+    expect(store.map(tile(2))).toBeDefined();
+  });
+
+  test('the new view asks again for a tile whose download for the finished plan fails late', async () => {
+    const { services, asked, answer, fail } = slowServices();
+    const store = new TileStore(services);
+    const forPlan = store.get(urlOf(1));
+    await fail(urlOf(1));
+    store.focus();
+    // Same file, so the view waits for the download that is already running.
+    store.map(tile(1));
+    await settle();
+    expect(asked).toHaveLength(2);
+    void fail(urlOf(1));
+    await expect(forPlan).rejects.toThrow();
+    await settle();
+    expect(store.stats.failed).toBe(0);
+    await answer(urlOf(1));
+    expect(store.map(tile(1))).toBeDefined();
+  });
+
   test('fertiger Plan teilt sich die Dateien, wartet aber auf die Vorschau', async () => {
     const { services, asked, answer } = slowServices();
     const store = new TileStore(services);

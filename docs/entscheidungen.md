@@ -264,6 +264,14 @@ Umsetzung am 24.12.2026 nach freigegebenen Entwürfen.
 
 - **Die Länderliste zeigt auch gewählte Länder außerhalb des Rahmens,** mit dem Zusatz „nicht im Rahmen“, damit man sie abwählen kann.
 - **Ein Plan mit Ort öffnet auch über „Neuer Plan aus Landschaft“ an seiner Stelle,** nur mit dem Zeiger in der Ortssuche.
-- **Der Dialog bleibt über `?dialog=generieren` erreichbar,** damit seine Tests bis zum Entfernen laufen.
 - **Alle Hinweise des Generators stehen unter den Orten,** mit einem eigenen Zeichen.
 - **Die Messwerte nennen die Zeit bis zum fertigen Plan,** damit sie sich auf einem Rechner mit Grafikkarte nachmessen lässt.
+
+## Dialog „Generieren“ entfernt
+
+Umsetzung am 24.12.2026, nach Abnahme des gemeinsamen Einstiegs. Ältere Einträge, die den Dialog nennen, beschreiben den Stand davor.
+
+### Selbst entschieden
+
+- **Der Generator in `geo/generate/` behält sein Verhalten,** auch wo der Kartenmodus andere Vorgaben mitgibt. Skripte und Tests nutzen ihn weiter.
+- **Die echte Karte hinter dem Plan** nimmt selbst keine Eingaben mehr an; sie folgt dem Ausschnitt des Editors.

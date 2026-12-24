@@ -41,11 +41,13 @@ export class TileStore implements LiveTiles {
   /** Wartende Anfragen; der Schlüssel verhindert doppelte. */
   readonly #waiting = new Map<string, Task>();
   readonly #reading = new Set<string>();
-  readonly #downloads = new Map<string, Promise<Uint8Array | null>>();
+  readonly #downloads = new Map<string, { round: number; bytes: Promise<Uint8Array | null> }>();
   readonly #failed = new Set<string>();
+  /** Counts the views. A request that started for an earlier one may fail without blocking the current one. */
+  #round = 0;
   #active = 0;
   #loaded = { files: 0, bytes: 0 };
-  #template: Promise<string> | null = null;
+  #template: string | null = null;
 
   /** `onChange` meldet jede Kachel, die gekommen oder endgültig ausgeblieben ist. */
   constructor(services: Services, onChange: () => void = () => {}) {
@@ -78,6 +80,7 @@ export class TileStore implements LiveTiles {
   focus(): void {
     for (const [key, task] of this.#waiting) if (task.live) this.#waiting.delete(key);
     this.#failed.clear();
+    this.#round++;
   }
 
   /** Eine Datei für den fertigen Plan, passend zu `Services.get`. Sie teilt sich den Speicher mit der Vorschau. */
@@ -103,10 +106,11 @@ export class TileStore implements LiveTiles {
       live: true,
       run: async () => {
         this.#reading.add(key);
+        const round = this.#round;
         try {
           cache.set(key, await load());
         } catch {
-          this.#failed.add(key);
+          if (round === this.#round) this.#failed.add(key);
         } finally {
           this.#reading.delete(key);
           this.#onChange();
@@ -135,10 +139,11 @@ export class TileStore implements LiveTiles {
     const known = this.#files.get(url);
     if (known !== undefined) return Promise.resolve(known);
     const running = this.#downloads.get(url);
-    if (running) return running;
-    const download = this.#fetch(url).finally(() => this.#downloads.delete(url));
-    this.#downloads.set(url, download);
-    return download;
+    // A failure from an earlier view says nothing about the current one: ask again.
+    if (running) return running.round === this.#round ? running.bytes : running.bytes.catch(() => this.#download(url));
+    const bytes = this.#fetch(url).finally(() => this.#downloads.delete(url));
+    this.#downloads.set(url, { round: this.#round, bytes });
+    return bytes;
   }
 
   async #fetch(url: string): Promise<Uint8Array | null> {
@@ -154,11 +159,8 @@ export class TileStore implements LiveTiles {
     }
   }
 
-  #tileTemplate(): Promise<string> {
-    this.#template ??= tileTemplate({ ...this.#services, get: (url) => this.#download(url) }).catch((error: unknown) => {
-      this.#template = null;
-      throw error;
-    });
+  async #tileTemplate(): Promise<string> {
+    this.#template ??= await tileTemplate({ ...this.#services, get: (url) => this.#download(url) });
     return this.#template;
   }
 }

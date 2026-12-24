@@ -104,11 +104,11 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 | --- | --- |
 | `grid.ts` | Zoomstufen (`latticeAt`, `stepFor`), Gitter eines vorhandenen Plans (`latticeOfPlan`), Blöcke, Ausschnitt zum Rahmen (`cornerFor`, `middleOf`, `frameAt`) |
 | `lands.ts`, `coast.ts`, `river-net.ts` | Landmassen, Küstenregel, Flüsse nah dran |
-| `countries.ts` | `CountryMap`: Land je Feld, für Vorschau, fertigen Plan und Dialog dieselbe Regel |
+| `countries.ts` | `CountryMap`: Land je Feld, für Vorschau und fertigen Plan dieselbe Regel |
 | `river-choice.ts` | `RiverChoice`: welche Flüsse unter 9 km je Feld bei weniger als 100 % bleiben |
 | `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
 | `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen und Landmassen, mit Heimatland auch Ausland und Grenze |
-| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt |
+| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt. Scheitert ein Abruf, der noch zum vorigen Ausschnitt gehört, zählt das nicht als Ausfall, sondern wird neu versucht |
 | `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
 | `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
 | `plan-worker.ts` | Rechnet den fertigen Plan in einem zweiten Worker; Einstieg ist `src/ui/plan-worker.ts` |
@@ -153,8 +153,8 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 | Was | Regel |
 | --- | --- |
-| Hügel | `HillMap` mit `hillDensity`, wie im Dialog; bei 0 % keine Höhenkacheln |
-| Flüsse ab 9 km je Feld | `shiftedRank` in `rivers.ts` verschiebt den Rang, gemeinsam mit `layRivers`. Anders als im Dialog kommen keine Flüsse aus den Kacheln dazu |
+| Hügel | `HillMap` mit `hillDensity`, wie in `generatePlan`; bei 0 % keine Höhenkacheln |
+| Flüsse ab 9 km je Feld | `shiftedRank` in `rivers.ts` verschiebt den Rang, gemeinsam mit `layRivers`. Anders als in `generatePlan` kommen keine Flüsse aus den Kacheln dazu |
 | Flüsse darunter, unter 100 % | `RiverChoice`: vom Netz bei 100 % bleiben ganze Flüsse ab einer Mindestlänge, bei 50 % rund 24 Felder, dazu jeder Fluss, in den ein bleibender mündet. Kürzere bleiben als Verbindung von höchstens 48 Feldern zwischen zwei verschiedenen Stellen an bleibenden Flüssen oder Seen; Ringe und das Meer zählen nicht |
 | Flüsse darunter, über 100 % | Auch kürzere benannte Flüsse zählen, bei 200 % ab gut 2 statt 9 Feldern. Das Netz bei 100 % ist die Vorgabe (`given`) und verliert keine Kante |
 
@@ -170,7 +170,7 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 ## Kartenmodus (`src/ui/`)
 
-Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein. Der Dialog „Generieren“ steht noch im Code und öffnet nur über `?dialog=generieren`.
+Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein.
 
 Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
 
@@ -195,7 +195,7 @@ Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAU
 
 **Gültiger Plan.** `MapSession.current` gibt den fertigen Plan nur zurück, wenn die Kamera ruht und er zu Ausschnitt und Einstellungen passt. Wer übernimmt, fragt `current` und nicht `status`, das der Bewegung um ein Bild nachläuft.
 
-**Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch „Generieren“ und die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
+**Übernehmen** ist ein einziger Rückgängig-Schritt (`editor.replace`). `editor.markPristine` merkt sich eine Prüfsumme der Plandatei ohne Titel im `localStorage`; auch die Beispiele setzen sie. Weicht der Plan davon ab und ist er nicht leer, warnt der Kartenmodus vor dem Ersetzen.
 
 **Beim Schieben nur fertige Bilder.** Je Bildschirmbild werden Bilder verrückt; viele Striche und Beschneiden entlang der Feldkanten passieren vorher und nur einmal. Blockbilder zeichnet der Browser ohne Grafikkarte (`willReadFrequently`), denn mit ihr meldet sich die Arbeit erst später und die Frist je Bild griffe nicht.
 
@@ -257,7 +257,7 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Schmale Seen bekommen absichtlich ein Feld, das sie nicht zur Hälfte füllen. In der Schweiz stimmen deshalb nur 50 % der Wasserfelder mit der echten Fläche überein.
 - Die Bedeutung einer Stadt stammt aus dem Rang in den Kartendaten, nicht aus Einwohnerzahlen.
 - Hauptstädte im Ausschnitt zählen mit, auch im nicht gemeinten Land. Wer nur ein Land meint, grenzt das Ausland ab.
-- Ist nur ein kleines Land die Heimat, reicht der Platz nicht für 36 Nummern und sechs Sonderziele. Dialog und Prüfung melden das.
+- Ist nur ein kleines Land die Heimat, reicht der Platz nicht für 36 Nummern und sechs Sonderziele. Kartenmodus und Prüfung melden das.
 - In umstrittenen Gebieten folgt die Zuordnung den Länderflächen von Natural Earth. Mit Israel als Heimat steht Jerusalem deshalb für die Palästinensischen Gebiete. Von Hand umbenennen oder „Nachbarländer selbst“ wählen.
 - Einzelne Namen bleiben fremdsprachig, wenn OpenStreetMap keinen deutschen kennt.
 - Am Planrand kennt die Hügelregel nur das Gelände im Plan. Flüsse der Liste folgen der nächsten Feldecke und wirken etwas eckig.
@@ -273,7 +273,7 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 - Ein Fluss zählt nur so weit als einer, wie seine Stücke in den Daten zusammenhängen. Die Weser unterhalb von Bremen gilt deshalb als eigener Fluss von rund 20 Feldern und fehlt bei 50 % auf dem Plan der Nordseeküste.
 - Unter 100 % Flüssen lädt die Vorschau nah dran mehr Kacheln, weil sie Flüsse weiter verfolgt: an der Nordsee 107 statt 85 Dateien, in Tirol 118 statt 57.
 - Zwischen zwei Stellungen über 100 % können bis zu 8 Flusskanten den Platz wechseln, und einzelne Hügel werden beim Erhöhen zu Pässen. Die Zahl der Hügel und Flusskanten nimmt nie ab.
-- In dünn besiedelten Gegenden bleiben einige Nummern frei, weil weniger Kacheln nachgeladen werden als im Dialog.
+- In dünn besiedelten Gegenden bleiben einige Nummern frei, weil die Ortssuche höchstens eine feinere Kachelstufe nachlädt.
 - Breite Kanäle, die in den Kacheln nur als Fläche stehen, fehlen, etwa der Nordseekanal westlich von Amsterdam.
 
 ### Kartenmodus
@@ -287,6 +287,13 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
   | 46 × 34 | 8 s | 3 s |
   | 66 × 51 | 10 bis 12 s | 4 s |
 
-  Mit nachgebildeter Grafikkarte wie in den Browsertests sind es 11, 17 und 35 s, weil das Planbild dann erst beim Senden aus dem Worker und sehr langsam gerastert wird. Mit echter Grafikkarte ist es nicht gemessen.
+  Mit nachgebildeter Grafikkarte wie in den Browsertests sind es 11, 17 und 35 s, weil das Planbild dann erst beim Senden aus dem Worker und sehr langsam gerastert wird. Die Zeit bis zum fertigen Plan ist mit echter Grafikkarte nicht gemessen.
 - Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
-- Mit Grafikkarte sind es 60 Bilder je Sekunde, auch im Hochgebirge. Mit nachgebildeter, wie in den Browsertests, bleibt die Rate bei höchstens 20.
+- Mit Grafikkarte sind es 60 Bilder je Sekunde, auch im Hochgebirge und bei 46 × 34 und 66 × 51 Feldern. Ein Block braucht dabei im Median (Fenster 1536 × 779):
+
+  | Felder | Hamburg | Schweiz | Tirol |
+  | --- | --- | --- | --- |
+  | 46 × 34 | 3 ms | 4 ms | 8 ms |
+  | 66 × 51 | 3 ms | 3 ms | 7 ms |
+
+  Mit nachgebildeter Grafikkarte, wie in den Browsertests, bleibt die Rate bei höchstens 20.

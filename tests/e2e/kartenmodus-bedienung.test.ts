@@ -113,6 +113,7 @@ test('Übernehmen mit der Eingabetaste, auch bevor der Plan fertig ist', async (
 
 test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', async () => {
   const { page } = app;
+  const logged = app.errors.length;
   await fileMenu(page, 'Neuer leerer Plan');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
   app.down(/amazonaws/);
@@ -140,6 +141,8 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   app.down(null);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await closed();
+  // Der Browser meldet jede gescheiterte Anfrage selbst; andere Fehler darf es nicht geben.
+  expect(app.errors.slice(logged).filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([]);
 });
 
 test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {

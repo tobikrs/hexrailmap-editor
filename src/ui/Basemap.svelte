@@ -29,11 +29,7 @@
       try {
         const { createBasemap, setMapView } = await import('./basemap.ts');
         if (gone) return;
-        created = createBasemap(box, {
-          interactive: false,
-          sources: 'bottom-left',
-          onError: () => report('Teile der echten Karte ließen sich nicht laden.'),
-        });
+        created = createBasemap(box, () => report('Teile der echten Karte ließen sich nicht laden.'));
         map = { map: created, setView: setMapView };
       } catch (error) {
         console.warn('Karte nicht verfügbar', error);
