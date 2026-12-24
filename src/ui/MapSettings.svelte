@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Format } from '../core/formats.ts';
-  import { numbersFor } from '../core/plan.ts';
+  import { townNumbers } from '../core/dice.ts';
   import type { GenerateOptions } from '../geo/generate/types.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
   import Icon from './Icon.svelte';
@@ -47,7 +47,7 @@
     onabroad: (on: boolean) => void;
   } = $props();
 
-  const most = numbersFor({}, 'town').length;
+  const most = $derived(townNumbers(options.dice).length);
   // Was in den Feldern steht, auch halb Getipptes; die Größe ändert sich erst mit gültigen Zahlen.
   let wide = $derived<number | null>(cols);
   let tall = $derived<number | null>(rows);
