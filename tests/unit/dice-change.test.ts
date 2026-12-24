@@ -61,6 +61,15 @@ describe('Changing the dice of a plan', () => {
     expect(towns(small).filter((p) => !p.numbers.length)).toHaveLength(change.unnumbered.length);
   });
 
+  test('other dice with the same numbers are remembered without touching a number', () => {
+    const three = changeDice(dice(6, 6, 6), 'renumber').apply(plain);
+    const change = diceChange(three, dice(4, 6, 6));
+    expect(change).toMatchObject({ suggested: 'keep', canKeep: true, losing: [] });
+    const mixed = changeDice(dice(4, 6, 6), 'keep').apply(three);
+    expect(mixed.dice).toEqual([4, 6, 6]);
+    expect(mixed.places).toEqual(three.places);
+  });
+
   test('the same dice change nothing', () => {
     expect(changeDice(DEFAULT_DICE, 'renumber').apply(plain)).toBe(plain);
   });

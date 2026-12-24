@@ -345,14 +345,20 @@ const REGION_GAP = 2.5;
 /** Which die counts first. Nothing for two six sided ones: that is what the rules say anyway. */
 function diceNote(dice: Dice): string {
   if (isDefaultDice(dice)) return '';
-  const [front, back] = dice.slice(-2) as [number, number];
-  let note: string;
+  const [first, second] = dice as readonly [number, number];
   if (dice.length === 3) {
-    const rest = front === back ? `dann die beiden W${back} in fester Folge` : `dann der W${front}, dann der W${back}`;
-    note = `Drei Würfel: Der kleinste zählt vorn und nur halb (untere Hälfte 1, obere 2), ${rest}.`;
-  } else if (front === back) {
-    note = `Würfel: 2 × W${front}. Vor dem Wurf festlegen, welcher vorn zählt, etwa nach der Farbe.`;
-  } else note = `Würfel: W${front} und W${back}. Der W${front} zählt vorn.`;
+    const twice = new Set(dice).size < 3;
+    return [
+      `Würfel: ${dice.map((sides) => `W${sides}`).join(', dann ')}.`,
+      `Der ${first === second ? 'erste ' : ''}W${first} zählt nur halb: 1 bis ${first / 2} heißt 1, ${first / 2 + 1} bis ${first} heißt 2.`,
+      ...(twice ? ['Gleiche Würfel vor dem Wurf unterscheiden, etwa nach der Farbe.'] : []),
+      ...(dice.includes(10) ? [first === 10 ? 'Bei den anderen zählt die 10 als 0.' : 'Die 10 zählt als 0.'] : []),
+    ].join(' ');
+  }
+  const note =
+    first === second
+      ? `Würfel: 2 × W${first}. Vor dem Wurf festlegen, welcher vorn zählt, etwa nach der Farbe.`
+      : `Würfel: W${first} und W${second}. Der W${first} zählt vorn.`;
   return dice.includes(10) ? `${note} Die 10 zählt als 0.` : note;
 }
 

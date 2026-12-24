@@ -46,24 +46,32 @@ describe('Dice', () => {
       const all = townNumbers(dice);
       expect(new Set(all).size).toBe(all.length);
       expect(all).toEqual([...all].sort((a, b) => a - b));
-      expect(all).toHaveLength(dice.reduce((a, b) => a * b, 1));
+      // The smallest of three dice only doubles.
+      const [second, third] = dice.slice(-2);
+      expect(all).toHaveLength(second! * third! * (sides.length - 1));
       for (const n of all) expect(writeNumber(dice, n)).toMatch(new RegExp(`^\\d{${sides.length}}$`));
     }
   });
 
   test('two dice keep the order smaller first, a third one only doubles', () => {
     expect(diceFromSides([8, 6])).toEqual([6, 8]);
-    expect(diceFromSides([10, 6, 8])).toEqual([2, 8, 10]);
+    expect(diceFromSides([10, 6, 8])).toEqual([6, 8, 10]);
     expect(townNumbers(diceFromSides([10, 10, 10])!)).toHaveLength(200);
     expect(townNumbers(DEFAULT_DICE)[0]).toBe(11);
   });
 
   test('refuses what is not two or three of W4, W6, W8, W10', () => {
     for (const sides of [[], [6], [6, 6, 6, 6], [6, 12], [6, 20], [2, 6]]) expect(diceFromSides(sides)).toBeNull();
-    for (const entry of [null, 'W6', [6], [8, 6], [6, 6, 6], [2, 8, 6], [2, 6], [6, '6']]) {
+    for (const entry of [null, 'W6', [6], [8, 6], [6, 8, 6], [2, 6, 8], [2, 6], [6, '6'], [6, 6, 6, 6]]) {
       expect(isDice(entry), JSON.stringify(entry)).toBe(false);
     }
     expect(DIE_SIDES).toEqual([4, 6, 8, 10]);
+  });
+
+  test('the entry names the dice one rolls, even where the numbers are the same', () => {
+    const [mixed, equal] = [diceFromSides([6, 4, 6])!, diceFromSides([6, 6, 6])!];
+    expect([mixed, equal]).toEqual([[4, 6, 6], [6, 6, 6]]);
+    expect(townNumbers(mixed)).toEqual(townNumbers(equal));
   });
 
   test('the number 0 exists and is written with two digits', () => {
@@ -77,6 +85,6 @@ describe('Dice', () => {
     expect(describeNumbers(DEFAULT_DICE)).toBe('11 bis 66 mit den Ziffern 1 bis 6');
     expect(describeNumbers([10, 10])).toBe('00 bis 99 mit den Ziffern 0 bis 9');
     expect(describeNumbers([6, 8])).toBe('11 bis 68, erste Ziffer 1 bis 6, zweite 1 bis 8');
-    expect(describeNumbers([2, 6, 10])).toBe('110 bis 269, erste Ziffer 1 oder 2, zweite 1 bis 6, dritte 0 bis 9');
+    expect(describeNumbers([6, 6, 10])).toBe('110 bis 269, erste Ziffer 1 oder 2, zweite 1 bis 6, dritte 0 bis 9');
   });
 });

@@ -330,7 +330,7 @@ Umsetzung am 24.12.2026 nach freigegebenem Plan.
 
 ### Selbst entschieden
 
-- **Drei Würfel stehen als `[2, b, c]` in der Datei.** Der halbierende Würfel ist damit nicht festgehalten; für die Nummern ist er gleichgültig.
+- **Die Datei nennt bei drei Würfeln alle drei,** etwa `[4, 6, 6]`. Der Plan sah für den halbierenden Würfel eine 2 vor; dann wäre nach dem Öffnen nicht mehr bekannt, womit gespielt wird.
 - **Reichen die Nummern beim Neuverteilen nicht,** geben zuerst Städte ihre zusätzlichen ab, ehe ein Ort leer ausgeht.
 - **„Behalten“ ist nur vorgeschlagen, wenn es alle Nummern der alten Würfel weiter gibt,** auch wenn der Plan die wegfallenden gar nicht nutzt. Ohne vergebene Nummern ist es immer vorgeschlagen.
 - **Stand die gewünschte Zahl auf der Obergrenze,** wandert sie beim Würfelwechsel mit.

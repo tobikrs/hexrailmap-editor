@@ -41,7 +41,10 @@ describe('Supplement with other dice', () => {
     [[6, 8], 'Würfel: W6 und W8. Der W6 zählt vorn.'],
     [[10, 10], 'Die 10 zählt als 0.'],
     [[4, 4], 'Würfel: 2 × W4.'],
-    [[6, 6, 8], 'Drei Würfel: Der kleinste zählt vorn und nur halb'],
+    [[6, 6, 8], 'Würfel: W6, dann W6, dann W8. Der erste W6 zählt nur halb: 1 bis 3 heißt 1, 4 bis 6 heißt 2. Gleiche Würfel vor dem Wurf'],
+    [[4, 6, 8], 'Der W4 zählt nur halb: 1 bis 2 heißt 1, 3 bis 4 heißt 2.'],
+    [[4, 8, 10], 'heißt 2. Die 10 zählt als 0.'],
+    [[10, 10, 10], '1 bis 5 heißt 1, 6 bis 10 heißt 2. Gleiche Würfel vor dem Wurf unterscheiden, etwa nach der Farbe. Bei den anderen zählt die 10 als 0.'],
   ])('says at the top which die counts first: %j', (sides, note) => {
     for (const page of buildSupplements(plan(sides))) expect(all([page]).join(' ')).toContain(note);
   });

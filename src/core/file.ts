@@ -334,7 +334,7 @@ function readDice(value: unknown): { dice?: Dice } {
   if (value === undefined) return {};
   if (!isDice(value)) {
     fail(
-      'Die Würfel der Datei sind ungültig. Möglich sind zwei oder drei Würfel mit 4, 6, 8 oder 10 Seiten, kleinster zuerst; bei dreien steht für den ersten eine 2.',
+      'Die Würfel der Datei sind ungültig. Möglich sind zwei oder drei Würfel mit 4, 6, 8 oder 10 Seiten, kleinster zuerst.',
     );
   }
   return isDefaultDice(value) ? {} : { dice: value };

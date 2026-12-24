@@ -31,7 +31,7 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 
 ### Würfel (`core/dice.ts`)
 
-`Dice` sind die Seitenzahlen in Lesereihenfolge: zwei aus 4, 6, 8, 10, kleinster zuerst. Bei drei Würfeln zählt der kleinste nur halb (untere Hälfte 1, obere 2) und steht als 2 da, etwa `[2, 6, 8]`. Welcher Würfel dafür genommen wird, ist damit nicht festgehalten. `diceFromSides` macht aus den gewürfelten Würfeln den Eintrag.
+`Dice` sind die Seitenzahlen in Lesereihenfolge: zwei oder drei aus 4, 6, 8, 10, kleinster zuerst. Bei drei Würfeln zählt der erste nur halb: untere Hälfte 1, obere 2. W4 mit zwei W6 und drei W6 ergeben deshalb dieselben Nummern, bleiben im Plan aber unterscheidbar. `diceFromSides` bringt die Würfel in diese Reihenfolge.
 
 - Jeder Würfel liefert eine Stelle, W10 zählt die 10 als 0. **Die Nummer 0 gibt es** (zwei W10, „00“), Nummern also nie auf wahr oder falsch prüfen.
 - `townNumbers(dice)` nennt alle Ortsnummern (16 bis 200), `regionNumbers(dice)` dieselben je Gegend.

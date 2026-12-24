@@ -40,7 +40,7 @@ describe('Dice in the plan file', () => {
     const other = serializePlan(full([8, 6]));
     expect(other).toContain('"version": 5');
     expect(other).toContain('"dice": [6,8]');
-    expect(serializePlan(full([6, 6, 8]))).toContain('"dice": [2,6,8]');
+    expect(serializePlan(full([6, 6, 8]))).toContain('"dice": [6,6,8]');
   });
 
   test('an entry for the default is dropped when reading', () => {
@@ -49,7 +49,7 @@ describe('Dice in the plan file', () => {
     expect(serializePlan(plan)).toBe(serializePlan(createPlan(4, 3)));
   });
 
-  test.each([[[6]], [[8, 6]], [[6, 12]], [[6, 6, 6]], ['W8'], [null]])('refuses the entry %j with a message', (dice) => {
+  test.each([[[6]], [[8, 6]], [[6, 12]], [[2, 6, 6]], [[6, 6, 6, 6]], ['W8'], [null]])('refuses the entry %j with a message', (dice) => {
     const text = edited(serializePlan(createPlan(4, 3)), { version: 5, dice });
     expect(() => parsePlan(text)).toThrow(/Würfel der Datei sind ungültig/);
   });
