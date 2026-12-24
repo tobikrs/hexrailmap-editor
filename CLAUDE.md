@@ -48,6 +48,7 @@ Privates Repository `dampfross-map-editor`. Es entstand am 23.12.2026 aus dem Or
 - **`main` auf GitHub ist immer der aktuelle, geprüfte Stand.** Wer `main` ändert, lädt es sofort hoch.
 - **Features entstehen auf `ai/<thema>` und bleiben lokal, bis die Etappe fertig ist.** Dann Branch hochladen und PR anlegen: bereit zum Review, wenn `npm run verify` grün ist und die Doku stimmt, sonst als Entwurf mit einer Liste, was fehlt.
 - **Zusammenführen entscheidet der Nutzer.** Kein Force-Push, keine Branches löschen, Sichtbarkeit nicht ändern.
+- **Jeder Pull Request** durchläuft auf GitHub dieselben Prüfungen wie `npm run verify`. Rot wird nicht zusammengeführt.
 - **Vor jedem Hochladen** auf Geheimnisse, private Daten und große Dateien prüfen.
 
 ## Sitzungen, Agenten, Modelle

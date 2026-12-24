@@ -2,8 +2,9 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { clickField, fileMenu, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { mode, shown, ready, closed } = mapMode(() => app);

@@ -1,7 +1,7 @@
 /** The print dialog with its print shop group: bleed, preview and the file for the print shop. */
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { startApp, type App } from './helper.ts';
+import { patient, startApp, type App } from './helper.ts';
 import { fileMenu, FIXTURE, showPlaces } from './map.ts';
 
 let app: App;
@@ -9,27 +9,28 @@ beforeAll(async () => {
   app = await startApp({ width: 1440, height: 900 });
   await app.page.getByTestId('datei').setInputFiles(FIXTURE);
   await showPlaces(app.page);
-  await app.page.getByText('36 von 36 Nummern vergeben').waitFor({ timeout: 30_000 });
+  await app.page.getByText('36 von 36 Nummern vergeben').waitFor({ timeout: patient(30_000) });
 });
 afterAll(async () => {
   expect(app.errors).toEqual([]);
   await app?.close();
 });
 
-async function openDialog(timeout = 30_000): Promise<void> {
+async function openDialog(timeout = patient(30_000)): Promise<void> {
   await app.page.keyboard.press('Control+p');
   await app.page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor({ timeout });
 }
 async function closeDialog(): Promise<void> {
   await app.page.keyboard.press('Escape');
-  await app.page.getByRole('dialog').waitFor({ state: 'detached' });
+  // Not `getByRole`: a closed dialog has no role any more, but the app ignores shortcuts until it is gone.
+  await app.page.locator('dialog').waitFor({ state: 'detached' });
 }
 const group = (name: string) => app.page.getByRole('group', { name, exact: true });
 const bleed = () => app.page.getByLabel('Beschnitt je Seite');
 
 async function save(button: string): Promise<{ name: string; path: string }> {
   const [download] = await Promise.all([
-    app.page.waitForEvent('download', { timeout: 30_000 }),
+    app.page.waitForEvent('download', { timeout: patient(30_000) }),
     app.page.getByRole('button', { name: button }).click(),
   ]);
   return { name: download.suggestedFilename(), path: await download.path() };
@@ -117,11 +118,11 @@ test('a plan bigger than A1 gets one sentence instead of a sheet', async () => {
   await page.getByLabel('Zeilen').fill('80');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
   // The preview of 16 sheets of such a plan alone takes some ten seconds.
-  await openDialog(90_000);
+  await openDialog(patient(90_000));
   await group('Für die Druckerei')
     .getByText('Der Plan ist größer als A1 und passt deshalb auf keinen Bogen.')
-    .waitFor({ timeout: 30_000 });
+    .waitFor({ timeout: patient(30_000) });
   expect(await group('Für die Druckerei').getByRole('radio').count()).toBe(0);
   expect(await group('Selbst drucken').getByRole('radio', { name: /^A3 / }).isChecked()).toBe(true);
   await closeDialog();
-}, 150_000);
+}, patient(150_000));

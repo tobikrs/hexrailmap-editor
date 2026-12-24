@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import type { BrowserContext, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import { startApp, type App } from './helper.ts';
+import { patient, startApp, type App } from './helper.ts';
 import { clickField, FIXTURE, fileMenu, newPlan, savedPlan } from './map.ts';
 
 let app: App;
@@ -24,7 +24,7 @@ afterEach(async () => {
 
 async function openApp(): Promise<Page> {
   const page = await context.newPage();
-  page.setDefaultTimeout(6_000);
+  page.setDefaultTimeout(patient(6_000));
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(app.url);
@@ -108,7 +108,7 @@ test('zwei Fenster: Der verdrängte Stand wird gemeldet und bleibt erhalten', as
   await saved(first);
   const second = await openApp();
   // Das zweite Fenster lädt unter Last länger als die übliche Sekunde.
-  await expect.poll(() => second.getByLabel('Titel des Plans').inputValue(), { timeout: 10_000 }).not.toBe('');
+  await expect.poll(() => second.getByLabel('Titel des Plans').inputValue(), { timeout: patient(10_000) }).not.toBe('');
   const rename = async (page: Page, title: string) => {
     await page.bringToFront();
     await page.getByLabel('Titel des Plans').fill(title);

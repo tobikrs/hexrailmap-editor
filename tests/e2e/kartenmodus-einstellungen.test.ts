@@ -3,8 +3,9 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame, type Plan } from '../../src/core/plan.ts';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { clickField, fileMenu, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { mode, shown, ready, moved, open, closed } = mapMode(() => app);
@@ -24,7 +25,7 @@ const status = () => app.page.getByTestId('kartenstatus').innerText();
 
 /** Wartet, bis die Einstellung bei der Sitzung angekommen und der Plan dazu fertig ist. */
 async function recomputed(before: string): Promise<void> {
-  await expect.poll(async () => `${await mode().getAttribute('data-state')}|${await status()}`, { timeout: 30_000 }).not.toBe(before);
+  await expect.poll(async () => `${await mode().getAttribute('data-state')}|${await status()}`, { timeout: patient(30_000) }).not.toBe(before);
   await ready();
 }
 
@@ -120,7 +121,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   const at = await shown();
   for (let i = 0; i < 16; i++) await page.keyboard.press('Shift+ArrowLeft');
   await moved(at.key);
-  await page.getByText('Deutschland liegt nicht im Rahmen. Ohne Heimatland gibt es keine Grenzen.').waitFor({ timeout: 30_000 });
+  await page.getByText('Deutschland liegt nicht im Rahmen. Ohne Heimatland gibt es keine Grenzen.').waitFor({ timeout: patient(30_000) });
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await closed();
   expect(await savedPlan(page)).toEqual(plan);
@@ -141,7 +142,7 @@ test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async
   await fileMenu(page, 'Frühere Pläne');
   await page.getByRole('dialog').getByText('32 × 24').first().waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
 test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusammen', async () => {
@@ -172,7 +173,7 @@ test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusamme
   const size = (await frame())!.split(',').map(Number);
   expect(size[2]! / size[3]!).toBeLessThan(1);
   // Ohne Grafikkarte und neben den anderen Browsern kommt die Seite hier nur langsam zum Klick.
-  await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click({ timeout: patient(30_000) });
   await closed();
   const plan = await savedPlan(page);
   expect([plan.cols, plan.rows]).toEqual([22, 33]);

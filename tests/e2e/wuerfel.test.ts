@@ -5,8 +5,9 @@ import { serializePlan } from '../../src/core/file.ts';
 import { createPlan, type Plan } from '../../src/core/plan.ts';
 import { mapMode, region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { savedPlan, showPlaces } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { ready, open, closed } = mapMode(() => app);

@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { FORMATS, formatFor, formatName } from '../../src/core/formats.ts';
@@ -18,8 +17,9 @@ import {
   type PrintOptions,
 } from '../../src/render/tiling.ts';
 import { busy, fonts, raster, type Raster } from './druck-helfer.ts';
+import { tempFolder } from './temp-folder.ts';
 
-const folder = mkdtempSync(join(tmpdir(), 'dampfross-formats-'));
+const folder = tempFolder();
 async function pdf(name: string, plan: Plan, options: PrintOptions): Promise<string> {
   const file = join(folder, `${name}.pdf`);
   writeFileSync(file, await renderPdf(buildPages(plan, options), fonts, plan.title));

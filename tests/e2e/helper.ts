@@ -3,7 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 
-const CHROMIUM = '/usr/bin/chromium';
+/** Another browser of the same family via `CHROMIUM_PATH`, for example on GitHub. */
+const CHROMIUM = process.env['CHROMIUM_PATH'] ?? '/usr/bin/chromium';
+/** A time limit in milliseconds, stretched by `E2E_SLOWDOWN` on slow machines. Use it for every wait. */
+export const patient = (ms: number): number => ms * Number(process.env['E2E_SLOWDOWN'] ?? 1);
 /**
  * WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. Die Seite selbst rastert die CPU
  * direkt; über SwiftShader dauert die große SVG-Karte ein Vielfaches.
@@ -52,9 +55,9 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
     // Fehlende Elemente schnell melden, nicht erst am Testende.
-    page.setDefaultTimeout(6_000);
+    page.setDefaultTimeout(patient(6_000));
     // Das erste Laden übersetzt die ganze App; auf einem ausgelasteten Rechner dauert das länger.
-    page.setDefaultNavigationTimeout(30_000);
+    page.setDefaultNavigationTimeout(patient(30_000));
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
