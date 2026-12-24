@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:release": "VITE_RELEASE=1 vite build && vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run --reporter=dot",
     "test:e2e": "vitest run --config vitest.e2e.config.ts --reporter=dot",

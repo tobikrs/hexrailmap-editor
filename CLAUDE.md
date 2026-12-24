@@ -41,6 +41,7 @@ npm run test:e2e  # browser tests
 npm run test:live # checks against the real map services, needs network
 npm run build     # build into dist/
 npm run verify    # everything in sequence, before every commit
+npm run preview:release # builds and starts what a release would put online
 ```
 
 ## GitHub
@@ -51,6 +52,7 @@ Private repository `dampfross-map-editor`. It was created on 23.12.2026 from the
 - **Features are built on `ai/<topic>` and stay local until the stage is done.** Then push the branch and open a PR: ready for review if `npm run verify` is green and the docs are correct, otherwise as a draft with a list of what is missing.
 - **The user decides about merging.** No force push, do not delete branches, do not change visibility.
 - **Every pull request** runs the same checks on GitHub as `npm run verify`. Red is not merged.
+- **After the move to `hexrailmap-editor`:** work goes through pull requests only, merged with “Squash”. Titles follow the table under [“Releases”](README.md#releases), a check enforces it. Stacked pull requests are fine. Only the user merges the pull request with the next version.
 - **Before every push**, check for secrets, private data and large files.
 
 ## Sessions, agents, models
