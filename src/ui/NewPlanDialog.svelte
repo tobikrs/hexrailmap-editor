@@ -12,7 +12,6 @@
   } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
-  import { fillsSheet } from '../render/tiling.ts';
   import SizeChoice from './SizeChoice.svelte';
 
   let { editor, start, onclose }: { editor: Editor; start?: Format | undefined; onclose: () => void } =
@@ -45,13 +44,13 @@
       Titel
       <input type="text" bind:value={title} maxlength="60" autocomplete="off" placeholder="Plan ohne Titel" />
     </label>
-    <SizeChoice bind:cols bind:rows />
-    {#if size}
-      <p class="note">
-        Gedruckt {mm(size.width)} × {mm(size.height)} mm, jedes Feld 12 mm breit.
-        {fillsSheet(cols!, rows!) ? 'Das füllt genau ein A3-Blatt.' : ''}
-      </p>
-    {/if}
+    <div class="group">
+      <span>Größe</span>
+      <SizeChoice bind:cols bind:rows />
+      {#if size}
+        <p class="note">Die Karte wird gedruckt {mm(size.width)} × {mm(size.height)} mm groß.</p>
+      {/if}
+    </div>
     <label>
       Grundfläche
       <select bind:value={terrain}>
@@ -73,7 +72,11 @@
     display: grid;
     gap: var(--s4);
   }
-  input,
+  .group {
+    display: grid;
+    gap: var(--s2);
+  }
+  input[type='text'],
   select {
     display: block;
     width: 100%;

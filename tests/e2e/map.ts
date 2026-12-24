@@ -53,6 +53,7 @@ export async function showPlaces(page: Page): Promise<void> {
 /** Leerer kleiner Plan, 12 × 9 Felder. */
 export async function newPlan(page: Page): Promise<void> {
   await fileMenu(page, 'Neuer leerer Plan');
+  await page.getByRole('radio', { name: 'Eigene' }).check();
   await page.getByLabel('Spalten').fill('12');
   await page.getByLabel('Zeilen').fill('9');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();

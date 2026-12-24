@@ -248,8 +248,6 @@ function sketch(layout: PageLayout, index: number, x: number, y: number): Shape[
   }));
 }
 
-/** Ob ein Plan dieser Größe ein A3-Blatt füllt: Er passt darauf, und keine Spalte oder Zeile mehr passt dazu. */
-export function fillsSheet(cols: number, rows: number): boolean {
-  const fits = (c: number, r: number) => pageCount(layoutPages(createPlan(c, r), { paper: 'A3', fit: false })) === 1;
-  return fits(cols, rows) && !fits(cols + 1, rows) && !fits(cols, rows + 1);
-}
+/** Sheets a plan of this size takes in original size; the legend of an empty plan is assumed. */
+export const sheetCount = (cols: number, rows: number, paper: Paper): number =>
+  pageCount(layoutPages(createPlan(cols, rows), { paper, fit: false }));
