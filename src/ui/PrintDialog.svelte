@@ -3,6 +3,7 @@
   import { fileName } from '../core/file.ts';
   import { HEX_MM } from '../core/hex.ts';
   import type { Sheet } from '../render/shapes.ts';
+  import { buildSupplements } from '../render/sheet.ts';
   import { shapesToSvg } from '../render/svg.ts';
   import {
     buildPages,
@@ -28,6 +29,8 @@
   // svelte-ignore state_referenced_locally
   const plan = editor.plan;
   const broken = brokenFerries(plan).length;
+  /** Pages of the supplement: one with two W6, more with many numbers. */
+  const listPages = buildSupplements(plan).length;
   const mm = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
   const home = (['A3', 'A4'] as Paper[]).flatMap((paper) =>
@@ -214,7 +217,9 @@
           <span>
             <b>Mit Beiblatt</b><br />
             <small>
-              {forShop ? 'Bei der Druckerei eine eigene Datei, eine Seite A4' : 'Ortsliste und Baukosten als A4-Seite im PDF'}
+              {forShop
+                ? `Bei der Druckerei eine eigene Datei, ${listPages === 1 ? 'eine Seite' : `${listPages} Seiten`} A4`
+                : `Ortsliste und Baukosten als ${listPages === 1 ? 'A4-Seite' : `${listPages} A4-Seiten`} im PDF`}
             </small>
           </span>
         </label>

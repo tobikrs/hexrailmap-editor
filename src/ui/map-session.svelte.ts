@@ -26,6 +26,8 @@ export interface Settled {
   plan: Plan;
   notes: string[];
   stats: Stats;
+  /** The settings it was made with. */
+  options: Readonly<GenerateOptions>;
   image: PlanImages;
   /** Seit wann er zu sehen ist, zum Einblenden. */
   since: number;
@@ -75,7 +77,7 @@ export class MapSession {
   #asked = '';
   /** Nummer der gültigen Blöcke, siehe `View.version`. */
   #version = 0;
-  #job: { id: number; key: string; excerpt: Excerpt } | null = null;
+  #job: { id: number; key: string; excerpt: Excerpt; options: GenerateOptions } | null = null;
   #jobs = 0;
   #previous: Settled | null = null;
   #previewError = '';
@@ -315,7 +317,7 @@ export class MapSession {
       this.#layers.blockAt(excerpt.lattice.id, id),
     );
     if (!part) return;
-    this.#job = { id: ++this.#jobs, key, excerpt };
+    this.#job = { id: ++this.#jobs, key, excerpt, options: this.#options };
     this.#order({ type: 'plan', id: this.#job.id, part, options: this.#options, pxPerMm: this.#pxPerMm() });
   }
 
@@ -328,10 +330,10 @@ export class MapSession {
     }
     const { type: _, ...made } = message;
     if (this.#job?.id === made.id) {
-      const { key, excerpt } = this.#job;
+      const { key, excerpt, options } = this.#job;
       if (this.#previous) close(this.#previous.image);
       this.#previous = this.settled;
-      this.settled = { ...made, key, excerpt, since: performance.now() };
+      this.settled = { ...made, key, excerpt, options, since: performance.now() };
       this.#job = null;
     } else if (this.settled?.id === made.id) {
       // Neu gezeichnet, etwa nach einer Größenänderung.

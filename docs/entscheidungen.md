@@ -336,3 +336,19 @@ Umsetzung am 24.12.2026 nach freigegebenem Plan.
 - **Stand die gewünschte Zahl auf der Obergrenze,** wandert sie beim Würfelwechsel mit.
 - **Dreistellige Nummern einer Stadt stehen untereinander** in 3,4 mm, bei drei nicht aufeinanderfolgenden in 2,5 mm.
 - **Das Beiblatt trennt keine Gegend auf zwei Spalten.** Bis 36 Nummern hat es zwei Spalten wie bisher.
+
+## Würfel-Panel
+
+Umsetzung am 24.12.2026 nach freigegebenem Plan.
+
+- **Ein Panel für Kartenmodus und Editor.** „Nummern im Plan“ gibt es nur im Editor und nur mit vergebenen Ortsnummern.
+- **Die Einschätzung zum Format sperrt nichts.** Ab 15 Feldern je Nummer „passt gut“, 10 bis 15 „wird eng“, darunter „zu viele“.
+- **Wer nichts ändert, erzeugt keinen Schritt** zum Rückgängigmachen.
+
+### Selbst entschieden
+
+- **Die Lesehilfe ist die des Beiblatts,** etwa „Der W6 zählt vorn.“, danach der Beispielwurf.
+- **Der Beispielwurf ist je Würfelsatz fest** und zeigt die Sonderfälle: die 10 als 0, die obere Hälfte des halbierenden Würfels.
+- **Während des Rechnens steht „höchstens N“,** erst danach „vergeben von möglich“.
+- **Die Zeile „Würfel“ steht in der Ortsliste immer,** auch bei leeren Plänen. Die Befehlssuche kennt sie nicht.
+- **„Behalten“ bleibt bei einem Wechsel zwischen zwei- und dreistellig sichtbar,** ist aber gesperrt und nennt den Grund.

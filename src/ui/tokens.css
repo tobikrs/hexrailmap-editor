@@ -21,6 +21,9 @@
   --accent-dark: #3a3a44;
   --select: #c0239f;
 
+  /* The die that counts first, red like the towns it names. */
+  --die: #d9232e;
+
   /* Fehler sind dunkelrot und tragen immer ein Zeichen. */
   --error: #8f1a14;
   --warning: #7a5200;

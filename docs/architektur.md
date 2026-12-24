@@ -44,7 +44,8 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 - `numberOwners(plan, art)` ordnet jeder Nummer ihren Ort zu. Doppelte verdeckt es; wer sie prüfen will, zählt über `Place.numbers`.
 - `addNumber` nimmt eine vergebene Nummer dem anderen Ort weg, `changeNumber` und `removeNumber` ändern und entfernen. `updatePlace` ändert nur Name und Art.
 - `numberPlaces(places, wanted?, dice?)` nummeriert nach Gegenden, `wanted` nennt die Anzahl je Ort, ohne `dice` gelten zwei W6. Ein Ort wird nie geteilt; passt eine Mischung nicht in Gegenden zu 4, 8 oder 10, bekommt ein Ort eine Nummer weniger. Sind mehr Nummern gewünscht, als es gibt, geben zuerst Städte ihre zusätzlichen ab.
-- **Würfel ändern:** `diceChange(plan, dice)` sagt vorher, was geschieht (`suggested`, `canKeep`, `losing`, `unnumbered`), `changeDice(dice, 'keep' | 'renumber')` tut es in einem Schritt. Ändert sich die Stellenzahl, geht nur `renumber`. `settings.numbers` folgt: Wer die Obergrenze wollte, will die neue, sonst bleibt die Zahl, soweit sie passt. Eine Oberfläche dafür gibt es noch nicht.
+- **Würfel ändern:** `diceChange(plan, dice)` sagt vorher, was geschieht (`suggested`, `canKeep`, `losing`, `unnumbered`), `changeDice(dice, 'keep' | 'renumber')` tut es in einem Schritt. Ändert sich die Stellenzahl, geht nur `renumber`. `settings.numbers` folgt (`wishFor`): Wer die Obergrenze wollte, will die neue, sonst bleibt die Zahl, soweit sie passt.
+- **Für die Oberfläche:** `diceName`, `numberRange`, `readingNote` (dieselbe Lesehilfe wie auf dem Beiblatt), `exampleRoll` (fester Beispielwurf je Würfelsatz) und `diceFit` (ab 15 Feldern je Nummer passt es, ab 10 wird es eng).
 
 ### Befehle und Verlauf
 
@@ -196,12 +197,14 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein.
 
-Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Die Würfel behält nur „Ausschnitt ändern“, ein neuer Plan hat zwei W6; der Regler „Ortsnummern“ reicht bis zu ihrer Obergrenze. Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
+Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Die Würfel behält nur „Ausschnitt ändern“, ein neuer Plan hat zwei W6; der Regler „Ortsnummern“ reicht bis zu ihrer Obergrenze. Geändert werden sie über das Würfel-Panel und wirken wie jede andere Einstellung. Über dem Regler steht die vergebene Zahl nur, wenn der fertige Plan zu Rahmen und Spalte passt (`Settled.options`), sonst das Ziel („höchstens 50“). Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
 
 | Modul | Aufgabe |
 | --- | --- |
 | `MapMode.svelte` | Oberfläche, Gesten, Tastatur, Suche, Übernehmen, Quellenangaben, Messwerte |
-| `MapSettings.svelte` | Spalte links: Größe, Regler, Ortsnummern, Heimatland, Sonderziele, Hinweise |
+| `MapSettings.svelte` | Spalte links: Größe, Regler, Würfel, Ortsnummern, Heimatland, Sonderziele, Hinweise |
+| `DiceDialog.svelte` | Würfel-Panel für Kartenmodus und Editor; „Nummern im Plan“ nur, wenn ein Plan übergeben ist und Nummern trägt |
+| `DiceRow.svelte`, `DiceFaces.svelte` | Zeile „Würfel“ mit „Ändern“ in Spalte und Ortsliste |
 | `SizeChoice.svelte` | Format oder eigene Spalten und Zeilen mit Satz zu Feldzahl und Blättern (`sheetCount`), auch für „Neuer Plan“ |
 | `Overview.svelte` | Übersichtskarte unter der Spalte, unter 15 km je Feld; Geometrie in `geo/overview.ts` |
 | `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
@@ -235,6 +238,7 @@ Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAU
 ## Oberfläche (`src/ui/`)
 
 - **`editor.svelte.ts`** hält den Zustand, `App.svelte` Tastenkürzel und Dialoge (`dialog`), `layouts/Lotse.svelte` die Anordnung. Neuer Dialog: Muster `NewPlanDialog.svelte`.
+- **Würfel-Panel:** im Editor ein Dialog von `App.svelte` (`Shell.openDice`), sodass dessen Tastenkürzel ruhen; im Kartenmodus liegt es neben dessen `<dialog>`, damit Tasten nicht die Karte bewegen. Knöpfe an ihrer Grenze tragen `aria-disabled` statt `disabled`, sonst ginge der Fokus verloren. Schließen nur über `Dialog.close()`, dann kehrt der Fokus zurück.
 - **`tools.ts`** und **`preview.ts`**: neue Werkzeuge an beiden Stellen ergänzen. `previewPoint` und `previewField` sagen, was ein Klick träfe, `nextStep` liefert den Text für den nächsten Schritt.
 - **`pointer.ts`**: Fluss und Grenze teilen sich Zeichnen, Vorschau und Radierer (`LINES`). `eraseTarget` entscheidet für Radierer und Vorschau gemeinsam.
 - **`tokens.css`** enthält alle Farben, Schriftgrößen und Abstände, `app.css` die gemeinsamen Formen. Komponenten verwenden nur diese Werte.
