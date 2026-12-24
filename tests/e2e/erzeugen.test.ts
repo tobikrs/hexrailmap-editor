@@ -62,9 +62,10 @@ test('Abbrechen beim Laden: Der Plan bleibt, späte Antworten ändern nichts', a
   // Kachelanfragen warten, bis der Test sie freigibt.
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
-  let held = 0;
+  let asked = () => {};
+  const firstRequest = new Promise<void>((resolve) => (asked = resolve));
   await page.route(/openfreemap|amazonaws/, async (route) => {
-    held++;
+    asked();
     await gate;
     await route.fallback();
   });
@@ -72,7 +73,7 @@ test('Abbrechen beim Laden: Der Plan bleibt, späte Antworten ändern nichts', a
   await page.reload();
   await page.getByRole('button', { name: 'Ausschnitt ändern' }).click();
   await mode().waitFor();
-  await expect.poll(() => held).toBeGreaterThan(0);
+  await firstRequest;
   expect(await mode().getAttribute('data-state')).toBe('loading');
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await closed();
