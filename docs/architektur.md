@@ -108,7 +108,7 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 | `river-choice.ts` | `RiverChoice`: welche Flüsse unter 9 km je Feld bei weniger als 100 % bleiben |
 | `list-rivers.ts`, `map-tile.ts`, `measure.ts` | Flüsse der Liste je Block, Kachel lesen, Wasseranteil und Höhen je Feld |
 | `live-map.ts` | `LiveMap`: ein Block mit Gelände, Hügeln, Flüssen und Landmassen, mit Heimatland auch Ausland und Grenze |
-| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt |
+| `tile-store.ts` | Kachelspeicher: höchstens 6 Abrufe zugleich, verwirft Wartendes bei neuem Ausschnitt. Scheitert ein Abruf, der noch zum vorigen Ausschnitt gehört, zählt das nicht als Ausfall, sondern wird neu versucht |
 | `preview.ts`, `worker.ts` | Steuerung von der Mitte nach außen, Nachrichten des Workers; Einstieg ist `src/ui/live-worker.ts` |
 | `plan.ts` | `planBlocks`, `planPart`, `loadPlanData`, `finishPlan`: von der Vorschau zum fertigen Plan |
 | `plan-worker.ts` | Rechnet den fertigen Plan in einem zweiten Worker; Einstieg ist `src/ui/plan-worker.ts` |
