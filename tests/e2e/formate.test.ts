@@ -86,7 +86,7 @@ test('A2: choose, apply, save, open again and print', async () => {
   // The print shop file carries the bleed of 3 mm on every side.
   expect([Number(size[1]), Number(size[2])].map((pt) => Math.round((pt / 72) * 25.4))).toEqual([600, 426]);
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
 test('an empty plan takes the formats too, and the command search offers each of them', async () => {

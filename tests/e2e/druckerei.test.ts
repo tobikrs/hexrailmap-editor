@@ -22,7 +22,8 @@ async function openDialog(timeout = patient(30_000)): Promise<void> {
 }
 async function closeDialog(): Promise<void> {
   await app.page.keyboard.press('Escape');
-  await app.page.getByRole('dialog').waitFor({ state: 'detached' });
+  // Not `getByRole`: a closed dialog has no role any more, but the app ignores shortcuts until it is gone.
+  await app.page.locator('dialog').waitFor({ state: 'detached' });
 }
 const group = (name: string) => app.page.getByRole('group', { name, exact: true });
 const bleed = () => app.page.getByLabel('Beschnitt je Seite');
