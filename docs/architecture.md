@@ -56,7 +56,7 @@ The documentation uses these words throughout. Where the code already has a word
 `Dice` are the numbers of sides in reading order: two or three of 4, 6, 8, 10, smallest first. With three dice, the first counts only half: lower half 1, upper half 2. A d4 with two d6 and three d6 therefore give the same numbers but remain distinguishable in the plan. `diceFromSides` puts the dice into this order.
 
 - Each die gives one digit, a d10 counts 10 as 0. **The number 0 exists** (two d10, “00”), so never test numbers for true or false.
-- `townNumbers(dice)` lists all place numbers (16 to 200), `regionNumbers(dice)` the same by region.
+- `townNumbers(dice)` lists all place numbers (between 16 and 200 of them), `regionNumbers(dice)` the same by region.
 - `numberLabel(dice, kind, number)` and `placeLabel(dice, place)` are the only spelling, for map, supplement sheet, user interface, check and search.
 - Special destinations remain S1–S6 and do not depend on the dice.
 
