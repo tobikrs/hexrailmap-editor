@@ -1,5 +1,6 @@
 import { formatFor, PAPERS, type PaperSize } from '../core/formats.ts';
 import { createPlan, type Plan } from '../core/plan.ts';
+import { SHOP_COORDINATE_MM } from './scene.ts';
 import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
 
@@ -26,6 +27,7 @@ export interface PrintOptions {
   inkSaving?: boolean;
   /** Beiblatt als letzte Seite (A4 hoch), unabhängig vom Papier der Karte. */
   supplement?: boolean;
+  coordinateSize?: number;
 }
 
 /** Aufteilung der Zeichenfläche auf Blätter. */
@@ -139,6 +141,7 @@ export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
   const canvas = buildCanvas(plan, {
     scale: layout.scale,
     ...(options.inkSaving !== undefined && { inkSaving: options.inkSaving }),
+    ...(options.coordinateSize !== undefined && { coordinateSize: options.coordinateSize }),
   });
   const { pageWidth, pageHeight } = layout;
   const map: Sheet[] = tiles(layout).map((tile, index) => {
@@ -186,7 +189,8 @@ function withBleed(sheet: Sheet, bleed: number): Sheet {
 export function buildShopSheet(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet {
   const paper = shopPaper(plan);
   if (!paper) throw new Error('Der Plan passt auf keinen Bogen.');
-  return withBleed(buildPages(plan, { paper, fit: false, inkSaving })[0]!, bleed);
+  const options = { paper, fit: false, inkSaving, coordinateSize: SHOP_COORDINATE_MM };
+  return withBleed(buildPages(plan, options)[0]!, bleed);
 }
 
 export function buildShopSupplement(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet {
