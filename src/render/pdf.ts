@@ -146,15 +146,18 @@ function drawText(shape: TextShape, fonts: Fonts, out: PDFOperator[]): void {
   const { font, key } = fonts[shape.font];
   const { anchor = 'start', halo } = shape;
   const width = anchor === 'start' ? 0 : textWidth(shape.text, shape.size, shape.font);
-  const x = shape.x - (anchor === 'middle' ? width / 2 : width);
+  const shift = anchor === 'middle' ? width / 2 : width;
+  // Text stands upright on the page although y points down; turned text runs upwards.
+  const matrix: [number, number, number, number, number, number] = shape.turned
+    ? [0, -1, -1, 0, shape.x, shape.y + shift]
+    : [1, 0, 0, -1, shape.x - shift, shape.y];
   const text = font.encodeText(shape.text);
   const show = (mode: TextRenderingMode) => {
     out.push(
       beginText(),
       setTextRenderingMode(mode),
       setFontAndSize(key, shape.size),
-      // Schrift steht sonst auf dem Kopf, weil y nach unten zeigt.
-      setTextMatrix(1, 0, 0, -1, x, shape.y),
+      setTextMatrix(...matrix),
       showText(text),
       endText(),
     );

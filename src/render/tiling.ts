@@ -1,16 +1,22 @@
+import { formatFor, type PaperSize } from '../core/formats.ts';
 import { createPlan, type Plan } from '../core/plan.ts';
 import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
 
-export type Paper = 'A3' | 'A4';
+export type Paper = 'A4' | PaperSize;
 export const PAPER_SIZES: Record<Paper, readonly [short: number, long: number]> = {
-  A3: [297, 420],
   A4: [210, 297],
+  A3: [297, 420],
+  A2: [420, 594],
+  A1: [594, 841],
 };
 export const MARGIN = 10;
+/** A2 and A1 go to a print shop as one sheet and keep the wider border of the format list. */
+export const paperMargin = (paper: Paper): number =>
+  paper === 'A4' ? MARGIN : formatFor(paper, false).margin;
 export const OVERLAP = 10;
 /** Seitenzahl der verkleinerten Fassung. */
-const FIT_PAGES: Record<Paper, number> = { A3: 1, A4: 2 };
+const FIT_PAGES: Record<Paper, number> = { A4: 2, A3: 1, A2: 1, A1: 1 };
 const EPSILON = 1e-6;
 
 export interface PrintOptions {
@@ -48,28 +54,29 @@ export const pageCount = (layout: PageLayout): number => layout.columns * layout
 /** Bevorzugte Ausrichtung zuerst: A3 quer, A4 hochkant. */
 function orientations(paper: Paper): [number, number][] {
   const [short, long] = PAPER_SIZES[paper];
-  return paper === 'A3' ? [[long, short], [short, long]] : [[short, long], [long, short]];
+  return paper === 'A4' ? [[short, long], [long, short]] : [[long, short], [short, long]];
 }
 
 /** Bedruckbare Länge von `count` überlappenden Blättern. */
-const reach = (page: number, count: number): number =>
-  count * (page - 2 * MARGIN) - (count - 1) * OVERLAP;
+const reach = (page: number, count: number, margin: number): number =>
+  count * (page - 2 * margin) - (count - 1) * OVERLAP;
 
-const sheetsFor = (length: number, page: number): number => {
+const sheetsFor = (length: number, page: number, margin: number): number => {
   let count = 1;
-  while (reach(page, count) < length - EPSILON) count++;
+  while (reach(page, count, margin) < length - EPSILON) count++;
   return count;
 };
 
 export function layoutPages(plan: Plan, { paper, fit }: PrintOptions): PageLayout {
   const size = canvasSize(plan, 1);
+  const margin = paperMargin(paper);
   const original = orientations(paper)
     .map(([pageWidth, pageHeight]): PageLayout => ({
       paper,
       pageWidth,
       pageHeight,
-      columns: sheetsFor(size.width, pageWidth),
-      rows: sheetsFor(size.height, pageHeight),
+      columns: sheetsFor(size.width, pageWidth, margin),
+      rows: sheetsFor(size.height, pageHeight, margin),
       scale: 1,
       ...size,
     }))
@@ -79,7 +86,7 @@ export function layoutPages(plan: Plan, { paper, fit }: PrintOptions): PageLayou
 
   const candidates = orientations(paper).flatMap(([pageWidth, pageHeight]) =>
     (target === 1 ? [[1, 1]] : [[target, 1], [1, target]]).map(([columns, rows]): PageLayout => {
-      const [width, height] = [reach(pageWidth, columns!), reach(pageHeight, rows!)];
+      const [width, height] = [reach(pageWidth, columns!, margin), reach(pageHeight, rows!, margin)];
       const scale = largestScale(plan, width, height);
       const fitted = canvasSize(plan, scale);
       return { paper, pageWidth, pageHeight, columns: columns!, rows: rows!, scale, ...fitted };
@@ -183,6 +190,11 @@ function marks(plan: Plan, layout: PageLayout, index: number, x: number, y: numb
   if (row < layout.rows - 1) {
     const glue = y2 - OVERLAP;
     shapes.push(pointer(x - 0.4, glue, -1, 0), pointer(x2 + 0.4, glue, 1, 0));
+    // Upright in the left border, next to its pointer: there is no room to set it across.
+    shapes.push({
+      type: 'text', x: x - 1, y: glue - 1.8, text: `Klebekante für Seite ${index + 1 + layout.columns}`,
+      size: 2.1, font: 'medium', fill: INK, turned: true,
+    });
   }
 
   const page = `Seite ${index + 1} von ${pageCount(layout)}`;
