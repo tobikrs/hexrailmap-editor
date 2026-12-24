@@ -42,7 +42,7 @@ const PLAIN_VERSION = 4;
 const DICE_VERSION = 5;
 /** From here on there are `borders` instead of fields abroad. */
 const BORDERS_VERSION = 4;
-const OLDEST_VERSION = 2;
+export const OLDEST_VERSION = 2;
 export const FILE_EXTENSION = '.dampfross.json';
 
 /** The message is meant for the user. */
