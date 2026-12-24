@@ -97,12 +97,14 @@ interface Position extends Point {
 }
 
 export class MapCamera {
-  readonly #cols: number;
-  readonly #rows: number;
-  readonly #height: number;
-  readonly #width: number;
+  #cols: number;
+  #rows: number;
+  #height: number;
+  #width: number;
   readonly #calm: boolean;
   readonly #start: Excerpt;
+  /** Mitte des Anfangsausschnitts; die bleibt, auch wenn sich die Größe ändert. */
+  readonly #home: Point;
   /** Zoomstufen von weit nach nah. */
   readonly #ladder: Lattice[];
   /** Nord- und Südrand der Karte. */
@@ -142,6 +144,7 @@ export class MapCamera {
 
     this.#now = this.#positionOf(start);
     this.#wish = this.#now;
+    this.#home = this.#now;
     // Ein Plan aus dem Dialog kann über 85° hinausragen und soll trotzdem dort stehen bleiben.
     const half = (this.#height / 2) * start.lattice.worldPerMm;
     this.#world = { top: Math.min(0, this.#now.y - half), bottom: Math.max(1, this.#now.y + half) };
@@ -206,6 +209,18 @@ export class MapCamera {
   resize(box: FrameBox): void {
     this.#box = box;
     this.#changed = true;
+  }
+
+  /** Neue Plangröße bei gleicher eingestellter Mitte und Zoomstufe, mit dem Rahmen dazu. */
+  resizePlan(cols: number, rows: number, box: FrameBox, now: number): void {
+    this.#advance(now);
+    const lattice = this.#ladder[this.#levelOf(this.#goal)]!;
+    this.#cols = cols;
+    this.#rows = rows;
+    ({ width: this.#width, height: this.#height } = boardSize(cols, rows));
+    this.#box = box;
+    this.#drag = null;
+    this.#rest(this.#positionOf(this.#excerptOn(lattice)));
   }
 
   dragStart(at: Point, now: number): void {
@@ -308,7 +323,7 @@ export class MapCamera {
 
   /** Zurück zum Anfangsausschnitt. */
   reset(now: number): void {
-    this.#jump(this.#start.lattice, this.#positionOf(this.#start), now);
+    this.#jump(this.#start.lattice, this.#home, now);
   }
 
   /** Führt Animationen weiter; wahr, wenn neu gezeichnet werden muss. */

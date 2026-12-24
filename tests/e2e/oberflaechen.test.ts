@@ -47,8 +47,8 @@ async function closeDialog(): Promise<void> {
 test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
   const { page } = app;
   await page.goto(app.url);
-  await button(/^Aus echter Landschaft/).click();
-  await heading('Aus echter Landschaft generieren');
+  await button(/^Plan aus echter Landschaft/).click();
+  await heading('Aus echter Landschaft');
   await closeDialog();
   await button(/^Leerer Plan/).click();
 
@@ -88,7 +88,7 @@ test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
   await page.getByText(/^1 Ort, 1 von 36/).waitFor();
   await page.getByTestId('pruefung').click();
   await heading('Prüfung');
-  await fileMenu(page, 'Neuer Plan');
+  await fileMenu(page, 'Neuer leerer Plan');
   await closeDialog();
   await button('Drucken').click();
   await heading('Drucken und exportieren');
@@ -111,6 +111,8 @@ test('Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte'
   await page.getByRole('combobox').fill('Hamburg');
   await page.keyboard.press('Enter');
   await page.locator('dialog').getByRole('button', { name: /^Hamburg/ }).waitFor();
+  // Der erste Escape schließt nur die Trefferliste.
+  await page.keyboard.press('Escape');
   await closeDialog();
 
   await page.getByTestId('datei').setInputFiles(FIXTURE);

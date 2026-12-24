@@ -21,7 +21,7 @@ afterAll(async () => {
 
 test('Suche und Erzeugung mit echten Daten', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Aus echter Landschaft/ }).click();
+  await page.goto(`${app.url}?dialog=generieren`);
   await page.getByLabel('Ort suchen').fill('Fehmarn');
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).getByRole('button').first().click({ timeout: 15_000 });

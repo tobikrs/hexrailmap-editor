@@ -107,7 +107,7 @@ test('Menü und Dialog mit der Tastatur bedienen', async () => {
   const menu = page.getByRole('button', { name: 'Datei', exact: true });
   await menu.focus();
   await press('ArrowDown');
-  await page.getByRole('menuitem', { name: 'Neuer Plan' }).waitFor();
+  await page.getByRole('menuitem', { name: 'Neuer leerer Plan' }).waitFor();
   await page.waitForTimeout(100);
   await press('ArrowUp');
   const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim());
@@ -116,7 +116,7 @@ test('Menü und Dialog mit der Tastatur bedienen', async () => {
   expect(await page.getByRole('menu').count()).toBe(0);
   expect(await focused()).toBe('Datei');
 
-  await fileMenu(page, 'Neuer Plan');
+  await fileMenu(page, 'Neuer leerer Plan');
   await page.keyboard.type('Probe');
   expect(await page.getByLabel('Titel', { exact: true }).inputValue()).toBe('Probe');
   await press('Escape');

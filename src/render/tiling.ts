@@ -1,4 +1,4 @@
-import type { Plan } from '../core/plan.ts';
+import { createPlan, type Plan } from '../core/plan.ts';
 import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
 
@@ -224,4 +224,10 @@ function sketch(layout: PageLayout, index: number, x: number, y: number): Shape[
     stroke: PALE,
     width: 0.2,
   }));
+}
+
+/** Ob ein Plan dieser Größe ein A3-Blatt füllt: Er passt darauf, und keine Spalte oder Zeile mehr passt dazu. */
+export function fillsSheet(cols: number, rows: number): boolean {
+  const fits = (c: number, r: number) => pageCount(layoutPages(createPlan(c, r), { paper: 'A3', fit: false })) === 1;
+  return fits(cols, rows) && !fits(cols + 1, rows) && !fits(cols, rows + 1);
 }

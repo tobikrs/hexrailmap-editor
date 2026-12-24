@@ -19,7 +19,7 @@ import {
 } from '../geo/live/grid.ts';
 import type { Block } from '../geo/live/live-map.ts';
 import { fieldVertices, HEX_MM, HEX_RADIUS, vertexPoint } from '../core/hex.ts';
-import { blockShapes, riverShape } from '../render/block.ts';
+import { blockShapes, borderShape, riverShape } from '../render/block.ts';
 import { RIVER_WIDTH } from '../render/scene.ts';
 import { polygon } from '../render/shapes.ts';
 import { COLOR_STYLE } from '../render/style.ts';
@@ -52,6 +52,16 @@ interface Entry {
   /** Seit wann der Block zu sehen ist (`performance.now`), zum Einblenden. */
   since: number | null;
   rivers: Path2D;
+  borders: Path2D;
+  pen: Pen;
+  /** Mit alten Einstellungen gerechnet: Das Bild bleibt, bis der neue Block da ist, für den Plan zählt er nicht. */
+  expired: boolean;
+}
+
+/** Strich der Grenze auf dieser Zoomstufe. */
+export interface Pen {
+  width: number;
+  color: string;
 }
 
 export class BlockLayers {
@@ -81,13 +91,21 @@ export class BlockLayers {
     for (const level of this.#levels.values()) for (const entry of level.values()) entry.stale = true;
   }
 
-  add(lattice: string, block: Block): void {
+  add(lattice: string, block: Block, pen: Pen): void {
     const level = this.#level(lattice);
-    const rivers = new Path2D();
-    tracePath(rivers, (riverShape(block.rivers) as { path: Parameters<typeof tracePath>[1] }).path);
     const old = level.get(blockKey(block));
-    if (old) this.#drop(old);
-    level.set(blockKey(block), { block, image: null, scale: this.#scale, stale: true, since: old?.since ?? null, rivers });
+    // Das bisherige Bild bleibt, bis das neue gezeichnet ist, sonst stünde dort kurz eine Lücke.
+    level.set(blockKey(block), {
+      block,
+      image: old?.image ?? null,
+      scale: old?.image ? old.scale : this.#scale,
+      stale: true,
+      since: old?.since ?? null,
+      rivers: trace(riverShape(block.rivers)),
+      borders: trace(borderShape(block, pen)),
+      pen,
+      expired: false,
+    });
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const near = (dx || dy) && level.get(blockKey({ x: block.x + dx, y: block.y + dy }));
@@ -96,8 +114,28 @@ export class BlockLayers {
     }
   }
 
+  /** Der gültige Block, für den fertigen Plan. */
   blockAt(lattice: string, id: BlockId): Block | undefined {
-    return this.#levels.get(lattice)?.get(blockKey(id))?.block;
+    const entry = this.#levels.get(lattice)?.get(blockKey(id));
+    return entry && !entry.expired ? entry.block : undefined;
+  }
+
+  /**
+   * Die Einstellungen haben sich geändert: Was auf dieser Stufe zu sehen ist, bleibt stehen, bis der
+   * neue Block kommt. Alles Verdeckte entfällt, sonst erschiene es später mit alten Einstellungen.
+   */
+  expire(shown: string, { from, to }: BlockRange): void {
+    for (const [id, level] of this.#levels) {
+      for (const [key, entry] of level) {
+        const { x, y } = entry.block;
+        if (id === shown && entry.image && x >= from.x && x <= to.x && y >= from.y && y <= to.y) entry.expired = true;
+        else {
+          this.#drop(entry);
+          level.delete(key);
+        }
+      }
+      if (level.size === 0) this.#levels.delete(id);
+    }
   }
 
   /** Ob jeder Block des Ausschnitts deckend gezeichnet ist. */
@@ -243,6 +281,16 @@ export class BlockLayers {
         if (near) context.stroke(near.rivers);
       }
     }
+    // Grenzen liegen darüber, auch die der Nachbarn.
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const near = level.get(blockKey({ x: x + dx, y: y + dy }));
+        if (!near) continue;
+        context.strokeStyle = near.pen.color;
+        context.lineWidth = near.pen.width;
+        context.stroke(near.borders);
+      }
+    }
     this.#drop(entry);
     entry.image = canvas.transferToImageBitmap();
     entry.scale = scale;
@@ -285,3 +333,9 @@ export class BlockLayers {
     }
   }
 }
+
+const trace = (shape: ReturnType<typeof riverShape>): Path2D => {
+  const path = new Path2D();
+  tracePath(path, (shape as { path: Parameters<typeof tracePath>[1] }).path);
+  return path;
+};

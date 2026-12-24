@@ -26,6 +26,7 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 - **Ortsarten:** `town`, `special` und `dot`. Stadtpunkte (`dot`) spielen nicht mit; wer über `plan.places` rechnet, filtert mit `inGame`.
 - **Kartenrand** (`rim.ts`): Die angeschnittenen Felder gehören nicht zum Spiel. `terrainAt` bleibt außerhalb des Plans `undefined`, deshalb sehen Regeln, Prüfung und Fähren den Rand nicht. `surfaceAt` liefert sein Gelände, `Plan.rim` enthält nur Abweichungen vom automatischen Zustand.
 - **Bezug zur Erde:** `geo` (Mittelpunkt, Meter je Feld) und `sources` (Quellenangaben) stehen in jedem erzeugten Plan.
+- **Einstellungen** (`settings`, optional): Hügel, Flüsse, Ortsnummern, rote Punkte, Heimatland (`Country.id`, `null` ohne) und Art der Sonderziele, mit denen der Plan erzeugt wurde. Von Hand gezeichnete und ältere Pläne haben keine; die Würfel gehören nicht hinein.
 
 ### Nummern
 
@@ -47,7 +48,7 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 
 ## Plandatei (`core/file.ts`)
 
-JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird immer das neueste Format.
+JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird immer das neueste Format. `settings` kam ohne neue Nummer hinzu: Das Feld darf fehlen, ungültige Werte lehnt `parsePlan` ab.
 
 | Format | Änderung | Beim Öffnen |
 | --- | --- | --- |
@@ -161,7 +162,7 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 **Hinweise für die Nutzung:**
 
-- `Block.borders` zeichnet der Kartenmodus noch nicht (`map-layers.ts`). Strich und Farbe gibt `borderPen`; liegt die Grenze an einem Fluss, sagt `Block.abroad`, auf welcher Seite.
+- Die Grenze eines Blocks zeichnet `borderShape` (`render/block.ts`) mit Strich und Farbe aus `borderPen`; liegt sie an einem Fluss, rückt sie auf die Seite, die `Block.abroad` nennt.
 - Zur Wahl stehen Länder mit mindestens einem Feld. Ein Heimatland außerhalb des Rahmens ist erlaubt: Dann ist alles Ausland, und der Plan bekommt keine Orte.
 - `loadPlanData` lädt keine Höhen. In `planSources` trotzdem `elevation: true` angeben, denn die Hügel stammen daraus.
 - Die Nachricht `state` nennt in `error` den Grund eines Fehlers, in `missing` die offenen Blöcke.
@@ -169,11 +170,15 @@ Rechnet für den Kartenmodus Gelände, Flüsse und mit Heimatland die Grenze in 
 
 ## Kartenmodus (`src/ui/`)
 
-Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Spalten und Zeilen kommen aus dem Plan im Editor.
+Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunter. Er ist der Weg zu Plänen aus echter Landschaft: `Shell.openMap({ place?, search? })` führt aus Startansicht, Leiste, Menü, Tasten (K und G) und Befehlssuche hinein. Der Dialog „Generieren“ steht noch im Code und öffnet nur über `?dialog=generieren`.
+
+Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAULT_OPTIONS`. Ein Plan mit Ort heißt „Ausschnitt ändern“, sonst „Aus echter Landschaft“. Ein älterer Plan mit Grenzen ohne `settings` bekommt das Land unter der Mitte als Heimatland. Ist nichts geändert, ersetzt „Übernehmen“ nichts.
 
 | Modul | Aufgabe |
 | --- | --- |
 | `MapMode.svelte` | Oberfläche, Gesten, Tastatur, Suche, Übernehmen, Quellenangaben, Messwerte |
+| `MapSettings.svelte` | Spalte links: Größe, Regler, Ortsnummern, Heimatland, Sonderziele, Hinweise |
+| `SizeChoice.svelte` | Spalten und Zeilen, auch für „Neuer Plan“; „füllt ein A3-Blatt“ sagt `fillsSheet` (`render/tiling.ts`) |
 | `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
 | `wheel.ts` | Mausrad, Wischen und Spreizen unterscheiden, auch für die Zeichenfläche des Editors |
 | `map-session.svelte.ts` | `MapSession` verbindet Kamera, beide Worker und Zeichenfläche und bestellt den Plan, wenn die Karte ruht |
@@ -181,6 +186,8 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 | `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern, einmal mit und einmal ohne Kartenrand |
 | `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
 | `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
+
+**Einstellungen ändern.** Regler warten 0,15 s, dann verfallen die Blöcke (`BlockLayers.expire`): Das alte Bild bleibt stehen, bis das neue gerechnet ist. Eine neue Größe behält Mitte und Zoomstufe.
 
 **Der Rahmen steht fest.** `fitFrame` rechnet mit der Höhe von Kopf- und Fußleiste, deshalb sind beide während einer Sitzung gleich hoch: Maßstab und Meldung haben zusammen zwei Zeilen, eine Fehlermeldung bekommt beide, und die Quellenangabe in der Leiste ist eine feste kurze Zeile.
 
@@ -196,7 +203,7 @@ Vollbild über dem Editor: Der blaue Rahmen steht fest, die Karte wandert darunt
 
 **Quellen.** Unten rechts steht nur die Angabe von OpenFreeMap, alles Weitere öffnet „Alle Quellen“. Die Liste steht auch geschlossen im Dokument.
 
-**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern. Der Bericht nennt Bildrate, Zeit der Seite je Bild und Rechenzeit je Block.
+**Messwerte:** Taste M im Kartenmodus. „Messlauf starten“ fährt in drei Gegenden dieselbe Strecke mit frischen Workern. Der Bericht nennt Bildrate, Zeit der Seite je Bild und Rechenzeit je Block. „Bis zum fertigen Plan“ zählt vom Loslassen oder von der letzten Änderung bis zum fertigen Plan.
 
 ## Oberfläche (`src/ui/`)
 
@@ -271,9 +278,15 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 
 ### Kartenmodus
 
-- Ein Heimatland lässt sich noch nicht wählen, ebenso wenig die Regler und übrigen Einstellungen; bisher geht das nur über `MapSession.change`. Ein Plan mit abgegrenztem Ausland hat nach dem Übernehmen keine Grenzen mehr.
-- Nach jeder Änderung an Heimatland, Hügeln oder Flüssen blendet die Umgebung leer und neu ein. Beim Ziehen eines Reglers kann das flackern.
 - Die Vorschau zeigt Orte ohne Nummern. Die Nummern stehen erst im übernommenen Plan.
-- Nach dem Anhalten dauert es ein bis zwei Sekunden bis zum fertigen Plan, beim ersten Öffnen ohne gespeicherte Daten rund fünf.
+- Bis zum fertigen Plan, gemessen ohne Grafikkarte mit den echten Diensten bei 37 km je Feld (Chromium, Zeichenfläche im Hauptspeicher):
+
+  | Felder | erstes Öffnen | nach dem Verschieben |
+  | --- | --- | --- |
+  | 32 × 24 | 7 s | 3 s |
+  | 46 × 34 | 8 s | 3 s |
+  | 66 × 51 | 10 bis 12 s | 4 s |
+
+  Mit nachgebildeter Grafikkarte wie in den Browsertests sind es 11, 17 und 35 s, weil das Planbild dann erst beim Senden aus dem Worker und sehr langsam gerastert wird. Mit echter Grafikkarte ist es nicht gemessen.
 - Keine Touchgesten. `Strg` + Mausrad zählt wie Spreizen mit zwei Fingern.
 - Mit Grafikkarte sind es 60 Bilder je Sekunde, auch im Hochgebirge. Mit nachgebildeter, wie in den Browsertests, bleibt die Rate bei höchstens 20.

@@ -54,7 +54,8 @@ afterAll(async () => {
 
 test('Ort suchen, Plan erzeugen, Regler, übernehmen und nachbearbeiten', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: /^Aus echter Landschaft/ }).click();
+  // Der Dialog hat keinen Weg in der Oberfläche mehr, nur noch diese Adresse.
+  await page.goto(`${app.url}?dialog=generieren`);
   await page.getByLabel('Ort suchen').fill('Nirgendwo');
   await page.getByRole('button', { name: 'Suchen', exact: true }).click();
   await page.getByText('Kein Ort gefunden.').waitFor();
@@ -132,7 +133,7 @@ test('echte Karte liegt deckungsgleich hinter dem Plan', async () => {
 
 test('Abbruch und Netzfehler', async () => {
   const { page } = app;
-  await page.getByRole('button', { name: 'Generieren', exact: true }).click();
+  await page.goto(`${app.url}?dialog=generieren`);
   // Etwas verschoben, damit nicht alles schon zwischengespeichert ist.
   await page.getByLabel('Spalten').fill('60');
   let open = () => {};

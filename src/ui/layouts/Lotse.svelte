@@ -99,7 +99,6 @@
   const start = {
     blank: () => shell.startBlank(),
     map: () => shell.openMap(),
-    generate: () => shell.generate(),
     example: () => shell.showExamples(),
   };
 </script>
@@ -255,7 +254,6 @@
     <div class="rail right" bind:clientWidth={rightRail}>
       <div class="card" role="group" aria-label="Plan">
         <Act action={actions.map} class="tile" />
-        <Act action={actions.generate} class="tile" />
         <Act action={actions.places} class="tile" />
         <Act action={actions.check} class="tile {actions.check.icon}" />
         <Act action={actions.save} class="tile" />
@@ -388,7 +386,7 @@
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.02em;
-    /* „Karte verschieben“ braucht zwei Zeilen. */
+    /* „Ausschnitt ändern“ braucht zwei Zeilen. */
     text-align: center;
     white-space: normal;
   }

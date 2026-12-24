@@ -1,4 +1,5 @@
 import type { FieldKey, Point } from '../../core/hex.ts';
+import type { PlanSettings } from '../../core/plan.ts';
 import type { Rect } from '../mercator.ts';
 
 /** Geodaten eines Ausschnitts. Alle Koordinaten in Planmillimetern, auch außerhalb des Plans. */
@@ -128,3 +129,13 @@ export const DEFAULT_OPTIONS: GenerateOptions = {
   home: null,
   neighbours: 'cities',
 };
+
+/** Was davon in der Plandatei steht. */
+export const planSettings = ({ hillDensity, riverDensity, numbers, dots, home, neighbours }: GenerateOptions): PlanSettings => ({
+  hillDensity,
+  riverDensity,
+  numbers,
+  dots,
+  home,
+  neighbours,
+});

@@ -6,6 +6,14 @@ import type { Editor } from './editor.svelte.ts';
 import type { IconName } from './Icon.svelte';
 import type { Tool } from './tools.ts';
 
+/** Womit der Kartenmodus beginnt. */
+export interface MapStart {
+  /** Gleich nach diesem Ort suchen. */
+  place?: string;
+  /** Der Cursor steht in der Ortssuche. */
+  search?: boolean;
+}
+
 /** Zustand und Aktionen, die `App.svelte` der Oberfläche reicht. */
 export interface Shell {
   readonly editor: Editor;
@@ -23,11 +31,9 @@ export interface Shell {
   readonly actions: Record<ActionId, Action>;
   readonly fileEntries: { label: string; keys?: string; run: () => void }[];
   startBlank(): void;
-  /** Öffnet den Generator, auf Wunsch gleich mit der Suche nach einem Ort. */
-  generate(place?: string): void;
   showExamples(): void;
-  /** Öffnet den Kartenmodus. */
-  openMap(): void;
+  /** Öffnet den Kartenmodus: den Weg zu einem Plan aus echter Landschaft. */
+  openMap(start?: MapStart): void;
   openFile(): void;
   zoomBy(factor: number): void;
   fit(): void;
@@ -60,7 +66,7 @@ export interface Anchor extends Point {
   reach: number;
 }
 
-export type ActionId = 'undo' | 'redo' | 'places' | 'check' | 'save' | 'map' | 'generate' | 'print' | 'help';
+export type ActionId = 'undo' | 'redo' | 'places' | 'check' | 'save' | 'map' | 'print' | 'help';
 
 export interface Action {
   name: string;

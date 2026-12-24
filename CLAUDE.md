@@ -10,7 +10,7 @@ Dokumentation wird auf Deutsch geschrieben.
 
 ## Stand
 
-Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus sind fertig. Dem Kartenmodus fehlen noch Regler, Heimatland und Plangröße; bis dahin bleibt der Dialog „Generieren“. Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
+Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus mit Reglern, Heimatland und Plangröße sind fertig. Der Dialog „Generieren“ steht noch im Code, ist nur über `?dialog=generieren` erreichbar und soll entfallen. Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
 
 ## Aufbau
 

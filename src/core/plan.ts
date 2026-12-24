@@ -62,6 +62,25 @@ export interface GeoReference {
   metersPerField: number;
 }
 
+/**
+ * Die Einstellungen, mit denen der Plan aus echter Landschaft entstand, damit man ihn später mit
+ * denselben anpassen kann. Entspricht dem Teil von `GenerateOptions`, den die Oberfläche anbietet.
+ */
+export interface PlanSettings {
+  /** 0 = keine Hügel, 1 = üblich, 2 = viele. */
+  hillDensity: number;
+  /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
+  riverDensity: number;
+  /** Gewünschte Zahl vergebener Nummern. */
+  numbers: number;
+  /** Weitere Städte als rote Punkte. */
+  dots: boolean;
+  /** Heimatländer (`Country.id`), `null`: kein Ausland. */
+  home: readonly string[] | null;
+  /** Wie Sonderziele an der Grenze heißen. */
+  neighbours: 'cities' | 'countries';
+}
+
 /** Ein Spielplan. Wird nie verändert; Befehle liefern einen neuen Plan. */
 export interface Plan {
   readonly title: string;
@@ -78,6 +97,8 @@ export interface Plan {
   readonly harbours: readonly Harbour[];
   readonly ferries: readonly Ferry[];
   readonly geo?: GeoReference;
+  /** Nur bei Plänen aus echter Landschaft, ältere haben keine. */
+  readonly settings?: PlanSettings;
   /** Quellenangaben für Karte und Ausdruck, z. B. „© OpenStreetMap-Mitwirkende“. */
   readonly sources?: readonly string[];
 }

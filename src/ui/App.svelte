@@ -16,7 +16,7 @@
   import NewPlanDialog from './NewPlanDialog.svelte';
   import { nextStep, type Preview } from './preview.ts';
   import PrintDialog from './PrintDialog.svelte';
-  import { pickTerrain, type Anchor, type MapOptions, type Shell } from './shell.ts';
+  import { pickTerrain, type Anchor, type MapOptions, type MapStart, type Shell } from './shell.ts';
   import { Autosave, download } from './storage.ts';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
@@ -24,8 +24,8 @@
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
   let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'generate' | 'print' | 'help' | null>(null);
-  /** Ort, nach dem der Generator beim Öffnen gleich sucht. */
-  let wantedPlace = $state('');
+  /** Womit der Kartenmodus beim Öffnen beginnt. */
+  let mapStart = $state.raw<MapStart>({});
   let hoverField = $state<string | null>(null);
   let preview = $state.raw<Preview | null>(null);
   let zoom = $state(1);
@@ -42,7 +42,7 @@
   const firstPlan = editor.plan;
 
   const hint = $derived.by(() => {
-    if (starting) return 'Wähle einen Anfang. Später geht alles auch über „Datei“, „Karte verschieben“ und „Generieren“.';
+    if (starting) return 'Wähle einen Anfang. Später geht alles auch über „Datei“ und „Echte Landschaft“.';
     if (preview?.reason) return preview.reason;
     return nextStep(editor, editor.selection?.type ?? null);
   });
@@ -93,6 +93,8 @@
     }
     savedPlan = editor.plan;
     restored = true;
+    // Rückfall auf den früheren Dialog, ohne Weg in der Oberfläche; entfällt mit ihm.
+    if (new URLSearchParams(location.search).get('dialog') === 'generieren') dialog = 'generate';
   });
 
   const storage = new Autosave();
@@ -152,15 +154,13 @@
     editor.notify(`Gespeichert als „${name}“ im Download-Ordner.`);
   }
 
-  function generate(place = ''): void {
-    wantedPlace = place;
-    dialog = 'generate';
-  }
-
-  function openMap(): void {
+  function openMap(start: MapStart = {}): void {
+    // Vorher ist der gesicherte Plan noch nicht da, und der Kartenmodus ginge vom leeren aus.
+    if (!restored) return;
     // Übernimmt ein Namensfeld, in dem noch getippt wird.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     editor.dismissMessage();
+    mapStart = start;
     dialog = 'map';
   }
 
@@ -210,8 +210,7 @@
     else if (terrain) pickTerrain(editor, terrain.terrain);
     else if (key === '#') editor.brushSize = editor.brushSize === 1 ? 3 : 1;
     else if (key === '?') dialog = 'help';
-    else if (key === 'g') generate();
-    else if (key === 'k') openMap();
+    else if (key === 'g' || key === 'k') openMap();
     else if (key === '0') canvas?.fit();
     else if (key === '+' || key === '=') canvas?.zoomBy(1.25);
     else if (key === '-') canvas?.zoomBy(0.8);
@@ -306,18 +305,11 @@
           run: save,
         },
         map: {
-          name: 'Karte verschieben',
-          title: 'Karte unter dem Rahmen verschieben (K)',
-          icon: 'map',
+          name: editor.plan.geo ? 'Ausschnitt ändern' : 'Echte Landschaft',
+          title: editor.plan.geo ? 'Ausschnitt, Größe und Einstellungen ändern (K)' : 'Plan aus echter Landschaft (K)',
+          icon: editor.plan.geo ? 'map' : 'generate',
           disabled: false,
-          run: openMap,
-        },
-        generate: {
-          name: 'Generieren',
-          title: 'Plan aus echter Landschaft generieren (G)',
-          icon: 'generate',
-          disabled: false,
-          run: () => generate(),
+          run: () => openMap(),
         },
         print: {
           name: 'Drucken',
@@ -336,13 +328,13 @@
       };
     },
     fileEntries: [
-      { label: 'Neuer Plan', run: () => (dialog = 'new') },
+      { label: 'Neuer leerer Plan', run: () => (dialog = 'new') },
+      { label: 'Neuer Plan aus Landschaft', run: () => openMap({ search: true }) },
       { label: 'Datei öffnen', keys: 'Strg + O', run: () => fileInput.click() },
       { label: 'Frühere Pläne', run: () => (dialog = 'earlier') },
       { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
     ],
     startBlank: () => (starting = false),
-    generate,
     showExamples: () => (dialog = 'example'),
     openMap,
     openFile: () => fileInput.click(),
@@ -405,9 +397,9 @@
 {:else if dialog === 'example'}
   <ExampleDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'map'}
-  <MapMode {editor} onclose={() => (dialog = null)} />
+  <MapMode {editor} start={mapStart} onclose={() => (dialog = null)} />
 {:else if dialog === 'generate'}
-  <GenerateDialog {editor} place={wantedPlace} onclose={() => (dialog = null)} />
+  <GenerateDialog {editor} place="" onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}

@@ -64,13 +64,12 @@ export function allCommands(shell: Shell): Command[] {
   const words: Partial<Record<keyof typeof actions, string>> = {
     print: 'PDF PNG SVG exportieren Export',
     save: 'Datei sichern herunterladen',
-    map: 'Ausschnitt Landkarte Rahmen Ort suchen',
-    generate: 'Landschaft Karte erzeugen',
+    map: 'Landschaft Ausschnitt Karte Generieren Rahmen Heimatland Regler Ort suchen',
     help: 'Hilfe Kürzel Tasten',
     check: 'Fehler Warnung spielbar',
     places: 'Orte Nummern Städte',
   };
-  for (const id of ['map', 'generate', 'places', 'check', 'save', 'print', 'undo', 'redo', 'help'] as const) {
+  for (const id of ['map', 'places', 'check', 'save', 'print', 'undo', 'redo', 'help'] as const) {
     const action = actions[id];
     if (action.disabled) continue;
     list.push({
@@ -138,7 +137,7 @@ export function findCommands(shell: Shell, query: string): Command[] {
       label: `„${query.trim()}“ auf der echten Karte suchen`,
       icon: 'search',
       group: 'Echte Karte',
-      run: () => shell.generate(query.trim()),
+      run: () => shell.openMap({ place: query.trim() }),
     },
   ];
 }
@@ -159,7 +158,7 @@ export function suggest(shell: Shell): Suggestion[] {
   if (!drawn && towns.length === 0) {
     list.push(
       { label: 'Meer malen', icon: 'brush', run: () => pickTerrain(editor, 'sea') },
-      { label: 'Aus echter Landschaft', icon: 'generate', run: actions.generate.run },
+      { label: 'Aus echter Landschaft', icon: 'generate', run: actions.map.run },
     );
   }
   if (towns.length > 0 && findings.length > 0 && editor.panel !== 'check') {

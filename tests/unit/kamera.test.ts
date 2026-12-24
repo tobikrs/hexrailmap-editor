@@ -549,3 +549,26 @@ test('Mitte eines Ausschnitts und erstes Feld gehen ineinander auf', () => {
   const { lattice, corner } = HAMBURG;
   expect(cornerFor(lattice, middleOf(lattice, corner, ...PORTRAIT), ...PORTRAIT)).toEqual(corner);
 });
+
+describe('Andere Plangröße', () => {
+  const middle = (camera: MapCamera, cols: number, rows: number) => middleOf(camera.excerpt.lattice, camera.excerpt.corner, cols, rows);
+
+  test.each([
+    ['eine Stufe', HAMBURG],
+    ['krummer Maßstab', excerptOfFrame(CROOKED)],
+  ])('Mitte und Zoomstufe bleiben: %s', (_, start) => {
+    const { camera } = open(start, LANDSCAPE, true);
+    const before = camera.excerpt;
+    const at = middle(camera, ...LANDSCAPE);
+    camera.resizePlan(22, 33, boxOf(22, 33), 0);
+    expectAtRest(camera, 22, 33);
+    expect(camera.lattice.id).toBe(before.lattice.id);
+    const moved = middle(camera, 22, 33);
+    // Höchstens ein halbes Feld daneben, denn der Rahmen umfasst ganze Felder.
+    expect(Math.hypot(moved.x - at.x, moved.y - at.y) / (camera.lattice.worldPerMm * HEX_MM)).toBeLessThan(1);
+    camera.resizePlan(...LANDSCAPE, boxOf(...LANDSCAPE), 0);
+    expect(excerptKey(camera.excerpt)).toBe(excerptKey(before));
+    camera.reset(0);
+    expect(excerptKey(camera.excerpt)).toBe(excerptKey(before));
+  });
+});

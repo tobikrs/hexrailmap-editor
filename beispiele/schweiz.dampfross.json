@@ -6,6 +6,7 @@
   "rows": 24,
   "geo": {"lat":46.8,"lon":8.25,"metersPerField":11500},
   "sources": ["OpenFreeMap © OpenMapTiles Data from OpenStreetMap","Höhen: Mapzen/Tilezen Terrain Tiles; © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich; EU-DEM: Copernicus data and information funded by the European Union; ETOPO1: U.S. National Oceanic and Atmospheric Administration; 3DEP, GMTED2010 und SRTM: U.S. Geological Survey"],
+  "settings": {"hillDensity":1,"riverDensity":1,"numbers":36,"dots":true,"home":null,"neighbours":"cities"},
   "terrain": [
     "FFFFFHHHHFFFHHHHHHHFFFHHHFFFFFFF",
     "FFFFFHHHFFFFHHHHHFFFSFFFFFFFFFFF",

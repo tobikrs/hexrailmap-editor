@@ -17,34 +17,25 @@ Dann im Windows-Browser `http://localhost:5173` öffnen. Beenden mit `Strg + C` 
 
 ### Beginnen
 
-Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echten Karte. Oder einen der vier Wege wählen: „Leerer Plan“, „Karte verschieben“, „Aus echter Landschaft“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
+Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echten Karte. Oder einen der drei Wege wählen: „Plan aus echter Landschaft“, „Leerer Plan“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
 
 ### Ansehen
 
 „Datei“ > „Beispiel öffnen“ lädt Deutschland, die Nordseeküste oder die Schweiz. Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
 
-### Karte verschieben
+### Aus echter Landschaft
 
-„Karte verschieben“ (Taste K) zeigt den Plan im Vollbild auf der Welt: Der blaue Rahmen steht fest, darunter liegt die Landschaft.
+„Echte Landschaft“ (Taste K) zeigt die Welt im Vollbild: Der blaue Rahmen steht fest, darunter liegt die Landschaft. Liegt der Plan schon auf der Karte, heißt der Knopf „Ausschnitt ändern“ und öffnet genau an seiner Stelle mit seinen Einstellungen. Im Menü „Datei“ führt „Neuer Plan aus Landschaft“ gleich in die Ortssuche.
 
-- Mit der Maus ziehen, mit dem Mausrad oder den Knöpfen zoomen, oben einen Ort suchen.
+- Oben einen Ort suchen, mit der Maus ziehen, mit dem Mausrad oder den Knöpfen zoomen.
+- Links stehen Größe, Regler für Hügel, Flüsse und Ortsnummern und „Weitere Städte als rote Punkte“. 100 % ist die übliche Menge; wie viele Hügel es werden, bestimmt das Gelände.
+- „Ausland abgrenzen“ und ein oder mehrere Heimatländer wählen: Um sie liegt eine rote Grenze. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
 - Gelände und Flüsse erscheinen sofort. Orte, Fähren und Sonderziele kommen dazu, sobald die Karte ruht.
-- „Ausschnitt übernehmen“ ersetzt den Plan, `Strg + Z` holt den alten zurück. „Abbrechen“ oder `Esc` lässt alles, wie es war.
+- „Neuen Plan anlegen“ oder „Ausschnitt übernehmen“ ersetzt den Plan, `Strg + Z` holt den alten zurück. „Abbrechen“ oder `Esc` lässt alles, wie es war.
 - Tastatur: Pfeile verschieben (mit Umschalt weiter), `+` und `-` zoomen, `0` springt zum Anfang, `/` sucht, Eingabetaste übernimmt.
-- Ein Plan, der schon auf der Karte liegt, öffnet genau an seiner Stelle.
 - Woher die Daten stammen, zeigt „Alle Quellen“ unten rechts.
 
-Der Kartenmodus braucht Internet. Er kennt noch keine Regler und kein Heimatland; beides bietet „Generieren“.
-
-### Generieren
-
-1. „Generieren“ (Taste G) öffnet die echte Karte.
-2. Ort suchen, dann die Karte so verschieben und zoomen, dass der Rahmen das Spielgebiet zeigt.
-3. Auf Wunsch „Ausland abgrenzen“ und die Heimatländer wählen; im Plan steht um sie eine rote Grenze, bei großen Ausschnitten blasser. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
-4. „Plan generieren“, mit den Reglern für Hügel, Flüsse und Ortsnummern nachstellen. 100 % ist die übliche Menge; wie viele Hügel es werden, bestimmt das Gelände. „Weitere Städte als rote Punkte“ zeigt Städte, die nicht mitspielen.
-5. „In den Editor übernehmen“.
-
-Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter dem Plan ein. Suchen, Generieren und der Kartenmodus brauchen Internet, alles andere nicht.
+Danach blendet der Regler „Echte Karte“ unten rechts im Editor die Landschaft hinter dem Plan ein. Suche und Kartenmodus brauchen Internet, alles andere nicht.
 
 ### Bearbeiten
 
@@ -54,7 +45,7 @@ Danach blendet der Regler „Echte Karte“ unten rechts die Landschaft hinter d
 - Oben in der Mitte steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
 - Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
 - Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
-- Rechts stehen Karte verschieben, Generieren, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
+- Rechts stehen Ausschnitt ändern bzw. Echte Landschaft, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
 - „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt 11–66 nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
 - „Prüfung“ nennt, was dem Spielen im Weg steht, etwa fehlende Nummern oder unerreichbare Orte. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
