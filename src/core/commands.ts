@@ -28,15 +28,15 @@ import {
 import { canCarryBorder, surfaceAt, withRim } from './rim.ts';
 
 /**
- * Ein Befehl: Beschriftung für „Rückgängig“ und eine Funktion von altem zu neuem Plan.
- * Gibt sie denselben Plan zurück, hat sich nichts geändert und es entsteht kein Schritt.
+ * A command: label for “Undo” and a function from the old to the new plan.
+ * If it returns the same plan, nothing has changed and no step is created.
  */
 export interface Command {
   label: string;
   apply(plan: Plan): Plan;
 }
 
-/** Stellt nach jeder Änderung die Regeln des Plans her: Flüsse und Grenzen nur an Land, Fähren, Häfen. */
+/** After every change, restores the rules of the plan: rivers and borders only on land, ferries, harbours. */
 function settle(plan: Plan): Plan {
   let next = plan;
   const rivers = [...plan.rivers].filter((edge) => canCarryRiver(plan, edge));
@@ -47,7 +47,7 @@ function settle(plan: Plan): Plan {
   return syncHarbours(next);
 }
 
-/** Häfen gibt es genau an Fährenden ohne Ort. */
+/** Harbours exist exactly at ferry ends without a place. */
 function syncHarbours(plan: Plan): Plan {
   const wanted = new Set(
     plan.ferries.flatMap((f) => [f.from, f.to]).filter((field) => !placeAt(plan, field)),
@@ -62,7 +62,7 @@ const newId = (prefix: string, used: readonly { id: string }[]): string => {
   return `${prefix}${highest + 1}`;
 };
 
-/** Ersetzt den ganzen Plan in einem Schritt (Laden, neuer Plan, Generator). */
+/** Replaces the whole plan in one step (loading, new plan, generator). */
 export const replacePlan = (plan: Plan, label = 'Plan ersetzen'): Command => ({
   label,
   apply: () => settle(plan),
@@ -92,14 +92,14 @@ export const paintTerrain = (fields: Iterable<Field>, terrain: Terrain): Command
   },
 });
 
-/** Zusammenhängende Felder gleichen Geländes, mit dem Kartenrand daneben. */
+/** Connected fields of the same terrain, with the map rim next to them. */
 export function connectedArea(plan: Plan, start: Field): Field[] {
   const terrain = surfaceAt(plan, start.col, start.row);
   if (terrain === undefined) return [];
   const seen = new Set([fieldKey(start.col, start.row)]);
   const area = [start];
   for (const field of area) {
-    // Am Rand entlang geht es nicht weiter, sonst verbände er getrennte Flächen.
+    // It does not continue along the rim, otherwise it would connect separate areas.
     if (!inBoard(plan.cols, plan.rows, field.col, field.row)) continue;
     for (const n of neighbors(field.col, field.row)) {
       const key = fieldKey(n.col, n.row);
@@ -116,7 +116,7 @@ export const fillTerrain = (start: Field, terrain: Terrain): Command => ({
   apply: (plan) => paintTerrain(connectedArea(plan, start), terrain).apply(plan),
 });
 
-/** Fluss oder Grenze: je eine Menge von Kanten. Was eine Kante nicht tragen kann, wird übergangen. */
+/** River or border: each a set of edges. Whatever an edge cannot carry is skipped. */
 const setEdges = (
   layer: 'rivers' | 'borders',
   canCarry: (plan: Plan, edge: EdgeKey) => boolean,
@@ -144,7 +144,7 @@ export const setRivers = (edges: Iterable<EdgeKey>, present: boolean): Command =
 export const setBorders = (edges: Iterable<EdgeKey>, present: boolean): Command =>
   setEdges('borders', canCarryBorder, present ? 'Grenze zeichnen' : 'Grenze löschen', edges, present);
 
-/** Setzt einen Ort mit der nächsten freien Nummer, sofern das Feld frei und bebaubar ist. */
+/** Places a place with the next free number, provided the field is free and buildable. */
 export const addPlace = (field: FieldKey, kind: PlaceKind, name = ''): Command => ({
   label: `${PLACE_NAMES[kind]} setzen`,
   apply(plan) {
@@ -165,7 +165,7 @@ const firstNumber = (plan: Plan, kind: PlaceKind): number[] => {
   return number === null ? [] : [number];
 };
 
-/** Ändert Name oder Art. Ein Wechsel der Art vergibt eine neue Nummer. */
+/** Changes name or kind. A change of kind assigns a new number. */
 export const updatePlace = (
   id: string,
   change: { name?: string; kind?: PlaceKind },
@@ -188,7 +188,7 @@ const swapNumber = (place: Place, remove: number | null, add: number | null): Pl
   ),
 });
 
-/** Gibt einem Ort eine weitere Nummer. Gehört sie schon einem anderen Ort, verliert er sie. */
+/** Gives a place another number. If it already belongs to another place, that one loses it. */
 export const addNumber = (id: string, number: number): Command => ({
   label: 'Nummer hinzufügen',
   apply(plan) {
@@ -218,8 +218,9 @@ export const removeNumber = (id: string, number: number): Command => ({
 });
 
 /**
- * Ersetzt eine Nummer, die alte wird frei. Gehört die neue schon einem anderen Ort, verliert er sie.
- * Getauscht wird nicht: Sonst lägen Nummern einer Gegend plötzlich weit auseinander.
+ * Replaces a number, the old one becomes free. If the new one already belongs to another place, that one
+ * loses it.
+ * There is no swapping: otherwise the numbers of one region would suddenly lie far apart.
  */
 export const changeNumber = (id: string, from: number, to: number): Command => ({
   label: 'Nummer ändern',
@@ -237,7 +238,7 @@ export const changeNumber = (id: string, from: number, to: number): Command => (
   },
 });
 
-/** Verschiebt einen Ort; Fähren, die dort anlegen, wandern mit. */
+/** Moves a place; ferries that dock there move along. */
 export const movePlace = (id: string, to: FieldKey): Command => ({
   label: 'Ort verschieben',
   apply(plan) {
@@ -322,7 +323,7 @@ export const changeDice = (dice: Dice, mode: DiceMode): Command => ({
   },
 });
 
-/** Ohne Wasserverbindung oder bei doppelter Strecke ändert sich nichts. */
+/** Without a water connection or for a duplicate route nothing changes. */
 export const addFerry = (from: FieldKey, to: FieldKey): Command => ({
   label: 'Fähre anlegen',
   apply(plan) {
@@ -347,13 +348,13 @@ export const removeFerries = (ids: Iterable<string>): Command => ({
   },
 });
 
-/** Mehrere Befehle als ein Schritt. */
+/** Several commands as one step. */
 export const combine = (label: string, commands: readonly Command[]): Command => ({
   label,
   apply: (plan) => commands.reduce((p, c) => c.apply(p), plan),
 });
 
-/** Felder unter dem Pinsel, auch am Kartenrand: 1 Feld oder ein Fleck von 3 Feldern Breite. */
+/** Fields under the brush, on the map rim too: 1 field or a patch 3 fields wide. */
 export function brushFields(plan: Plan, center: Field, size: 1 | 3): Field[] {
   const fields = size === 1 ? [center] : [center, ...neighbors(center.col, center.row)];
   return fields.filter((f) => surfaceAt(plan, f.col, f.row) !== undefined);

@@ -1,17 +1,17 @@
-/** Flussläufe: Stücke aus den Kacheln nach Namen zu durchgehenden Linien von der Quelle zur Mündung verbinden. */
+/** River courses: connect pieces from the tiles by name into continuous lines from source to mouth. */
 import { distance, distanceToSegment, shortestPath, type Point } from '../../core/hex.ts';
 import type { Waterway } from './types.ts';
 
-/** Enden, die näher beieinanderliegen (mm), gehören zusammen. */
+/** Ends closer to each other than this (mm) belong together. */
 const JOIN = 1;
-/** Punktabstand nach dem Vereinfachen (mm). */
+/** Point spacing after simplifying (mm). */
 const SPACING = 1.5;
 
 export interface Course {
   name: string;
   kind: Waterway['kind'];
   intermittent: boolean;
-  /** In Fließrichtung. */
+  /** In the direction of flow. */
   points: Point[];
   length: number;
 }
@@ -27,7 +27,7 @@ export function distanceToLine(p: Point, line: readonly Point[]): number {
   return best;
 }
 
-/** Gleichmäßige Punktabstände, erster und letzter Punkt bleiben. */
+/** Even point spacing, the first and last point stay. */
 export function resample(points: readonly Point[], spacing: number): Point[] {
   const result = [points[0]!];
   let rest = spacing;
@@ -51,7 +51,7 @@ export function resample(points: readonly Point[], spacing: number): Point[] {
 export function buildCourses(waterways: readonly Waterway[]): Course[] {
   const byName = new Map<string, Waterway[]>();
   waterways.forEach((w, i) => {
-    // Unbenannte Stücke lassen sich nicht sicher verbinden.
+    // Unnamed pieces cannot be connected safely.
     const key = w.name || `#${i}`;
     const list = byName.get(key);
     if (list) list.push(w);
@@ -61,8 +61,8 @@ export function buildCourses(waterways: readonly Waterway[]): Course[] {
 }
 
 /**
- * Hängt Läufe aneinander, wo der eine endet und der andere beginnt: Flüsse wechseln an Grenzen und
- * in Seen den Namen. Bei mehreren Oberläufen setzt der längste den Fluss fort.
+ * Joins courses where one ends and the other begins: rivers change their name at borders and in lakes. With
+ * several headwaters, the longest continues the river.
  */
 function chain(courses: Course[]): Course[] {
   const result = [...courses].sort((a, b) => b.length - a.length);
@@ -80,7 +80,7 @@ function chain(courses: Course[]): Course[] {
       points: [...first!.points, ...lower.points],
       length: first!.length + lower.length,
     };
-    // Der verlängerte Lauf kann weiter oben noch einen Vorgänger haben.
+    // The extended course may still have a predecessor further upstream.
     i = at - 1;
   }
   return result;
@@ -89,7 +89,7 @@ function chain(courses: Course[]): Course[] {
 function joinPieces(pieces: Waterway[]): Course[] {
   const nodes: Point[] = [];
   const links: Set<number>[] = [];
-  /** Kanten in Fließrichtung, um das Ergebnis auszurichten. */
+  /** Edges in the direction of flow, to orient the result. */
   const downstream = new Set<string>();
   const ends: number[] = [];
   const link = (a: number, b: number) => {
@@ -117,7 +117,7 @@ function joinPieces(pieces: Waterway[]): Course[] {
     for (let other = 0; other < nodes.length; other++) {
       if (other === end || links[end]!.has(other)) continue;
       const d = distance(nodes[end]!, nodes[other]!);
-      // Nicht mit dem eigenen Nachbarabschnitt kurzschließen.
+      // Do not short-circuit with its own neighbouring section.
       const own = pieceOf[other] === pieceOf[end] && Math.abs(other - end) <= 3;
       if (d < least && !own) [best, least] = [other, d];
     }

@@ -1,62 +1,67 @@
 /**
- * Küste weit herausgezoomt: Land geht vor Meer. Was über Land zusammenhängt, bleibt zusammen,
- * getrennte Landmassen bleiben getrennt. Jedes Feld hängt nur von Zoomstufe und Ort ab, nie vom
- * Ausschnitt: Alle Schritte fragen feste Nachbarschaften im Weltraster ab.
+ * Coast when zoomed far out: land takes precedence over sea. What is connected over land stays together,
+ * separate landmasses stay separate. Every field depends only on zoom level and location, never on the
+ * excerpt: all steps query fixed neighbourhoods in the world grid.
  *
- * 1. Grundregel: Ein Feld ist Land, wenn genug davon über Wasser liegt (`landFrom`).
- * 2. Spitzen: Reicht eine Halbinsel weiter als ein Feld über das Grundland hinaus, zählt ihr Ende mit.
- * 3. Brücken: Grundland und Spitzen, die über Land zusammenhängen, werden auf dem Weg mit dem
- *    wenigsten Wasser verbunden. Gewählt wird wie bei einem Netz mit kürzesten Leitungen: Eine
- *    Verbindung entfällt nur, wenn im Umkreis eine bessere dieselben Teile verbindet.
- * 4. Inseln und Länder ohne Feld bekommen ihr bestes, möglichst ohne fremdes Land zu berühren.
- * 5. Meerengen: Stoßen getrennte Landmassen aneinander, wird das schwächere Feld wieder Meer,
- *    außer es ist Brücke, Spitze, Insel oder hält sein Land zusammen.
+ * 1. Basic rule: a field is land if enough of it lies above water (`landFrom`).
+ * 2. Tips: if a peninsula reaches more than one field beyond the base land, its end counts too.
+ * 3. Bridges: base land and tips that are connected over land are connected on the way with the least water.
+ *    The choice is as for a network with the shortest lines: a connection is only dropped if a better one
+ *    within the radius connects the same parts.
+ * 4. Islands and countries without a field get their best one, if possible without touching foreign land.
+ * 5. Straits: where separate landmasses touch, the weaker field becomes sea again, unless it is a bridge,
+ *    tip, island or holds its land together.
  */
 import { fieldAt, fieldDistance, HEX_MM, HEX_RADIUS, neighbors } from '../../core/hex.ts';
 import type { Projection } from '../mercator.ts';
 import { fillArea, type Lands } from './lands.ts';
 
-/** Ab dieser Feldbreite (km bei 50° Breite) gilt diese Küste; darunter sind die Kartenkacheln genauer. */
+/**
+ * From this field width (km at 50° latitude) this coast applies; below it the map tiles are more accurate.
+ */
 export const COAST_FROM = 9;
-/** Bis `NEAR_KM` genügt wie bisher die Hälfte Land, ab `FAR_KM` der Anteil `FAR_LAND`. */
+/** Up to `NEAR_KM` half land is enough as before, from `FAR_KM` the share `FAR_LAND`. */
 const NEAR_KM = 20;
 const FAR_KM = 60;
 const FAR_LAND = 0.42;
-/** Umkreis in Feldern, in dem eine bessere Verbindung gesucht wird. */
+/** Radius in fields within which a better connection is searched. */
 const AROUND = 6;
-/** Längste Brücke von Land zu Land, in Schritten. */
+/** Longest bridge from land to land, in steps. */
 const LONGEST = 8;
-/** Kleinster Landanteil einer Spitze. */
+/** Smallest land share of a tip. */
 const TIP = 0.2;
-/** Ab dieser Fläche in Feldern bekommt eine Insel ein Feld; kleinere ab `FREE_ISLAND` nur frei im Meer, sonst wüchse etwa Fünen Jütland und Seeland zusammen. */
+/**
+ * From this area in fields an island gets a field; smaller ones from `FREE_ISLAND` only when free in the sea,
+ * otherwise Funen, for instance, would grow together with Jutland and Zealand.
+ */
 const ISLAND = 0.6;
 const FREE_ISLAND = 0.2;
-/** Größere Landmassen haben immer Grundland. */
+/** Larger landmasses always have base land. */
 const LARGE = 12;
-/** Ab dieser Fläche in Feldern fehlt kein Land. */
+/** From this area in fields no land is missing. */
 export const COUNTRY = 0.25;
-/** So viele Schritte über Land zählen noch als „hängt hier zusammen“. */
+/** This many steps over land still count as “connected here”. */
 const TOGETHER = 4;
-/** Nachteil je fremdem Nachbarfeld bei der Wahl des Inselfelds. */
+/** Penalty per foreign neighbouring field when choosing the island field. */
 const TOUCH = 0.35;
 
-/** Kleinster Landanteil für Grundland. */
+/** Smallest land share for base land. */
 export function landFrom(km: number): number {
   const t = Math.log(km / NEAR_KM) / Math.log(FAR_KM / NEAR_KM);
   return 0.5 + (FAR_LAND - 0.5) * Math.max(0, Math.min(1, t));
 }
 
-/** Felder je Rechenblock; gerade, damit jeder Block gleich versetzte Reihen hat. */
+/** Fields per computing block; even, so that every block has equally shifted rows. */
 const SIZE = 16;
 const [WIDTH, HEIGHT] = [SIZE * HEX_MM, SIZE * 1.5 * HEX_RADIUS];
-/** Messpunkte: rund 0,3 mm auseinander, 1.386 je Feld. */
+/** Sample points: around 0.3 mm apart, 1,386 per field. */
 const [PER_WIDTH, PER_HEIGHT] = [640, 554];
 const [DX, DY] = [WIDTH / PER_WIDTH, HEIGHT / PER_HEIGHT];
-/** Rand in Messpunkten, damit die Nachbarfelder ganz dabei sind. */
+/** Margin in sample points, so that the neighbouring fields are fully included. */
 const PAD = 64;
 const [GW, GH] = [PER_WIDTH + 2 * PAD, PER_HEIGHT + 2 * PAD];
 const LOCAL = SIZE + 2;
-/** Feld je Messpunkt im Block samt einem Ring von Nachbarn, -1 außerhalb. */
+/** Field per sample point in the block including one ring of neighbours, -1 outside. */
 const FIELD_OF = new Int16Array(GW * GH);
 const SAMPLES = new Int32Array(LOCAL * LOCAL);
 for (let i = 0; i < FIELD_OF.length; i++) {
@@ -65,15 +70,15 @@ for (let i = 0; i < FIELD_OF.length; i++) {
   FIELD_OF[i] = inside ? (row + 1) * LOCAL + col + 1 : -1;
   if (inside) SAMPLES[FIELD_OF[i]!]!++;
 }
-/** Messpunkte, an denen in ihrer Zeile ein anderes Feld beginnt. */
+/** Sample points at which a different field begins in their row. */
 const FIELD_STARTS = Array.from({ length: GH }, (_, y) => {
   const starts: number[] = [];
   for (let i = y * GW; i < (y + 1) * GW; i++) if (i % GW === 0 || FIELD_OF[i] !== FIELD_OF[i - 1]) starts.push(i);
   return starts;
 });
-/** Arbeitsspeicher beim Messen: Fläche je Messpunkt, 0 = Meer. */
+/** Working memory while measuring: area per sample point, 0 = sea. */
 const AREA_AT = new Int32Array(GW * GH);
-/** Messpunkte `from` bis vor `to` in einer Zeile, alle im selben Feld und in derselben Fläche. */
+/** Sample points `from` up to before `to` in a row, all in the same field and in the same area. */
 interface Run {
   from: number;
   to: number;
@@ -81,16 +86,16 @@ interface Run {
   field: number;
 }
 
-/** Zusammenhängendes Land innerhalb eines Felds. */
+/** Connected land within one field. */
 export interface Piece {
   col: number;
   row: number;
-  /** Nummer im Feld, das größte zuerst. */
+  /** Number within the field, the largest first. */
   n: number;
   mass: number;
-  /** Anteil an der Feldfläche. */
+  /** Share of the field area. */
   share: number;
-  /** Nachbarstücke, mit denen es wirklich über Land verbunden ist. */
+  /** Neighbouring pieces with which it is really connected over land. */
   links: Piece[];
   bridge?: boolean;
 }
@@ -98,9 +103,9 @@ interface Cell {
   col: number;
   row: number;
   pieces: Piece[];
-  /** Landanteil insgesamt. */
+  /** Total land share. */
   share: number;
-  /** Landanteil je Land. */
+  /** Land share per country. */
   countries: Map<number, number>;
   near?: Cell[];
   tip?: boolean;
@@ -115,10 +120,10 @@ export class CoastMap {
   readonly #from: number;
   readonly #cells = new Map<number, Cell>();
   readonly #blocks = new Set<string>();
-  /** Größe eines Felds in Weltkoordinaten. */
+  /** Size of a field in world coordinates. */
   readonly #field: number;
   readonly #needed = new Map<Piece, Map<Piece, boolean>>();
-  /** Felder, die eine Insel oder ein kleines Land sicher bekommt. */
+  /** Fields that an island or a small country gets for certain. */
   readonly #given = new Map<string, readonly Cell[]>();
 
   constructor(lattice: Projection, lands: Lands, km: number) {
@@ -131,21 +136,21 @@ export class CoastMap {
   isLand(col: number, row: number): boolean {
     return this.#isDone(this.#cell(col, row));
   }
-  /** Das Stück Land, für das ein Landfeld steht. */
+  /** The piece of land that a land field stands for. */
   pieceOf(col: number, row: number): Piece | null {
     return this.#main(this.#cell(col, row));
   }
-  /** Zum Prüfen: Landanteil und Anteile der Länder. */
+  /** For checking: land share and shares of the countries. */
   measure(col: number, row: number): Pick<Cell, 'share' | 'countries' | 'pieces'> & { bridge: boolean } {
     const cell = this.#cell(col, row);
     return { ...cell, bridge: !this.#isBase(cell) && this.isLand(col, row) };
   }
-  /** Ob zwei benachbarte Landfelder in Wirklichkeit getrennte Küsten sind, zwischen die Meer gehört. */
+  /** Whether two neighbouring land fields are in reality separate coasts with sea belonging between them. */
   isStrait(a: { col: number; row: number }, b: { col: number; row: number }): boolean {
     return this.#apart(this.#cell(a.col, a.row), this.#cell(b.col, b.row));
   }
 
-  // ---------- Land je Feld messen ----------
+  // ---------- Measure land per field ----------
 
   #cell(col: number, row: number): Cell {
     const key = (row + 65536) * 2 ** 26 + col + 65536;
@@ -168,7 +173,7 @@ export class CoastMap {
     const { areas, joined } = this.#lands;
     const samples = { left, top, dx: sx, dy: sy, width: GW, height: GH };
     AREA_AT.fill(0);
-    /** Je Zeile, wo Flächen beginnen und enden; leer heißt nur Meer. */
+    /** Per row, where areas begin and end; empty means only sea. */
     const edges: number[][] = Array.from({ length: GH }, () => []);
     for (let turn = Math.floor(left) - 1; turn <= Math.floor(right) + 1; turn++) {
       areas.forEach((a, i) => {
@@ -180,8 +185,8 @@ export class CoastMap {
       });
     }
 
-    // Stücke: verbundene Messpunkte desselben Felds. Gerechnet wird mit Läufen, also Messpunkten
-    // nebeneinander in einer Zeile, die im selben Feld und in derselben Fläche liegen.
+    // Pieces: connected sample points of the same field. Computation uses runs, that is, sample points side
+    // by side in a row that lie in the same field and in the same area.
     const runs: Run[] = [];
     const rowStart = new Int32Array(GH + 1);
     for (let y = 0; y < GH; y++) {
@@ -220,7 +225,7 @@ export class CoastMap {
         return;
       }
       const [a, b] = [root(k), root(m)];
-      // Der erste Lauf vertritt das Stück; so heißt es in jedem Block gleich.
+      // The first run represents the piece; that way it has the same name in every block.
       if (a < b) parent[b] = a;
       else parent[a] = b;
     };
@@ -230,7 +235,7 @@ export class CoastMap {
       for (let k = rowStart[y]!; k < end; k++) {
         const run = runs[k]!;
         if (k + 1 < end && runs[k + 1]!.from === run.to) touch(k, k + 1);
-        // Darunter auch schräg, damit auch schmale Landengen verbinden.
+        // Below, diagonally too, so that narrow necks of land connect as well.
         while (m < below && runs[m]!.to + 1 <= run.from + GW) m++;
         for (let n = m; n < below && runs[n]!.from <= run.to + GW; n++) touch(k, n);
       }
@@ -275,7 +280,7 @@ export class CoastMap {
     }
   }
 
-  /** Nachbarstücke. Erst wenn der eigene Block gemessen ist, sind alle bekannt. */
+  /** Neighbouring pieces. All are only known once the own block is measured. */
   #links(p: Piece): Piece[] {
     this.#measure(Math.floor(p.col / SIZE), Math.floor(p.row / SIZE));
     return p.links;
@@ -284,13 +289,13 @@ export class CoastMap {
   #near = (c: Cell): Cell[] =>
     (c.near ??= neighbors(c.col, c.row).map((n) => this.#cell(n.col, n.row)));
 
-  // ---------- Grundland, Spitzen, Brücken ----------
+  // ---------- Base land, tips, bridges ----------
 
   #isBase = (c: Cell): boolean => c.share >= this.#from;
-  /** Steht für Grundland: das größte Stück eines solchen Felds. */
+  /** Stands for base land: the largest piece of such a field. */
   #isGround = (p: Piece): boolean => p.n === 0 && this.#isBase(this.#cellOf(p));
 
-  /** Ende einer Halbinsel, die mehr als ein Feld über das Grundland hinausreicht. */
+  /** End of a peninsula that reaches more than one field beyond the base land. */
   #isTip(c: Cell): boolean {
     if (c.tip !== undefined) return c.tip;
     const [p] = c.pieces;
@@ -301,17 +306,17 @@ export class CoastMap {
     );
     return c.tip;
   }
-  /** Was verbunden werden soll. */
+  /** What is to be connected. */
   #isEnd = (p: Piece): boolean => this.#isGround(p) || (p.n === 0 && this.#isTip(this.#cellOf(p)));
 
-  /** Was es kostet, dieses Stück zu Land zu machen: Wasser und fremdes Land im Feld. */
+  /** What it costs to make this piece land: water and foreign land in the field. */
   #cost(p: Piece): number {
     if (this.#isGround(p)) return 0;
     const cell = this.#cellOf(p);
     const rest = 0.5 * (cell.share - p.share);
     return this.#isBase(cell) ? 1 + rest : 1 - cell.share + rest;
   }
-  /** Reihenfolge aller Verbindungen, ohne Gleichstand. Negativ: die erste ist besser. */
+  /** Order of all connections, without ties. Negative: the first is better. */
   #compare(a: readonly [Piece, Piece], b: readonly [Piece, Piece]): number {
     const sorted = ([p, q]: readonly [Piece, Piece]) => (this.#order(p, q) > 0 ? [p, q] as const : [q, p] as const);
     const [a1, a2] = sorted(a);
@@ -320,7 +325,10 @@ export class CoastMap {
   }
   #order = (p: Piece, q: Piece): number => this.#cost(p) - this.#cost(q) || p.row - q.row || p.col - q.col || p.n - q.n;
 
-  /** Ob diese Verbindung gebraucht wird: Im Umkreis führt kein Weg aus lauter besseren zum selben Ziel. */
+  /**
+   * Whether this connection is needed: within the radius no way made of only better ones leads to the same
+   * target.
+   */
   #isNeeded(a: Piece, b: Piece): boolean {
     const [p, q] = this.#order(a, b) < 0 ? [a, b] : [b, a];
     let known = this.#needed.get(p);
@@ -344,14 +352,14 @@ export class CoastMap {
     return true;
   }
 
-  /** Brücke: liegt auf einer gebrauchten Verbindung zwischen zwei Enden. */
+  /** Bridge: lies on a needed connection between two ends. */
   #isBridge(p: Piece): boolean {
     if (p.bridge !== undefined) return p.bridge;
     if (this.#isGround(p)) return (p.bridge = false);
     const arms: number[] = [];
     for (const start of this.#links(p)) {
       if (!this.#isNeeded(p, start)) continue;
-      // Kürzester Weg von hier zu einem Ende, ohne zurückzugehen.
+      // Shortest way from here to an end without going back.
       const seen = new Set([p, start]);
       let front = [start];
       for (let steps = 1; steps < LONGEST && front.length; steps++) {
@@ -369,16 +377,16 @@ export class CoastMap {
       }
     }
     arms.sort((a, b) => a - b);
-    // Eine Spitze braucht nur einen Arm: Sie ist selbst ein Ende.
+    // A tip needs only one arm: it is an end itself.
     return (p.bridge = arms.length > 1 && arms[0]! + arms[1]! <= LONGEST);
   }
 
-  /** Land vor den Inseln: Grundland, Spitzen und Brücken. */
+  /** Land before the islands: base land, tips and bridges. */
   #isMainland = (c: Cell): boolean => this.#isBase(c) || this.#isTip(c) || c.pieces.some((p) => this.#isBridge(p));
 
-  // ---------- Inseln und kleine Länder ----------
+  // ---------- Islands and small countries ----------
 
-  /** Das Feld, das eine kleine Landmasse oder ein Land sicher bekommt; leer, wenn es schon eines hat. */
+  /** The field that a small landmass or a country gets for certain; empty if it already has one. */
   #givenTo(kind: 'mass' | 'country', id: number): readonly Cell[] {
     const key = `${kind}${id}`;
     const known = this.#given.get(key);
@@ -419,7 +427,7 @@ export class CoastMap {
     [...new Set(c.pieces.map((p) => p.mass))].some((m) => this.#givenTo('mass', m).includes(c)) ||
     [...c.countries.keys()].some((n) => this.#givenTo('country', n).includes(c));
 
-  /** Alles Land, bevor Meerengen geöffnet werden. */
+  /** All land before straits are opened. */
   #isLand = (c: Cell): boolean => (c.land ??= this.#isMainland(c) || this.#isGiven(c));
 
   #main(c: Cell): Piece | null {
@@ -428,9 +436,9 @@ export class CoastMap {
     return c.pieces.find((p) => this.#isBridge(p)) ?? given ?? c.pieces[0]!;
   }
 
-  // ---------- Meerengen ----------
+  // ---------- Straits ----------
 
-  /** Nah über Land verbunden, höchstens `TOGETHER` Schritte. */
+  /** Connected nearby over land, at most `TOGETHER` steps. */
   #together(p: Piece, q: Piece): boolean {
     if (this.#links(p).includes(q)) return true;
     let front = [p];
@@ -445,25 +453,25 @@ export class CoastMap {
     const [p, q] = [this.#main(a), this.#main(b)];
     if (!p || !q) return false;
     if (p.mass !== q.mass) return true;
-    // Dieselbe Landmasse, aber nur auf weitem Umweg, etwa an Gibraltar. Ein Land wird dafür nicht zerschnitten.
+    // The same landmass, but only by a long detour, as at Gibraltar. A country is not cut up for this.
     return !this.#together(p, q) && this.#countryOf(a) !== this.#countryOf(b);
   }
   #countryOf = (c: Cell): number => [...c.countries].reduce((best, e) => (e[1] > best[1] ? e : best), [-1, 0])[0]!;
 
-  /** Darf nicht weichen: Brücke, Spitze, Inselfeld oder Feld, das seine Nachbarn zusammenhält. */
+  /** Must not give way: bridge, tip, island field or field that holds its neighbours together. */
   #isFirm(c: Cell): boolean {
     if (c.firm !== undefined) return c.firm;
     const own = this.#main(c);
     if (!this.#isBase(c) || !own) return (c.firm = true);
     const near = this.#near(c).filter((n) => this.#isLand(n) && !this.#apart(c, n));
-    // Einziges Feld seiner Landmasse: Nur größere Inseln und kleine Länder setzen sich gegen eine Meerenge durch.
+    // Only field of its landmass: only larger islands and small countries prevail against a strait.
     if (near.length === 0) {
       const { masses, countries, areas } = this.#lands;
       const country = countries[this.#countryOf(c)];
       const whole = country && country.size / this.#field <= LARGE && country.areas.every((i) => areas[i]!.size < 0.5 * country.size || areas[i]!.mass === own.mass);
       return (c.firm = Boolean(whole) || masses[own.mass]!.size / this.#field >= ISLAND);
     }
-    // Ohne dieses Feld müssen die Nachbarn über zwei Felder Umkreis verbunden bleiben.
+    // Without this field the neighbours must remain connected within a radius of two fields.
     const [first, ...others] = near;
     const cut = new Set(others);
     const seen = new Set([first!]);

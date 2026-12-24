@@ -1,4 +1,4 @@
-/** Vektorkacheln (OpenMapTiles-Schema) in Planmillimeter umrechnen. Ohne Netz und Browser. */
+/** Converts vector tiles (OpenMapTiles schema) into plan millimetres. Without network or browser. */
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import type { Point } from '../core/hex.ts';
@@ -35,7 +35,7 @@ const SETTLEMENT_KINDS = new Set<string>([
 
 type Decoded = Pick<GeoData, 'water' | 'waterways' | 'settlements' | 'ferries' | 'borders'>;
 
-/** Umrechnung von Kachelkoordinaten einer Schicht in Planmillimeter. */
+/** Conversion from tile coordinates of a layer into plan millimetres. */
 function mapper(projection: Projection, tile: TileId, extent: number) {
   const n = 2 ** tile.z;
   return (p: Point): Point =>
@@ -46,7 +46,7 @@ function* features(layer: VectorTileLayer | undefined) {
   for (let i = 0; layer && i < layer.length; i++) yield layer.feature(i);
 }
 
-/** Gewässer, Flussläufe, Orte, Fährlinien und Staatsgrenzen aus den Kacheln der Hauptzoomstufe. */
+/** Waters, river courses, places, ferry lines and national borders from the tiles of the main zoom level. */
 export function decodeTiles(tiles: readonly TileBytes[], projection: Projection): Decoded {
   const result: Decoded = { water: [], waterways: [], settlements: [], ferries: [], borders: [] };
   for (const tile of tiles) {
@@ -101,11 +101,11 @@ export function decodeTiles(tiles: readonly TileBytes[], projection: Projection)
   return result;
 }
 
-/** Nur die Orte; für feinere oder gröbere Zoomstufen. */
+/** Only the places; for finer or coarser zoom levels. */
 export function decodeSettlements(
   tiles: readonly TileBytes[],
   projection: Projection,
-  /** Zoomstufe gegenüber der Hauptzoomstufe, siehe `Settlement.detail`. */
+  /** Zoom level relative to the main zoom level, see `Settlement.detail`. */
   level = 0,
 ): Settlement[] {
   const found = new Map<string, Settlement>();
@@ -135,7 +135,7 @@ export function decodeSettlements(
   return [...found.values()];
 }
 
-/** Derselbe Ort steht am Rand mehrerer Kacheln und in mehreren Zoomstufen. */
+/** The same place appears at the edge of several tiles and in several zoom levels. */
 export function mergeSettlements(...lists: readonly (readonly Settlement[])[]): Settlement[] {
   const found = new Map<string, Settlement>();
   for (const list of lists) for (const s of list) mergeSettlement(found, s);
@@ -143,7 +143,7 @@ export function mergeSettlements(...lists: readonly (readonly Settlement[])[]): 
 }
 
 function mergeSettlement(found: Map<string, Settlement>, s: Settlement): void {
-  // Gleicher Name in einem Umkreis von etwa einem Feld gilt als derselbe Ort.
+  // The same name within a radius of about one field counts as the same place.
   const [cx, cy] = [Math.round(s.at.x / 12), Math.round(s.at.y / 12)];
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
@@ -164,7 +164,7 @@ function tileRect(at: (p: Point) => Point, extent: number): Rect {
   return { left: a.x, top: a.y, right: b.x, bottom: b.y };
 }
 
-/** Schneidet eine Linie auf ein Rechteck zu (Liang–Barsky je Abschnitt). */
+/** Clips a line to a rectangle (Liang–Barsky per section). */
 export function clipLine(points: readonly Point[], rect: Rect): Point[][] {
   const parts: Point[][] = [];
   let current: Point[] = [];

@@ -17,12 +17,12 @@ const around = (field: FieldKey) => {
   return neighbors(col, row);
 };
 
-/** Feld, an dem eine Fähre anlegen kann: Land mit mindestens einem Wasserfeld daneben. */
+/** Field where a ferry can dock: land with at least one water field next to it. */
 export const isShore = (plan: Plan, field: FieldKey): boolean =>
   canBuildOn(terrainOf(plan, field)) &&
   around(field).some((n) => isWater(terrainAt(plan, n.col, n.row)));
 
-/** Kürzester Weg über Wasser, möglichst nah an der Geraden. `null` ohne Verbindung. */
+/** Shortest way over water, as close to the straight line as possible. `null` without a connection. */
 export function findFerryPath(plan: Plan, from: FieldKey, to: FieldKey): FieldKey[] | null {
   if (from === to || !isShore(plan, from) || !isShore(plan, to)) return null;
   const center = (key: FieldKey) => {
@@ -48,7 +48,7 @@ export function findFerryPath(plan: Plan, from: FieldKey, to: FieldKey): FieldKe
 const touches = (a: FieldKey, b: FieldKey): boolean =>
   fieldDistance(parseField(a), parseField(b)) === 1;
 
-/** Ist der gespeicherte Weg noch durchgehend befahrbar? */
+/** Is the stored path still navigable all the way? */
 export function isFerryIntact(plan: Plan, ferry: Ferry): boolean {
   if (ferry.path.length === 0) return false;
   const stops = [ferry.from, ...ferry.path, ferry.to];
@@ -60,7 +60,7 @@ export function isFerryIntact(plan: Plan, ferry: Ferry): boolean {
   );
 }
 
-/** Führt unterbrochene Fähren neu; ohne Verbindung bleibt der Weg leer (fehlerhaft). */
+/** Routes broken ferries anew; without a connection the path stays empty (faulty). */
 export function repairFerries(plan: Plan): Plan {
   let changed = false;
   const ferries = plan.ferries.map((ferry) => {
@@ -76,18 +76,15 @@ export function repairFerries(plan: Plan): Plan {
 export const brokenFerries = (plan: Plan): Ferry[] =>
   plan.ferries.filter((f) => f.path.length === 0);
 
-/** Zusammenhängendes Land und was davon durch Fähren verbunden ist. */
+/** Connected land and which of it is linked by ferries. */
 export interface LandAreas {
-  /** Landmassen als Listen von Feldindizes (`row * cols + col`): Flachland und Hügel. */
+  /** Landmasses as lists of field indices (`row * cols + col`): flat land and hills. */
   masses: number[][];
-  /** Je Landmasse ihr Verbund. Gleiche Zahl heißt: über Fähren erreichbar. */
+  /** The group of each landmass. Same number means: reachable via ferries. */
   joined: number[];
 }
 
-/**
- * Meer und See sind nicht bebaubar, eine Grenze lässt sich nicht überbauen; dazwischen verbinden
- * nur intakte Fähren.
- */
+/** Sea and lake cannot be built on, a border cannot be built over; only intact ferries connect across. */
 export function landAreas(plan: Plan): LandAreas {
   const { cols, rows } = plan;
   const of = new Int32Array(cols * rows).fill(-1);

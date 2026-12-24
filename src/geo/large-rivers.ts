@@ -1,12 +1,15 @@
 /**
- * Große Flüsse aus einer mitgelieferten Liste (Natural Earth, gemeinfrei). In groben Kartenkacheln
- * fehlen die meisten Flüsse oder ihre Namen. Die Datei entsteht mit `node scripts/flussliste.ts`.
+ * Large rivers from a bundled list (Natural Earth, public domain). Coarse map tiles lack most rivers or their
+ * names. The file is created with `node scripts/flussliste.ts`.
  */
 import { boardSize, distance, HEX_MM, type Point } from '../core/hex.ts';
 import { LAST_RANK, type LargeRiver, type LargeRivers } from './generate/types.ts';
 import { nominalKm, projectionOf, toMm, type Frame } from './mercator.ts';
 
-/** Bis zu welchem Rang Flüsse erscheinen, nach Feldbreite in km bei 50° Breite. Darunter sind die Kacheln genauer. */
+/**
+ * Up to which rank rivers appear, by field width in km at 50° latitude. Below that the tiles are more
+ * accurate.
+ */
 const RANKS: readonly (readonly [km: number, rank: number])[] = [
   [130, 5],
   [60, 6],
@@ -14,31 +17,34 @@ const RANKS: readonly (readonly [km: number, rank: number])[] = [
   [16, 8],
   [9, LAST_RANK],
 ];
-/** Kürzere Flüsse entfallen, in Feldern. */
+/** Shorter rivers are dropped, in fields. */
 const MIN_LENGTH = 4;
-/** Rand in mm, damit Flüsse am Planrand vollständig sind. */
+/** Margin in mm, so that rivers at the plan edge are complete. */
 const MARGIN = 2 * HEX_MM;
 
 export const rankFor = (km: number): number | null => RANKS.find(([from]) => km >= from)?.[1] ?? null;
 
-/** Ein Lauf der Liste in Weltkoordinaten. */
+/** A course of the list in world coordinates. */
 export interface ListedRiver extends LargeRiver {
-  /** Länge aller zusammenhängenden Läufe gleichen Rangs in Weltkoordinaten. */
+  /** Length of all connected courses of the same rank in world coordinates. */
   total: number;
 }
 
-/** Läufe als [Rang, Name, Zahlen]: Weltkoordinaten × 100.000, ab dem zweiten Punkt der Unterschied zum vorigen. */
+/**
+ * Courses as [rank, name, numbers]: world coordinates × 100,000, from the second point on the difference to
+ * the previous one.
+ */
 type Line = readonly [rank: number, name: string, numbers: readonly number[]];
 
 let entries: Promise<ListedRiver[]> | null = null;
-/** Erst bei Bedarf geladen: Die Liste ist rund 600 KB groß. */
+/** Only loaded when needed: the list is around 600 KB. */
 export function listedRivers(): Promise<ListedRiver[]> {
   entries ??= import('./large-rivers-list.ts').then(({ default: list }) => read(list as unknown as Line[]));
   entries.catch(() => (entries = null));
   return entries;
 }
 
-/** Kürzere Flüsse entfallen, damit keine Stummel übrig bleiben. */
+/** Shorter rivers are dropped, so that no stubs remain. */
 export const isLongEnough = (river: ListedRiver, worldPerMm: number): boolean =>
   river.total >= MIN_LENGTH * HEX_MM * worldPerMm;
 
@@ -70,7 +76,7 @@ function read(list: readonly Line[]): ListedRiver[] {
   return rivers.map((river, i) => ({ ...river, total: totals.get(root(i))! }));
 }
 
-/** Große Flüsse im Ausschnitt mit ganzem Verlauf; `null`, wo die Kartenkacheln genauer sind. */
+/** Large rivers in the excerpt with their whole course; `null` where the map tiles are more accurate. */
 export async function largeRiversIn(frame: Frame): Promise<LargeRivers | null> {
   const projection = projectionOf(frame);
   const rank = rankFor(nominalKm(projection.worldPerMm));
@@ -78,7 +84,7 @@ export async function largeRiversIn(frame: Frame): Promise<LargeRivers | null> {
   const size = boardSize(frame.cols, frame.rows);
   const rivers = (await listedRivers()).flatMap((river): LargeRiver[] => {
     if (!isLongEnough(river, projection.worldPerMm)) return [];
-    // Über die Datumsgrenze hinaus wiederholt sich die Welt.
+    // Beyond the date line the world repeats.
     return [-1, 0, 1].flatMap((turn) => {
       const points = river.points.map((p) => toMm(projection, { x: p.x + turn, y: p.y }));
       const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];

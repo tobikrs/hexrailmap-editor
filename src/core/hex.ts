@@ -1,10 +1,10 @@
 /**
- * Hex-Geometrie: Felder mit der Spitze nach oben in waagerechten Reihen, jede zweite Reihe (1, 3, …)
- * um ein halbes Feld nach rechts versetzt.
+ * Hex geometry: pointy-top hexagons in horizontal rows, every second row (1, 3, …) shifted right by half a
+ * field.
  *
- * Ecken liegen auf einem ganzzahligen Gitter (x in halben Feldbreiten, y in halben Außenradien).
- * Darum hat jede Ecke und jede Kante genau einen Schlüssel, egal von welchem Feld aus man sie anspricht.
- * Alle Längen in Millimetern, Nullpunkt ist die linke obere Ecke des umschließenden Rechtecks.
+ * Vertices lie on an integer grid (x in half field widths, y in half circumradii). So every vertex and every
+ * edge has exactly one key, no matter from which field it is addressed.
+ * All lengths in millimetres, the origin is the top left corner of the enclosing rectangle.
  */
 
 export interface Point {
@@ -15,16 +15,16 @@ export interface Field {
   col: number;
   row: number;
 }
-/** `"spalte,zeile"`, ab 0 gezählt. */
+/** `"col,row"`, counted from 0. */
 export type FieldKey = string;
-/** `"x,y"` auf dem Eckengitter. */
+/** `"x,y"` on the vertex grid. */
 export type VertexKey = string;
-/** `"x,y|x,y"`, kleinere Ecke (erst x, dann y) zuerst. */
+/** `"x,y|x,y"`, smaller vertex (first x, then y) first. */
 export type EdgeKey = string;
 
-/** Abstand gegenüberliegender Kanten, zugleich die Feldbreite. */
+/** Distance between opposite edges, which is also the field width. */
 export const HEX_MM = 12;
-/** Außenradius, zugleich Kantenlänge. */
+/** Circumradius, which is also the edge length. */
 export const HEX_RADIUS = HEX_MM / Math.sqrt(3);
 export const DEFAULT_COLS = 32;
 export const DEFAULT_ROWS = 24;
@@ -32,7 +32,7 @@ export const DEFAULT_ROWS = 24;
 const UNIT_X = HEX_MM / 2;
 const UNIT_Y = HEX_RADIUS / 2;
 
-/** Ecken im Uhrzeigersinn ab der oberen Spitze; Kante i verbindet Ecke i und i+1 und zeigt zum Nachbarn i. */
+/** Vertices clockwise from the top tip; edge i connects vertex i and i+1 and faces neighbour i. */
 const CORNERS = [
   [0, -2],
   [1, -1],
@@ -42,7 +42,7 @@ const CORNERS = [
   [-1, -1],
 ] as const;
 
-/** Richtungen 0..5: Nordost, Ost, Südost, Südwest, West, Nordwest. */
+/** Directions 0..5: northeast, east, southeast, southwest, west, northwest. */
 export const DIRECTIONS = [0, 1, 2, 3, 4, 5] as const;
 
 export const fieldKey = (col: number, row: number): FieldKey => `${col},${row}`;
@@ -68,7 +68,7 @@ export function boardSize(cols: number, rows: number): { width: number; height: 
   };
 }
 
-/** Gitterkoordinate der Feldmitte. */
+/** Grid coordinate of the field centre. */
 const centerUnits = (col: number, row: number): [number, number] => [
   2 * col + (row & 1) + 1,
   3 * row + 2,
@@ -100,7 +100,7 @@ export function neighbor(col: number, row: number, direction: number): Field {
 export const neighbors = (col: number, row: number): Field[] =>
   DIRECTIONS.map((d) => neighbor(col, row, d));
 
-/** Die sechs Ecken im Uhrzeigersinn ab der oberen Spitze. */
+/** The six vertices clockwise from the top tip. */
 export function fieldVertices(col: number, row: number): VertexKey[] {
   const [cx, cy] = centerUnits(col, row);
   return CORNERS.map(([dx, dy]) => vertexKey(cx + dx, cy + dy));
@@ -112,7 +112,7 @@ export function edgeBetween(a: VertexKey, b: VertexKey): EdgeKey {
   return ax < bx || (ax === bx && ay < by) ? `${a}|${b}` : `${b}|${a}`;
 }
 
-/** Die Kante eines Feldes zum Nachbarn in dieser Richtung. */
+/** The edge of a field towards the neighbour in this direction. */
 export function fieldEdge(col: number, row: number, direction: number): EdgeKey {
   const v = fieldVertices(col, row);
   return edgeBetween(v[direction]!, v[(direction + 1) % 6]!);
@@ -133,18 +133,18 @@ export function edgeMidpoint(edge: EdgeKey): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-/** Feld mit dieser Gittermitte; auch außerhalb des Plans. */
+/** Field with this grid centre; also outside the plan. */
 function fieldAtUnits(x: number, y: number): Field {
   const row = (y - 2) / 3;
   return { col: (x - 1 - (row & 1)) / 2, row };
 }
 
-/** Die beiden Felder an einer Kante, auch solche außerhalb des Plans. */
+/** The two fields at an edge, including those outside the plan. */
 export function edgeFields(edge: EdgeKey): [Field, Field] {
   const [a, b] = edgeVertices(edge).map(parsePair) as [[number, number], [number, number]];
   const mx = a[0] + b[0];
   const my = a[1] + b[1];
-  // Senkrechte Kante: Mitten liegen links und rechts, sonst schräg darüber und darunter.
+  // Vertical edge: centres lie left and right, otherwise diagonally above and below.
   const [dx, dy] = a[0] === b[0] ? [2, 0] : [1, b[1] > a[1] ? -3 : 3];
   return [
     fieldAtUnits((mx - dx) / 2, (my - dy) / 2),
@@ -152,7 +152,7 @@ export function edgeFields(edge: EdgeKey): [Field, Field] {
   ];
 }
 
-/** Die drei Felder an einer Ecke, auch solche außerhalb des Plans. */
+/** The three fields at a vertex, including those outside the plan. */
 export function vertexFields(vertex: VertexKey): Field[] {
   const [x, y] = parsePair(vertex);
   return CORNERS.map(([dx, dy]) => [x - dx, y - dy] as const)
@@ -165,20 +165,20 @@ function isCenter(x: number, y: number): boolean {
   return Number.isInteger(row) && Number.isInteger((x - 1 - (row & 1)) / 2);
 }
 
-/** Die drei Nachbarecken im unbegrenzten Gitter. */
+/** The three neighbouring vertices in the unbounded grid. */
 export function vertexNeighbors(vertex: VertexKey): VertexKey[] {
   const [x, y] = parsePair(vertex);
-  // Über der Ecke liegt entweder eine Feldmitte oder eine senkrechte Kante.
+  // Above the vertex lies either a field centre or a vertical edge.
   const side = isCenter(x, y - 2) ? 1 : -1;
   return [vertexKey(x, y + 2 * side), vertexKey(x - 1, y - side), vertexKey(x + 1, y - side)];
 }
 
-/** Kantennetz: jede Ecke mit ihren Nachbarecken. */
+/** Edge network: every vertex with its neighbouring vertices. */
 export type EdgeNet = Map<VertexKey, VertexKey[]>;
 
 /**
- * Netz aller Kanten, für die `allowed` wahr ist. Ohne Angabe alle Kanten zwischen zwei Feldern
- * des Plans; der äußere Rand gehört nicht dazu, dort kann kein Fluss liegen.
+ * Network of all edges for which `allowed` is true. Without it, all edges between two fields of the plan; the
+ * outer rim is not included, no river can lie there.
  */
 export function edgeNet(
   cols: number,
@@ -205,7 +205,7 @@ export function edgeNet(
   return net;
 }
 
-/** Kürzester Weg im Kantennetz als Folge von Ecken, oder `null`. `cost` bewertet eine Kante (> 0). */
+/** Shortest way in the edge network as a sequence of vertices, or `null`. `cost` rates an edge (> 0). */
 export function netPath(
   net: EdgeNet,
   from: VertexKey,
@@ -216,7 +216,7 @@ export function netPath(
   return shortestPath(from, (v) => v === to, (v) => net.get(v) ?? [], cost);
 }
 
-/** Dijkstra für kleine Netze (bis einige tausend Knoten). */
+/** Dijkstra for small networks (up to a few thousand nodes). */
 export function shortestPath(
   from: string,
   isGoal: (node: string) => boolean,
@@ -283,7 +283,7 @@ class Heap {
   }
 }
 
-/** Feld unter einem Punkt, auch außerhalb des Plans. */
+/** Field under a point, also outside the plan. */
 export function fieldAt(point: Point): Field {
   const guess = Math.round((point.y - HEX_RADIUS) / (1.5 * HEX_RADIUS));
   let best: Field = { col: 0, row: 0 };
@@ -294,7 +294,7 @@ export function fieldAt(point: Point): Field {
     const d = (c.x - point.x) ** 2 + (c.y - point.y) ** 2;
     if (d < bestDistance) {
       bestDistance = d;
-      best = { col: col + 0, row: row + 0 }; // `+ 0` macht aus -0 eine 0.
+      best = { col: col + 0, row: row + 0 }; // `+ 0` turns -0 into 0.
     }
   }
   return best;
@@ -311,13 +311,13 @@ export function distanceToSegment(p: Point, a: Point, b: Point): number {
   return distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
 }
 
-/** Nächste Ecke zu einem Punkt. */
+/** Nearest vertex to a point. */
 export function vertexAt(point: Point): { key: VertexKey; distance: number } {
   const { col, row } = fieldAt(point);
   return closest(fieldVertices(col, row), (key) => distance(point, vertexPoint(key)));
 }
 
-/** Nächste Kante zu einem Punkt. */
+/** Nearest edge to a point. */
 export function edgeAt(point: Point): { key: EdgeKey; distance: number } {
   const { col, row } = fieldAt(point);
   return closest(
@@ -338,7 +338,7 @@ function closest(keys: string[], measure: (key: string) => number) {
   return best;
 }
 
-/** Abstand zweier Felder in Schritten. */
+/** Distance between two fields in steps. */
 export function fieldDistance(a: Field, b: Field): number {
   const cube = (f: Field) => ({ q: f.col - (f.row - (f.row & 1)) / 2, r: f.row });
   const p = cube(a);
@@ -348,7 +348,7 @@ export function fieldDistance(a: Field, b: Field): number {
   return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
 }
 
-/** Felder auf der geraden Linie, damit schnelle Pinselstriche keine Lücken lassen. */
+/** Fields on the straight line, so that fast brush strokes leave no gaps. */
 export function fieldLine(from: Point, to: Point): Field[] {
   const steps = Math.max(1, Math.ceil(distance(from, to) / (HEX_MM / 4)));
   const result = new Map<FieldKey, Field>();

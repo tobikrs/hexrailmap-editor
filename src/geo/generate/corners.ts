@@ -1,9 +1,9 @@
-/** Linien auf das Kantennetz legen, indem sie der jeweils nächsten Feldecke folgen. */
+/** Lays lines onto the edge network by following the nearest field vertex in each case. */
 import { distance, fieldAt, fieldCenter, fieldVertices, type Point, type VertexKey } from '../../core/hex.ts';
 
 /**
- * Folge der nächsten Ecken entlang einer Linie. Sie hängt nur vom Verlauf ab, nie vom Ausschnitt.
- * Schleifen entfallen: Der Weg berührt keine Ecke zweimal.
+ * Sequence of the nearest vertices along a line. It depends only on the course, never on the excerpt. Loops
+ * are dropped: the path touches no vertex twice.
  */
 export function cornersAlong(points: readonly Point[]): VertexKey[] {
   const path: VertexKey[] = [];
@@ -28,7 +28,7 @@ export function cornersAlong(points: readonly Point[]): VertexKey[] {
     if (corners[to] === last) return;
     const from = corners.indexOf(last);
     if (from < 0) {
-      // Die letzte Ecke gehört nicht zu diesem Feld: in kleineren Schritten nähern.
+      // The last vertex does not belong to this field: approach in smaller steps.
       if (before && depth < 8) {
         const half = { x: (p.x + before.x) / 2, y: (p.y + before.y) / 2 };
         step(half, before, depth + 1);
@@ -36,7 +36,7 @@ export function cornersAlong(points: readonly Point[]): VertexKey[] {
       } else push(corners[to]!);
       return;
     }
-    // Auf dem kürzeren Weg um das Feld.
+    // The shorter way around the field.
     const turn = (to - from + 6) % 6 <= 3 ? 1 : 5;
     for (let i = from; i !== to; ) push(corners[(i = (i + turn) % 6)]!);
   };

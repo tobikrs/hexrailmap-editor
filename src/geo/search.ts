@@ -1,4 +1,4 @@
-/** Ortssuche mit Photon (Daten aus OpenStreetMap). Nur beim Absenden, nicht bei jedem Tastendruck. */
+/** Place search with Photon (data from OpenStreetMap). Only on submit, not on every keystroke. */
 import { EARTH_CIRCUMFERENCE, parallelLength } from './mercator.ts';
 import { GeoLoadError, type Services } from './load.ts';
 
@@ -6,11 +6,11 @@ export const SEARCH_URL = 'https://photon.komoot.io/api/';
 
 export interface SearchHit {
   name: string;
-  /** Region und Land zur Unterscheidung gleicher Namen. */
+  /** Region and country to tell equal names apart. */
   detail: string;
   lat: number;
   lon: number;
-  /** Ausdehnung in Metern, `null` für Punkte. */
+  /** Extent in metres, `null` for points. */
   size: { width: number; height: number } | null;
 }
 
@@ -47,7 +47,7 @@ function parseHits(data: { features: PhotonFeature[] }): SearchHit[] {
       .map((key) => properties[key])
       .filter((part): part is string => typeof part === 'string' && part !== name)
       .join(', ');
-    // Dieselbe Stelle steht oft mehrfach in den Daten, etwa als Insel und als Gemeinde.
+    // The same spot often appears several times in the data, for instance as an island and as a municipality.
     if (hits.some((h) => h.name === name && h.detail === detail && Math.hypot(h.lat - lat, h.lon - lon) < 0.2)) {
       continue;
     }
@@ -56,7 +56,7 @@ function parseHits(data: { features: PhotonFeature[] }): SearchHit[] {
   return hits;
 }
 
-/** Photon nennt West, Nord, Ost, Süd. */
+/** Photon names west, north, east, south. */
 function sizeOf([west, north, east, south]: [number, number, number, number]) {
   return {
     width: (Math.abs(east - west) / 360) * parallelLength((north + south) / 2),

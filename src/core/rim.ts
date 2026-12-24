@@ -1,7 +1,6 @@
 /**
- * Der Kartenrand: angeschnittene Felder zwischen dem Plan und seinem rechteckigen Rahmen. Sie
- * gehören nicht zum Spiel und zeigen nur, wie Meer, Gebirge, Grenzen und Flüsse weitergehen.
- * Gelände und Grenzen lassen sich dort trotzdem ändern.
+ * The map rim: cut-off fields between the plan and its rectangular frame. They are not part of the game and
+ * only show how sea, mountains, borders and rivers continue. Terrain and borders can still be changed there.
  */
 import {
   boardSize,
@@ -24,10 +23,10 @@ import {
 } from './hex.ts';
 import { isWater, terrainAt, type Plan, type Terrain } from './plan.ts';
 
-/** Randfelder: außerhalb des Plans, aber zum Teil innerhalb des Rahmens. */
+/** Rim fields: outside the plan, but partly inside the frame. */
 export function inRim(cols: number, rows: number, col: number, row: number): boolean {
   if (inBoard(cols, rows, col, row) || row < -1 || row > rows) return false;
-  // Ungerade Zeilen sind ein halbes Feld nach rechts gerückt, ihnen fehlt links ein halbes.
+  // Odd rows are shifted right by half a field, so they lack a half on the left.
   const first = row & 1 ? -1 : 0;
   return col >= first && col <= first + cols;
 }
@@ -40,10 +39,10 @@ export function rimFields(cols: number, rows: number): Field[] {
   return fields;
 }
 
-/** Bei Gleichstand gewinnt das Auffälligere, damit am Meer keine weißen Zacken entstehen. */
+/** On a tie the more conspicuous one wins, so that no white spikes appear by the sea. */
 const PRIORITY: readonly Terrain[] = ['sea', 'lake', 'hill', 'land'];
 
-/** Was die meisten Nachbarn im Plan haben. `priority` nennt alle Arten, die wichtigste zuerst. */
+/** What most neighbours in the plan have. `priority` names all kinds, the most important first. */
 export function rimVote<T>(
   inside: (col: number, row: number) => T | undefined,
   priority: readonly T[],
@@ -53,25 +52,25 @@ export function rimVote<T>(
   const votes = new Map<T, number>();
   for (const n of neighbors(col, row)) {
     const kind = inside(n.col, n.row);
-    // Der Nachbar in derselben Zeile entscheidet, wenn alle verschieden sind.
+    // The neighbour in the same row decides if all are different.
     if (kind !== undefined) votes.set(kind, (votes.get(kind) ?? 0) + (n.row === row ? 1.5 : 1));
   }
   const count = (kind: T) => votes.get(kind) ?? 0;
   return priority.reduce((best, kind) => (count(kind) > count(best) ? kind : best));
 }
 
-/** Was ein Randfeld von allein zeigt. */
+/** What a rim field shows by itself. */
 export const automaticRim = (plan: Plan, col: number, row: number): Terrain =>
   rimVote((c, r) => terrainAt(plan, c, r), PRIORITY, col, row);
 
-/** Gelände im Plan oder am Rand, `undefined` außerhalb des Rahmens. */
+/** Terrain in the plan or on the rim, `undefined` outside the frame. */
 export function surfaceAt(plan: Plan, col: number, row: number): Terrain | undefined {
   const inside = terrainAt(plan, col, row);
   if (inside || !inRim(plan.cols, plan.rows, col, row)) return inside;
   return plan.rim.get(fieldKey(col, row)) ?? automaticRim(plan, col, row);
 }
 
-/** Gibt Randfeldern ein Gelände. Gespeichert wird nur, was vom Automatischen abweicht. */
+/** Gives rim fields a terrain. Only what deviates from the automatic state is stored. */
 export function withRim(plan: Plan, cells: Iterable<readonly [Field, Terrain]>): Plan {
   let rim: Map<string, Terrain> | null = null;
   for (const [{ col, row }, terrain] of cells) {
@@ -86,10 +85,7 @@ export function withRim(plan: Plan, cells: Iterable<readonly [Field, Terrain]>):
   return rim ? { ...plan, rim } : plan;
 }
 
-/**
- * Eine Grenze liegt auf jeder Kante innerhalb des Rahmens, auch am Kartenrand, nur nicht am
- * Wasser. Sie darf offen enden.
- */
+/** A border lies on any edge inside the frame, on the map rim too, only not on water. It may end open. */
 export function canCarryBorder(plan: Plan, edge: EdgeKey): boolean {
   const fields = edgeFields(edge);
   const dry = fields.every(({ col, row }) => {
@@ -98,16 +94,15 @@ export function canCarryBorder(plan: Plan, edge: EdgeKey): boolean {
   });
   if (!dry) return false;
   if (fields.some(({ col, row }) => inBoard(plan.cols, plan.rows, col, row))) return true;
-  // Zwischen zwei Randfeldern liegt die Kante meist hinter dem Rahmen.
+  // Between two rim fields the edge mostly lies beyond the frame.
   const { width, height } = boardSize(plan.cols, plan.rows);
   const { x, y } = edgeMidpoint(edge);
   return x > 0 && y > 0 && x < width && y < height;
 }
 
 /**
- * Linien, die an der Plankante enden, laufen noch bis zum Rahmen: je Ende eine Kante zwischen
- * letztem Feld und Randfeld. Führen zwei dorthin, die, die das Zickzack fortsetzt. Am Wasser ist
- * die Linie schon angekommen.
+ * Lines that end at the plan edge still run up to the frame: per end, one edge between the last field and the
+ * rim field. If two lead there, the one that continues the zigzag. At water the line has already arrived.
  */
 function tails(
   plan: Plan,
@@ -140,8 +135,8 @@ function tails(
 export const riverTails = (plan: Plan): EdgeKey[] => tails(plan, plan.rivers, [...plan.rivers]);
 
 /**
- * Verlängerungen der Grenzen aus dem Spielfeld. Geht dort am Rand schon eine gezeichnete Grenze
- * weiter (Generator, alte Dateien, von Hand), bleibt es bei dieser.
+ * Extensions of the borders out of the playing area. If a drawn border already continues there on the rim
+ * (generator, old files, by hand), that one stays.
  */
 export function borderTails(plan: Plan): EdgeKey[] {
   const inside = [...plan.borders].filter((edge) =>
@@ -158,7 +153,7 @@ export function borderTails(plan: Plan): EdgeKey[] {
   });
 }
 
-/** Umriss eines Feldes; Randfelder sind am Rahmen abgeschnitten. */
+/** Outline of a field; rim fields are cut off at the frame. */
 export function visibleOutline(cols: number, rows: number, { col, row }: Field): Point[] {
   const corners = fieldVertices(col, row).map(vertexPoint);
   if (inBoard(cols, rows, col, row)) return corners;

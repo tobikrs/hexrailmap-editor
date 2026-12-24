@@ -1,21 +1,21 @@
 /**
- * Web-Mercator zwischen Weltkoordinaten (0..1, Nullpunkt oben links wie bei Kartenkacheln) und
- * Planmillimetern. Beide Systeme sind gleich ausgerichtet; es bleiben Maßstab und Verschiebung.
+ * Web Mercator between world coordinates (0..1, origin top left as with map tiles) and plan millimetres. Both
+ * systems are aligned alike; what remains is scale and offset.
  */
 import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
 import type { GeoReference } from '../core/plan.ts';
 
 export const EARTH_CIRCUMFERENCE = 40_075_016.686;
-/** Grenze von Web-Mercator. */
+/** Limit of Web Mercator. */
 export const MAX_LATITUDE = 85.05;
 
-/** Ausschnitt der Erde, den der Plan zeigt. */
+/** Excerpt of the Earth that the plan shows. */
 export interface Frame extends GeoReference {
   cols: number;
   rows: number;
 }
 
-/** Achsenparalleles Rechteck. */
+/** Axis-parallel rectangle. */
 export interface Rect {
   left: number;
   top: number;
@@ -36,28 +36,28 @@ export function worldToLonLat(p: Point): { lon: number; lat: number } {
   };
 }
 
-/** Weltumfang auf Höhe dieses Breitengrads in Metern. */
+/** Circumference of the world at this latitude in metres. */
 export const parallelLength = (lat: number): number =>
   EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180);
 
-/** Breitengrad, auf den sich Regeln je Maßstab beziehen. */
+/** Latitude to which rules per scale refer. */
 const REFERENCE_LATITUDE = 50;
 
 /**
- * Feldbreite in km, umgerechnet auf 50° Breite. Regeln je Maßstab richten sich danach und nicht nach
- * der wirklichen Breite: Die ändert sich mit dem Breitengrad, die Regel soll es beim Verschieben nicht.
+ * Field width in km, converted to 50° latitude. Rules per scale go by it and not by the real width: that
+ * changes with the latitude, and the rule should not when panning.
  */
 export const nominalKm = (worldPerMm: number): number =>
   (worldPerMm * HEX_MM * parallelLength(REFERENCE_LATITUDE)) / 1000;
 
 export interface Projection {
-  /** Weltkoordinaten der linken oberen Planecke. */
+  /** World coordinates of the top left plan corner. */
   origin: Point;
-  /** Weltkoordinaten je Millimeter. */
+  /** World coordinates per millimetre. */
   worldPerMm: number;
 }
 
-/** Maßstab eines Plans in Weltkoordinaten je Millimeter. */
+/** Scale of a plan in world coordinates per millimetre. */
 export const worldPerMmOf = ({ lat, metersPerField }: GeoReference): number =>
   metersPerField / HEX_MM / parallelLength(lat);
 
@@ -81,7 +81,7 @@ export const toWorld = ({ origin, worldPerMm }: Projection, mm: Point): Point =>
   y: origin.y + mm.y * worldPerMm,
 });
 
-/** Planfläche in Weltkoordinaten, ringsum um `margin` Millimeter erweitert. */
+/** Plan area in world coordinates, extended all round by `margin` millimetres. */
 export function frameRect(frame: Frame, margin = 0): Rect {
   const projection = projectionOf(frame);
   const { width, height } = boardSize(frame.cols, frame.rows);
@@ -90,7 +90,7 @@ export function frameRect(frame: Frame, margin = 0): Rect {
   return { left: a.x, top: a.y, right: b.x, bottom: b.y };
 }
 
-/** Ecken der Planfläche in Grad. */
+/** Corners of the plan area in degrees. */
 export function frameCorners(frame: Frame): { west: number; south: number; east: number; north: number } {
   const rect = frameRect(frame);
   const nw = worldToLonLat({ x: rect.left, y: rect.top });
@@ -98,7 +98,7 @@ export function frameCorners(frame: Frame): { west: number; south: number; east:
   return { west: nw.lon, north: nw.lat, east: se.lon, south: se.lat };
 }
 
-/** Kacheln einer Zoomstufe, die das Rechteck berühren. `x` kann über die Datumsgrenze hinausgehen. */
+/** Tiles of a zoom level that touch the rectangle. `x` can go beyond the date line. */
 export function tilesIn(rect: Rect, z: number): { z: number; x: number; y: number }[] {
   const n = 2 ** z;
   const tiles = [];

@@ -1,4 +1,6 @@
-/** In welchem Land ein Ort wirklich liegt, auch dicht an der Grenze, und wo Nachbarländer anschließen. */
+/**
+ * Which country a place really lies in, even close to the border, and where neighbouring countries connect.
+ */
 import { fieldCenter, inBoard, neighbors, type Point } from '../../core/hex.ts';
 import type { Board } from './board.ts';
 import { stature } from './places.ts';
@@ -6,18 +8,18 @@ import { cellAt, countryCells, MARGIN, rasterSize } from './raster.ts';
 import type { Country, GeoData, Settlement } from './types.ts';
 
 /**
- * Umkreis in Metern, in dem die Ländergrenzen verglichen werden. Die groben Flächen liegen bis zu
- * zwei Kilometer daneben, der Umkreis muss deutlich größer sein.
+ * Radius in metres within which the country borders are compared. The coarse areas are off by up to two
+ * kilometres, the radius must be clearly larger.
  */
 const RADIUS = 8000;
-/** Grenzen des Umkreises in mm: mehrere Rasterzellen, aber nicht über den Rand des Rasters. */
+/** Limits of the radius in mm: several raster cells, but not beyond the edge of the raster. */
 const [LEAST, MOST] = [2.4, MARGIN];
 const RINGS = 5;
 const DIRECTIONS = 24;
 
 type Area = Pick<GeoData, 'cols' | 'rows' | 'metersPerField' | 'countries' | 'borders'>;
 
-/** Orte, die in den Heimatländern liegen. Entscheidend ist die wirkliche Lage, nicht das Feld. */
+/** Places that lie in the home countries. What counts is the real position, not the field. */
 export function domesticSettlements(
   area: Area,
   settlements: readonly Settlement[],
@@ -32,7 +34,7 @@ export function domesticSettlements(
   });
 }
 
-/** Die wichtigste bekannte Stadt je Land (`Country.id`), auch weit außerhalb des Plans. */
+/** The most important known city per country (`Country.id`), even far outside the plan. */
 export function mainCities(
   area: Area,
   settlements: readonly Settlement[],
@@ -53,9 +55,9 @@ export function mainCities(
 }
 
 /**
- * Felder der Heimat an der Grenze, je Nachbarland (`Country.id`). `isAbroad` nennt das Ausland auf
- * dem Plan. Am Planrand zählt auch ein Land, das knapp dahinter über Land anschließt, sonst fehlte
- * etwa Dänemark auf einer Deutschlandkarte.
+ * Fields of the home country at the border, per neighbouring country (`Country.id`). `isAbroad` names abroad
+ * on the plan. At the plan edge, a country that connects over land just beyond also counts, otherwise
+ * Denmark, for instance, would be missing on a map of Germany.
  */
 export function borderFields(
   board: Board,
@@ -67,7 +69,10 @@ export function borderFields(
 ): Map<string, number[]> {
   const raster = rasterSize(board.cols, board.rows);
   const cells = countryCells(raster, countries);
-  /** Erstes fremdes Land auf der Geraden durch das gedachte Nachbarfeld, bis Wasser oder Rasterende. */
+  /**
+   * First foreign country on the straight line through the imagined neighbour field, up to water or the end
+   * of the raster.
+   */
   const beyond = (from: Point, to: Point): string | null => {
     for (let t = 0.5; ; t += 0.1) {
       const p = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
@@ -93,7 +98,7 @@ export function borderFields(
   return borders;
 }
 
-/** Liegt der Punkt in der Fläche (Außenring und Löcher)? */
+/** Does the point lie within the area (outer ring and holes)? */
 const contains = (rings: readonly (readonly Point[])[], p: Point): boolean =>
   rings.reduce((odd, ring) => {
     ring.forEach((a, i) => {
@@ -104,10 +109,10 @@ const contains = (rings: readonly (readonly Point[])[], p: Point): boolean =>
   }, false);
 
 /**
- * Bestimmt das Land eines Punkts (`Country.id`), `null` fernab aller Länder. Die groben
- * Länderflächen allein ordnen Städte wie Passau oder Konstanz dem Nachbarland zu. Deshalb zählt
- * die Umgebung diesseits der genauen Grenzlinien: Das Land, das dort überwiegt, ist es.
- * Außerhalb des Rasters gibt es keine genauen Grenzen, dort genügen die groben Flächen.
+ * Determines the country of a point (`Country.id`), `null` far from all countries. The coarse country areas
+ * alone assign towns such as Passau or Konstanz to the neighbouring country. So the surroundings on this side
+ * of the exact border lines count: the country that prevails there is it. Outside the raster there are no
+ * exact borders, the coarse areas are enough there.
  */
 export function countryLookup(area: Area): (p: Point) => string | null {
   const { cols, rows, metersPerField, countries, borders } = area;
@@ -136,7 +141,7 @@ export function countryLookup(area: Area): (p: Point) => string | null {
         const q = { x: p.x + r * Math.cos(angle), y: p.y + r * Math.sin(angle) };
         if (near.some(([a, b]) => crosses(p, q, a, b))) break;
         const country = cells[cellAt(raster, q)] ?? -1;
-        // Weiter außen fällt die Ungenauigkeit der Flächen weniger ins Gewicht.
+        // Further out, the inaccuracy of the areas matters less.
         if (country >= 0) votes.set(country, (votes.get(country) ?? 0) + ring);
       }
     }

@@ -1,17 +1,19 @@
-/** Verbindet die Vorschau mit den Nachrichten eines Workers. Den Worker selbst startet `ui/live-worker.ts`. */
+/**
+ * Connects the preview with the messages of a worker. The worker itself is started by `ui/live-worker.ts`.
+ */
 import { serveFiles, type FilePort } from './files.ts';
 import { Preview, type CountryChoice, type LiveMessage, type PlanArea, type PreviewInput, type View } from './preview.ts';
 
 export type LiveRequest =
   | { type: 'show'; view: View }
-  /** Diese Blöcke (`blockKey`) wurden verworfen, ohne Angabe alle der Stufe. */
+  /** These blocks (`blockKey`) were discarded, without an argument all of the level. */
   | { type: 'forget'; lattice: string; blocks?: readonly string[] }
-  /** Welche Länder stehen für diesen Plan als Heimat zur Wahl? */
+  /** Which countries are available as home for this plan? */
   | { type: 'countries'; id: number; area: PlanArea }
-  /** Mit dem Anschluss, über den der Plan-Worker seine Dateien holt. */
+  /** With the connection over which the plan worker fetches its files. */
   | { type: 'files' };
 
-/** Antwort auf `countries` mit derselben Nummer; `null`, wenn sich die Länderflächen nicht laden ließen. */
+/** Answer to `countries` with the same number; `null` if the country areas could not be loaded. */
 export interface CountriesMessage {
   type: 'countries';
   id: number;

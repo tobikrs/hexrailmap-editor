@@ -1,10 +1,10 @@
-/** Nur Lateinisches: Die Druckschrift enthält zum Beispiel keine hebräischen Zeichen. */
+/** Latin only: the print font contains no Hebrew characters, for instance. */
 const LATIN = /^[\p{Script=Latin}\p{M}\d\s.,'’ʻʼ`()/&\u2010-\u2014-]+$/u;
 
-/** Reihenfolge der Namensfelder: deutsch, sonst in lateinischer Schrift. */
+/** Order of the name fields: German, otherwise in Latin script. */
 export const NAME_FIELDS = ['name:de', 'name_de', 'name:latin', 'name', 'name_en', 'name:en', 'name_int'];
 
-/** Deutscher oder lateinischer Name eines Kartenobjekts, `null` ohne lesbaren Namen. */
+/** German or Latin name of a map object, `null` without a readable name. */
 export function placeName(properties: Record<string, unknown>): string | null {
   for (const field of NAME_FIELDS) {
     const value = properties[field];
@@ -15,7 +15,10 @@ export function placeName(properties: Record<string, unknown>): string | null {
   return null;
 }
 
-/** „Leer (Ostfriesland)“ → „Leer“, „Bozen/Bolzano“ → „Bozen“, ohne Umschrift-Hochkommas am Rand. */
+/**
+ * “Leer (Ostfriesland)” → “Leer”, “Bozen/Bolzano” → “Bozen”, without transliteration apostrophes at the
+ * edges.
+ */
 function shorten(name: string): string {
   return name
     .replace(/\s*\([^)]*\)/g, '')
@@ -27,7 +30,7 @@ function shorten(name: string): string {
     .trim();
 }
 
-/** Seltene Zeichen ohne Glyphe in der Druckschrift: Grundbuchstabe statt Leerkästchen. */
+/** Rare characters without a glyph in the print font: base letter instead of an empty box. */
 function simplify(char: string): string {
   if (/[\u2010-\u2014]/.test(char)) return '-';
   if (char === 'ə') return 'e';

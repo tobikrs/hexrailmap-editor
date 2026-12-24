@@ -1,47 +1,50 @@
 /**
- * Flüsse nah herangezoomt, unter 9 km je Feld: Es zählt das Netz, nicht der einzelne Name. In der
- * Stadt wechselt ein Fluss oft den Namen (Trave, Stadttrave, Kanal-Trave; Elbe, Köhlbrand,
- * Süderelbe), und jedes Stück für sich wäre zu kurz.
+ * Rivers zoomed in close, below 9 km per field: what counts is the network, not the single name. In a city a
+ * river often changes its name (Trave, Stadttrave, Kanal-Trave; Elbe, Köhlbrand, Süderelbe), and each piece
+ * on its own would be too short.
  *
- * 1. Lücken: Bricht ein Fluss in den Daten ab und geht nah daneben unter demselben Namen weiter,
- *    wird die Lücke geschlossen. Endet er kurz vor Wasser, reicht er bis dorthin.
- * 2. Wasserflächen: Bricht ein Fluss ab, obwohl daneben Wasser liegt, das zu einem anderen Fluss
- *    führt, folgt er diesem Wasser. So schließt sich der Ring um die Lübecker Altstadt.
- * 3. Verbindungen: Kurze Flüsse und Kanäle bleiben, wenn sie zwei Flüsse oder Gewässer verbinden.
- *    Führen sie ins Leere, entfallen sie.
- * 4. Ringe um ein einzelnes Feld verlieren ihren unwichtigeren Bogen.
- * 5. Stummel: Sehr kurze Enden und Einzelstücke entfallen.
+ * 1. Gaps: if a river breaks off in the data and continues close by under the same name, the gap is closed.
+ *    If it ends just short of water, it reaches up to there.
+ * 2. Water areas: if a river breaks off although there is water next to it that leads to another river, it
+ *    follows this water. This closes the ring around the old town of Lübeck.
+ * 3. Connections: short rivers and canals stay if they connect two rivers or bodies of water. If they lead
+ *    into the void, they are dropped.
+ * 4. Rings around a single field lose their less important arc.
+ * 5. Stubs: very short ends and single pieces are dropped.
  *
- * Was in `given` steht, bleibt in jedem Fall: So kommt bei mehr als 100 % nur etwas dazu.
+ * What is in `given` stays in any case: that way, at more than 100 % things are only added.
  *
- * Gerechnet wird je Block mit einem Ring aus Nachbarblöcken. Ecken am Fensterrand gelten als verbunden.
+ * Computation is per block with a ring of neighbouring blocks. Vertices at the window edge count as
+ * connected.
  */
 import { distance, edgeBetween, edgeFields, edgeVertices, fieldEdge, HEX_MM, vertexFields, vertexNeighbors, vertexPoint, type EdgeKey, type VertexKey } from '../../core/hex.ts';
 import { cornersAlong } from '../generate/corners.ts';
 
-/** Größte Lücke im selben Fluss, in mm. */
+/** Largest gap in the same river, in mm. */
 const GAP = 2.5 * HEX_MM;
-/** So nah vor Wasser endet ein Fluss nicht. */
+/** A river does not end this close before water. */
 const SHORE = 1.3 * HEX_MM;
-/** Kürzere Seitenenden und Einzelstücke entfallen, in Kanten. */
+/** Shorter side ends and single pieces are dropped, in edges. */
 const STUB = 4;
 const PIECE = 7;
-/** So viel Wasser muss neben jeder Kante eines Wegs über Wasserflächen liegen, und so lang darf er sein, in Kanten. */
+/**
+ * This much water must lie next to every edge of a way across water areas, and this long it may be, in edges.
+ */
 const WET = 0.035;
 const DETOUR = 12;
-/** So weit wird gesucht, ob zwei Enden schon verbunden sind, in Kanten. */
+/** This far a search is made for whether two ends are already connected, in edges. */
 const LINKED = 14;
 
 export interface Course {
   name: string;
-  /** Lang genug, um für sich zu stehen. */
+  /** Long enough to stand on its own. */
   main: boolean;
   edges: readonly EdgeKey[];
 }
 type Field = { col: number; row: number };
 
 class Graph {
-  /** Höchstens drei Kanten je Ecke. */
+  /** At most three edges per vertex. */
   readonly at = new Map<VertexKey, EdgeKey[]>();
   add(edge: EdgeKey): void {
     for (const v of edgeVertices(edge)) {
@@ -65,7 +68,7 @@ const other = (edge: EdgeKey, v: VertexKey): VertexKey => {
   return a === v ? b : a;
 };
 
-/** Alle Ecken bis `steps` Kanten entfernt. */
+/** All vertices up to `steps` edges away. */
 function stepsFrom(start: VertexKey, steps: number): VertexKey[] {
   const seen = new Set([start]);
   let front = [start];
@@ -74,7 +77,7 @@ function stepsFrom(start: VertexKey, steps: number): VertexKey[] {
 }
 
 export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolean, isInside: (f: Field) => boolean, shareOf: (f: Field) => number, given: ReadonlySet<EdgeKey> = new Set()): Set<EdgeKey> {
-  /** Kante → gehört zu einem Fluss, der für sich steht. */
+  /** Edge → belongs to a river that stands on its own. */
   const kept = new Map<EdgeKey, boolean>();
   const graph = new Graph();
   const add = (edge: EdgeKey, main: boolean) => {
@@ -86,14 +89,14 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   for (const e of given) add(e, true);
 
   const fixed = new Map<VertexKey, boolean>();
-  /** Am Wasser oder am Fensterrand: Dort endet nichts. */
+  /** On water or at the window edge: nothing ends there. */
   const isFixed = (v: VertexKey): boolean => {
     let answer = fixed.get(v);
     if (answer === undefined) fixed.set(v, (answer = vertexFields(v).some((f) => isWet(f) || !isInside(f))));
     return answer;
   };
 
-  // 1. Lücken
+  // 1. Gaps
   const byName = new Map<string, { graph: Graph; main: boolean }>();
   for (const { name, main, edges } of courses) {
     if (!name) continue;
@@ -127,7 +130,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   }
   for (const [edge, main] of bridges) add(edge, main);
 
-  // 2. Wasserflächen
+  // 2. Water areas
   const routes: EdgeKey[][] = [];
   for (const end of [...graph.at.keys()].filter((v) => graph.degree(v) === 1 && !isFixed(v) && kept.get(graph.at.get(v)![0]!)).sort()) {
     const route = alongWater(end);
@@ -135,7 +138,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   }
   for (const route of routes) for (const edge of route) add(edge, true);
 
-  // 3. Verbindungen: lose Enden kurzer Läufe Kante für Kante zurücknehmen.
+  // 3. Connections: take back loose ends of short courses edge by edge.
   const loose = [...graph.at.keys()].filter((v) => graph.degree(v) === 1);
   for (const v of loose) {
     let at = v;
@@ -149,7 +152,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     }
   }
 
-  // 4. Ringe um ein Feld
+  // 4. Rings around one field
   const rings = new Map<number, Field & { corners: number }>();
   for (const v of graph.at.keys()) {
     if (graph.degree(v) < 2) continue;
@@ -163,10 +166,10 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   for (const { col, row } of [...rings.values()].filter(({ corners }) => corners === 6).sort((a, b) => a.row - b.row || a.col - b.col)) {
     const edges = [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d));
     if (!edges.every((e) => kept.has(e))) continue;
-    // Bögen zwischen den Ecken, an denen weitere Flüsse abgehen.
+    // Arcs between the vertices where further rivers branch off.
     const start = edges.findIndex((e, i) => edgeVertices(e).some((v) => edgeVertices(edges[(i + 5) % 6]!).includes(v) && graph.degree(v) > 2));
     const arcs: EdgeKey[][] = [];
-    // Ein Ring, der nur an einem Fluss hängt oder allein steht, entfällt ganz.
+    // A ring that hangs on only one river or stands alone is dropped entirely.
     if (start < 0) arcs.push(edges);
     else for (let i = 0; i < 6; i++) {
       const e = edges[(start + i) % 6]!;
@@ -182,7 +185,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     }
   }
 
-  // 5. Stummel
+  // 5. Stubs
   for (const v of [...graph.at.keys()].filter((k) => graph.degree(k) === 1 && !isFixed(k)).sort()) {
     const spur: EdgeKey[] = [];
     let at = v;
@@ -203,7 +206,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
   }
   return new Set(kept.keys());
 
-  /** Kürzester Weg über Kanten mit Wasser daneben zu einem anderen Fluss oder Gewässer. */
+  /** Shortest way over edges with water next to them to another river or body of water. */
   function alongWater(end: VertexKey): EdgeKey[] | null {
     let reached: ReadonlySet<VertexKey> | undefined;
     const best = new Map<VertexKey, { cost: number; path: EdgeKey[] }>([[end, { cost: 0, path: [] }]]);
@@ -227,7 +230,7 @@ export function riverNet(courses: readonly Course[], isWet: (f: Field) => boolea
     }
     return null;
   }
-  /** Alle Ecken, mit denen diese schon auf kurzem Weg verbunden ist. */
+  /** All vertices with which this one is already connected by a short way. */
   function around(own: Graph, from: VertexKey): Set<VertexKey> {
     const seen = new Set([from]);
     let front = [from];

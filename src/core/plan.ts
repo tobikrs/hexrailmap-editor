@@ -20,7 +20,7 @@ export const TERRAIN_NAMES: Record<Terrain, string> = {
   lake: 'See',
 };
 
-/** `dot`: Stadtpunkt, eine Stadt nur zur Orientierung. Er spielt nicht mit und hat nie eine Nummer. */
+/** `dot`: town dot, a town only for orientation. It does not take part in the game and never has a number. */
 export type PlaceKind = 'town' | 'special' | 'dot';
 
 export const PLACE_NAMES: Record<PlaceKind, string> = {
@@ -34,14 +34,14 @@ export interface Place {
   kind: PlaceKind;
   name: string;
   /**
-   * Aufsteigend, jede Nummer im Plan nur einmal je Art. Ort: bis zu drei der Würfelnummern, Sonderziel:
-   * höchstens eine aus 1–6 (S1–S6), Stadtpunkt: keine. Leer, wenn keine Nummer mehr frei war.
+   * Ascending, each number only once per kind in the plan. Place: up to three of the dice numbers, special
+   * destination: at most one of 1–6 (S1–S6), town dot: none. Empty if no number was free any more.
    */
   numbers: readonly number[];
   field: FieldKey;
 }
 
-/** Fähranleger auf einem Feld ohne Ort. */
+/** Ferry landing on a field without a place. */
 export interface Harbour {
   field: FieldKey;
   name?: string;
@@ -51,48 +51,48 @@ export interface Ferry {
   id: string;
   from: FieldKey;
   to: FieldKey;
-  /** Wasserfelder vom Anfang zum Ende. Leer heißt: keine Wasserverbindung, Fähre fehlerhaft. */
+  /** Water fields from start to end. Empty means: no water connection, ferry faulty. */
   path: FieldKey[];
 }
 
 export interface GeoReference {
-  /** Mittelpunkt des Plans in Grad. */
+  /** Centre of the plan in degrees. */
   lat: number;
   lon: number;
-  /** Kante-zu-Kante-Maß eines Feldes in der Natur. */
+  /** Edge-to-edge measure of a field in the real world. */
   metersPerField: number;
 }
 
 /**
- * Die Einstellungen, mit denen der Plan aus echter Landschaft entstand, damit man ihn später mit
- * denselben anpassen kann. Entspricht dem Teil von `GenerateOptions`, den die Oberfläche anbietet.
+ * The settings with which the plan was generated from real landscape, so that it can later be adjusted with
+ * the same ones. Corresponds to the part of `GenerateOptions` that the user interface offers.
  */
 export interface PlanSettings {
-  /** 0 = keine Hügel, 1 = üblich, 2 = viele. */
+  /** 0 = no hills, 1 = usual, 2 = many. */
   hillDensity: number;
-  /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
+  /** 0 = no rivers, 1 = usual, 2 = many. */
   riverDensity: number;
-  /** Gewünschte Zahl vergebener Nummern. */
+  /** Wanted count of assigned numbers. */
   numbers: number;
-  /** Weitere Städte als rote Punkte. */
+  /** Further towns as red dots. */
   dots: boolean;
-  /** Heimatländer (`Country.id`), `null`: kein Ausland. */
+  /** Home countries (`Country.id`), `null`: nothing abroad. */
   home: readonly string[] | null;
-  /** Wie Sonderziele an der Grenze heißen. */
+  /** How special destinations at the border are named. */
   neighbours: 'cities' | 'countries';
 }
 
-/** Ein Spielplan. Wird nie verändert; Befehle liefern einen neuen Plan. */
+/** A game plan. Is never changed; commands deliver a new plan. */
 export interface Plan {
   readonly title: string;
   readonly cols: number;
   readonly rows: number;
-  /** Zeilenweise, Index = `row * cols + col`. */
+  /** Row by row, index = `row * cols + col`. */
   readonly terrain: readonly Terrain[];
-  /** Von Hand oder vom Generator gesetztes Gelände am Kartenrand, siehe `rim.ts`. */
+  /** Terrain on the map rim set by hand or by the generator, see `rim.ts`. */
   readonly rim: ReadonlyMap<FieldKey, Terrain>;
   readonly rivers: ReadonlySet<EdgeKey>;
-  /** Grenzen auf Feldkanten, auch am Kartenrand. Das Netz führt nicht über sie, siehe `ferries.ts`. */
+  /** Borders on field edges, on the map rim too. The network does not lead across them, see `ferries.ts`. */
   readonly borders: ReadonlySet<EdgeKey>;
   readonly places: readonly Place[];
   readonly harbours: readonly Harbour[];
@@ -100,9 +100,9 @@ export interface Plan {
   /** Only set when the plan is not played with two six sided dice, see `diceOf`. */
   readonly dice?: Dice;
   readonly geo?: GeoReference;
-  /** Nur bei Plänen aus echter Landschaft, ältere haben keine. */
+  /** Only for plans from real landscape, older ones have none. */
   readonly settings?: PlanSettings;
-  /** Quellenangaben für Karte und Ausdruck, z. B. „© OpenStreetMap-Mitwirkende“. */
+  /** Source credits for map and printout, e.g. “© OpenStreetMap-Mitwirkende”. */
   readonly sources?: readonly string[];
 }
 
@@ -132,7 +132,7 @@ export function createPlan(
 export const isWater = (terrain: Terrain | undefined): boolean =>
   terrain === 'sea' || terrain === 'lake';
 
-/** Gelände eines Feldes, `undefined` außerhalb des Plans. */
+/** Terrain of a field, `undefined` outside the plan. */
 export function terrainAt(plan: Plan, col: number, row: number): Terrain | undefined {
   return inBoard(plan.cols, plan.rows, col, row) ? plan.terrain[row * plan.cols + col] : undefined;
 }
@@ -148,14 +148,14 @@ export function allFields(plan: Plan): Field[] {
   return plan.terrain.map((_, i) => ({ col: i % plan.cols, row: Math.floor(i / plan.cols) }));
 }
 
-/** Orte, Stadtpunkte, Häfen und Fähranleger liegen auf Flachland oder Hügeln. */
+/** Places, town dots, harbours and ferry landings lie on flat land or hills. */
 export const canBuildOn = (terrain: Terrain | undefined): boolean =>
   terrain === 'land' || terrain === 'hill';
 
-/** Orte und Sonderziele, ohne Stadtpunkte. */
+/** Places and special destinations, without town dots. */
 export const inGame = (place: Pick<Place, 'kind'>): boolean => place.kind !== 'dot';
 
-/** Flüsse liegen zwischen zwei Feldern des Plans, die beide kein Wasser sind. */
+/** Rivers lie between two fields of the plan that are both not water. */
 export function canCarryRiver(plan: Plan, edge: EdgeKey): boolean {
   return edgeFields(edge).every((f) => {
     const terrain = terrainAt(plan, f.col, f.row);
@@ -169,15 +169,15 @@ export const placeAt = (plan: Plan, field: FieldKey): Place | undefined =>
 /** The dice this plan is played with. */
 export const diceOf = (plan: Pick<Plan, 'dice'>): Dice => plan.dice ?? DEFAULT_DICE;
 
-/** Alle Nummern, die es in diesem Plan für diese Art gibt. */
+/** All numbers that exist in this plan for this kind. */
 export const numbersFor = (plan: Pick<Plan, 'dice'>, kind: PlaceKind): readonly number[] =>
   kind === 'special' ? SPECIAL_NUMBERS : kind === 'town' ? townNumbers(diceOf(plan)) : [];
 
-/** So viele Nummern darf ein Ort dieser Art höchstens haben. */
+/** The most numbers a place of this kind may have. */
 export const maxNumbers = (kind: PlaceKind): number =>
   kind === 'special' ? 1 : kind === 'town' ? MAX_TOWN_NUMBERS : 0;
 
-/** Vergebene Nummern einer Art mit ihrem Ort, aufsteigend. */
+/** Assigned numbers of a kind with their place, ascending. */
 export const numberOwners = (plan: Plan, kind: PlaceKind): Map<number, Place> =>
   new Map(
     plan.places
@@ -186,7 +186,7 @@ export const numberOwners = (plan: Plan, kind: PlaceKind): Map<number, Place> =>
       .sort(([a], [b]) => a - b),
   );
 
-/** Koordinate wie auf dem Original: Buchstabe der Zeile und Nummer der Spalte, z. B. „C5“. */
+/** Coordinate as on the original: letter of the row and number of the column, e.g. “C5”. */
 export function fieldName(field: FieldKey): string {
   const { col, row } = parseField(field);
   const letter = (n: number) => String.fromCharCode(65 + n);

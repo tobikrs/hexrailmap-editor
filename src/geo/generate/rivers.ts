@@ -1,7 +1,7 @@
 /**
- * Flussläufe auf das Kantennetz legen. Weit draußen kommen sie nach Rang aus der Liste großer
- * Flüsse und folgen der nächsten Feldecke; nah dran sucht der Generator für die Läufe aus den
- * Kartenkacheln den Weg, der dem echten Verlauf am nächsten kommt, ohne dass sie sich kreuzen.
+ * Lays river courses onto the edge network. Far out they come by rank from the list of large rivers and
+ * follow the nearest field vertex; close up, the generator searches for the courses from the map tiles the
+ * way that comes closest to the real course without them crossing.
  */
 import {
   distance,
@@ -26,21 +26,24 @@ import { cornersAlong } from './corners.ts';
 import { distanceToLine, lineLength, type Course } from './courses.ts';
 import { LAST_RANK, type LargeRivers } from './types.ts';
 
-/** Flusskanten je Landfeld bei normaler Flussdichte. */
+/** River edges per land field at normal river density. */
 const EDGES_PER_FIELD = 0.36;
-/** Kürzeste Flussstrecke im Plan, in Feldern. */
+/** Shortest river stretch in the plan, in fields. */
 const MIN_LENGTH = 3.5;
-/** Weiter als so viele Felder darf ein Lauf im Mittel nicht vom echten Fluss abweichen. */
+/** On average a course may not deviate from the real river by more than this many fields. */
 const MAX_DEVIATION = 0.75;
-/** So viele Felder vor einem Gewässer darf ein Lauf enden und trotzdem als Zufluss gelten. */
+/** A course may end this many fields short of a body of water and still count as a tributary. */
 const MOUTH_GAP = 1.2;
-/** So viele Kanten weit führt ein Fluss der Liste, der vor dem Meer endet, bis ans Wasser weiter: rund drei Felder. */
+/**
+ * A river from the list that ends short of the sea continues to the water for this many edges: around three
+ * fields.
+ */
 const MOUTH_STEPS = 6;
-/** So nah (in Feldern) verläuft ein Fluss der Liste neben demselben Fluss aus den Kacheln. */
+/** This close (in fields) a river from the list runs next to the same river from the tiles. */
 const SAME_RIVER = 0.75;
 const KIND_WEIGHT = { river: 1, canal: 0.45, stream: 0.5 } as const;
 
-/** Wo ein Flussabschnitt beginnt oder endet. */
+/** Where a river section starts or ends. */
 type End =
   | { type: 'free' }
   | { type: 'border' }
@@ -55,11 +58,11 @@ interface Section {
 
 export interface RiverResult {
   edges: Set<EdgeKey>;
-  /** Namen der übernommenen Flüsse. */
+  /** Names of the rivers taken over. */
   names: string[];
   /**
-   * Mündungen, die laut Daten im Ausschnitt am Wasser liegen, und wie viele davon es am Plan tun.
-   * Nur für Läufe aus den Kacheln.
+   * Mouths that according to the data lie on water within the excerpt, and how many of them do so on the
+   * plan. Only for courses from the tiles.
    */
   mouths: Mouths;
 }
@@ -67,7 +70,7 @@ export interface RiverResult {
 export interface Mouths {
   expected: number;
   reached: number;
-  /** Flüsse, deren Mündung nicht am Wasser liegt. */
+  /** Rivers whose mouth does not lie on water. */
   missed: string[];
 }
 
@@ -75,20 +78,20 @@ export interface RiverInput {
   board: Board;
   terrain: readonly Terrain[];
   courses: readonly Course[];
-  /** Große Flüsse nach Rang; `null`, wo nur `courses` gelten. */
+  /** Large rivers by rank; `null` where only `courses` apply. */
   large: LargeRivers | null;
-  /** Feststehende Kanten; dann wird nichts gewählt. */
+  /** Fixed edges; then nothing is chosen. */
   given?: Iterable<EdgeKey> | undefined;
   density: number;
-  /** Wasseranteil je Feld laut Daten. */
+  /** Water share per field according to the data. */
   waterShare: ArrayLike<number>;
-  /** Land je Feld; Flüsse folgen bevorzugt der Grenze, wo sie es in Wirklichkeit tun. */
+  /** Land per field; rivers preferably follow the border where they do so in reality. */
   country: readonly (string | null)[];
-  /** Liegt laut Daten höchstens `reach` Millimeter entfernt ein Meer oder See? */
+  /** Is there, according to the data, a sea or lake at most `reach` millimetres away? */
   nearWater: (p: Point, reach: number) => boolean;
 }
 
-/** Rang der Flussliste zu einer Flussdichte: Halbe oder doppelte Dichte verschiebt ihn um zwei Stufen. */
+/** Rank of the river list for a river density: half or double density shifts it by two steps. */
 export const shiftedRank = (rank: number, density: number): number => rank + Math.round(2 * Math.log2(density));
 
 export function layRivers(input: RiverInput): RiverResult {
@@ -121,7 +124,7 @@ export function layRivers(input: RiverInput): RiverResult {
       tried.add(course);
       if (course.name) result.names.push(course.name);
     }
-    // Mehr, als die Liste hergibt, kommt aus den Kacheln dazu.
+    // Whatever is needed beyond what the list provides comes from the tiles.
     budget = rank > LAST_RANK ? landFields * EDGES_PER_FIELD * (density - 1) : 0;
   }
 
@@ -129,7 +132,7 @@ export function layRivers(input: RiverInput): RiverResult {
     .map((course) => {
       const inside = course.points.filter((p) => isLand(board, terrain, p));
       const length = (inside.length / course.points.length) * course.length;
-      // Fließt der Fluss über den Rand hinaus, ist er größer, als der Ausschnitt zeigt.
+      // If the river flows out beyond the edge, it is larger than the excerpt shows.
       const through = course.points.some((p) => indexAt(board, p) < 0) ? 1.25 : 1;
       const weight = KIND_WEIGHT[course.kind] * (course.intermittent ? 0.35 : 1);
       return { course, length, score: length * weight * through };
@@ -143,7 +146,7 @@ export function layRivers(input: RiverInput): RiverResult {
   const lay = (course: Course): void => {
     if (tried.has(course)) return;
     tried.add(course);
-    // Erst der Hauptfluss, dann der Nebenfluss: So findet die Mündung ihr Ziel.
+    // First the main river, then the tributary: this way the mouth finds its target.
     const receiver = receivers.get(course);
     if (receiver) lay(receiver);
     const laid = router.lay(course);
@@ -155,14 +158,14 @@ export function layRivers(input: RiverInput): RiverResult {
     if (budget <= 0) break;
     lay(course);
   }
-  // Ganz weit draußen haben Flüsse in den Kacheln keine Namen, in der Liste englische.
+  // Very far out, rivers have no names in the tiles, English ones in the list.
   if (large && result.names.length === 0) result.names = router.names;
   result.edges = large ? withoutStubs(router.edges) : router.edges;
   result.mouths = router.mouths;
   return result;
 }
 
-/** Einzelne Kanten zwischen zwei Gewässern sähen wie ein Versehen aus. */
+/** Single edges between two bodies of water would look like a mistake. */
 function withoutStubs(edges: ReadonlySet<EdgeKey>): Set<EdgeKey> {
   const ends = new Map<VertexKey, number>();
   for (const v of [...edges].flatMap(edgeVertices)) ends.set(v, (ends.get(v) ?? 0) + 1);
@@ -174,7 +177,7 @@ const isLand = (board: Board, terrain: readonly Terrain[], p: Point): boolean =>
   return field >= 0 && !isWater(terrain[field]!);
 };
 
-/** Fluss, in den dieser mündet. */
+/** River into which this one flows. */
 function receiverOf(course: Course, others: readonly Course[]): Course | null {
   const mouth = course.points.at(-1)!;
   let best: Course | null = null;
@@ -187,7 +190,7 @@ function receiverOf(course: Course, others: readonly Course[]): Course | null {
   return best;
 }
 
-/** Weg von der Mündung ans nächste Wasser, höchstens `MOUTH_STEPS` Kanten, sonst leer. */
+/** Way from the mouth to the nearest water, at most `MOUTH_STEPS` edges, otherwise empty. */
 export function wayToWater(
   mouth: VertexKey,
   isShore: (vertex: VertexKey) => boolean,
@@ -215,16 +218,16 @@ class Router {
   readonly mouths: Mouths = { expected: 0, reached: 0, missed: [] };
   readonly #input: RiverInput;
   readonly #net: EdgeNet;
-  /** Ecken am Wasser. */
+  /** Vertices on water. */
   readonly #shore = new Set<VertexKey>();
-  /** Ecken am Rand des Netzes: Dort verlässt ein Fluss den Plan. */
+  /** Vertices at the edge of the network: there a river leaves the plan. */
   readonly #border = new Set<VertexKey>();
-  /** Ecken der schon gelegten Flüsse, je Lauf. */
+  /** Vertices of the rivers already laid, per course. */
   readonly #used = new Map<VertexKey, Course>();
-  /** Offene Enden, an die ein anderer Fluss anschließen darf. */
+  /** Open ends to which another river may connect. */
   readonly #open = new Set<VertexKey>();
   readonly #laid = new Set<Course>();
-  /** Wege der Flüsse aus der Liste, in Fließrichtung. */
+  /** Paths of the rivers from the list, in the direction of flow. */
   readonly #paths: VertexKey[][] = [];
 
   constructor(input: RiverInput) {
@@ -243,7 +246,7 @@ class Router {
     }
   }
 
-  /** Ob an dieser Kante ein Fluss liegen darf: zwischen zwei Landfeldern des Plans. */
+  /** Whether a river may lie on this edge: between two land fields of the plan. */
   carries(edge: EdgeKey): boolean {
     const [a, b] = edgeVertices(edge);
     return this.#net.get(a)?.includes(b) ?? false;
@@ -253,7 +256,9 @@ class Router {
     return [...new Set([...this.#used.values()].map((course) => course.name).filter(Boolean))];
   }
 
-  /** Legt einen Fluss der Liste. Er folgt der nächsten Ecke und hängt deshalb nicht vom Ausschnitt ab. */
+  /**
+   * Lays a river from the list. It follows the nearest vertex and therefore does not depend on the excerpt.
+   */
   follow(name: string, points: Point[]): Course {
     const course: Course = { name, kind: 'river', intermittent: false, points, length: lineLength(points) };
     const path = cornersAlong(points);
@@ -269,19 +274,19 @@ class Router {
   }
 
   /**
-   * In breiten Mündungstrichtern hört die Liste auf, etwa bei der Elbe in Hamburg. Endet ein Fluss
-   * kurz vor dem Wasser, geht er dorthin weiter, möglichst durch Felder, in denen der Trichter liegt.
+   * In wide estuaries the list stops, for instance with the Elbe in Hamburg. If a river ends just short of
+   * the water, it continues there, preferably through fields in which the estuary lies.
    */
   reachWater(): void {
     const { board, waterShare } = this.#input;
-    // Wo ein anderer Fluss beginnt oder durchläuft, ist keine Mündung.
+    // Where another river starts or passes through, there is no mouth.
     const passed = new Set(this.#paths.flatMap((path) => path.slice(0, -1)));
     for (const mouth of new Set(this.#paths.map((path) => path.at(-1)!))) {
       if (passed.has(mouth) || this.#shore.has(mouth) || !this.#net.has(mouth)) continue;
       const way = wayToWater(
         mouth,
         (v) => this.#shore.has(v),
-        // Nicht den eigenen Lauf zurück.
+        // Not back along its own course.
         (v) => (this.#net.get(v) ?? []).filter((n) => !this.edges.has(edgeBetween(v, n))),
         (f) => waterShare[f.row * board.cols + f.col]!,
       );
@@ -289,7 +294,7 @@ class Router {
     }
   }
 
-  /** Legt alle Abschnitte eines Laufs; Ergebnis ist die Zahl neuer Kanten. */
+  /** Lays all sections of a course; the result is the number of new edges. */
   lay(course: Course): number {
     const before = this.edges.size;
     for (const section of this.#sections(course)) {
@@ -305,7 +310,7 @@ class Router {
     return this.edges.size - before;
   }
 
-  /** Teilt den Lauf an Wasserfeldern und am Planrand. */
+  /** Splits the course at water fields and at the plan edge. */
   #sections(course: Course): Section[] {
     const { board, terrain, nearWater } = this.#input;
     const sections: Section[] = [];
@@ -319,7 +324,7 @@ class Router {
         points.push(p);
         if (i < course.points.length - 1) continue;
       }
-      // Manche Läufe enden in den Daten kurz vor dem Gewässer, in das sie münden.
+      // In the data, some courses end just short of the body of water they flow into.
       const end: End = outside
         ? { type: outside }
         : this.#endAt(course, p, nearWater(p, MOUTH_GAP * HEX_MM));
@@ -339,7 +344,7 @@ class Router {
       if (d < least) [best, least] = [other, d];
     }
     if (best) return { type: 'joins', course: best };
-    // Ein Teich, der auf dem Plan nicht vorkommt, ist keine Mündung.
+    // A pond that does not occur on the plan is not a mouth.
     return atWater && this.#targets({ type: 'water' }, p).size > 0
       ? { type: 'water' }
       : { type: 'free' };
@@ -364,7 +369,7 @@ class Router {
     return targets;
   }
 
-  /** Ergebnis: Endet der gelegte Abschnitt am Wasser? */
+  /** Result: does the laid section end on water? */
   #route(course: Course, section: Section): boolean {
     const { board, country } = this.#input;
     const { points } = section;
@@ -409,7 +414,7 @@ class Router {
         const d = deviation(a, b);
         let cost = 0.12 + 3 * d * d + (d > 1 ? 4 : 0);
         if (d < 0.6 && alongBorder(a, b)) cost *= 0.6;
-        // Ufer nur am Ende berühren, sonst sieht der Fluss unterbrochen aus.
+        // Touch the bank only at the end, otherwise the river looks interrupted.
         if (this.#shore.has(b) && !to.has(b)) cost += 0.8;
         if (this.#open.has(b)) cost *= 0.5;
         return cost;

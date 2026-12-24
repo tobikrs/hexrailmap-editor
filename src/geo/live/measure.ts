@@ -1,4 +1,4 @@
-/** Wasser und Höhen je Feld eines Blocks, gemessen an den Kartenkacheln. */
+/** Water and heights per field of a block, measured on the map tiles. */
 import { fieldAt, HEX_MM, HEX_RADIUS, type Point } from '../../core/hex.ts';
 import { reliefOf, type FieldRelief } from '../generate/hills.ts';
 import { CELL, fillRings, LAKE, LAND, MARGIN, OCEAN, RIVER } from '../generate/raster.ts';
@@ -7,17 +7,17 @@ import { toWorld } from '../mercator.ts';
 import { BLOCK, BLOCK_FIELDS, BLOCK_HEIGHT, BLOCK_WIDTH, type BlockId, type Lattice } from './grid.ts';
 import { TILE_UNITS, type PlacedTile } from './map-tile.ts';
 
-/** Nummer des Felds unter einem Punkt des Blocks 0,0; -1 außerhalb. */
+/** Number of the field under a point of block 0,0; -1 outside. */
 export const inBlock = (p: Point): number => {
   const { col, row } = fieldAt(p);
   return col >= 0 && row >= 0 && col < BLOCK && row < BLOCK ? row * BLOCK + col : -1;
 };
 
-/** Raster im halben Maßstab: rund 87 Zellen je Feld statt 350, das reicht für „mehr als die Hälfte“. */
+/** Raster at half scale: around 87 cells per field instead of 350, which is enough for “more than half”. */
 const SCALE = 2;
 const SIZE = { x: (BLOCK_WIDTH + HEX_MM) / SCALE, y: (BLOCK_HEIGHT + HEX_MM) / SCALE };
 const GRID = { width: Math.ceil((SIZE.x + 2 * MARGIN) / CELL), height: Math.ceil((SIZE.y + 2 * MARGIN) / CELL) };
-/** Rasterzellen, die in einem Feld des Blocks liegen. */
+/** Raster cells that lie in a field of the block. */
 const CELLS: { cell: number; field: number }[] = [];
 for (let cell = 0; cell < GRID.width * GRID.height; cell++) {
   const field = inBlock({
@@ -27,7 +27,7 @@ for (let cell = 0; cell < GRID.width * GRID.height; cell++) {
   if (field >= 0) CELLS.push({ cell, field });
 }
 
-/** Anteile je Feld eines Blocks, 0..1. */
+/** Shares per field of a block, 0..1. */
 export interface WaterShares {
   [LAND]: Float64Array;
   [OCEAN]: Float64Array;
@@ -38,7 +38,7 @@ export interface WaterShares {
 export function waterShares(lattice: Lattice, block: BlockId, tiles: readonly PlacedTile[]): WaterShares {
   const cells = new Uint8Array(GRID.width * GRID.height);
   const corner = toWorld(lattice, { x: block.x * BLOCK_WIDTH, y: block.y * BLOCK_HEIGHT });
-  // Meer vor See vor Fluss: Wo sich Flächen überlagern, gewinnt die erste Art.
+  // Sea before lake before river: where areas overlap, the first kind wins.
   for (const [kind, code] of [['river', RIVER], ['lake', LAKE], ['ocean', OCEAN]] as const) {
     for (const { id, tile } of tiles) {
       const size = 2 ** -id.z;
@@ -73,7 +73,7 @@ export function waterShares(lattice: Lattice, block: BlockId, tiles: readonly Pl
   return shares;
 }
 
-/** Messpunkte für Höhen, 1,2 mm auseinander: rund 87 je Feld. */
+/** Sample points for heights, 1.2 mm apart: around 87 per field. */
 const STEP = 1.2;
 const SAMPLES: (Point & { field: number })[] = [];
 for (let y = STEP / 2; y < BLOCK_HEIGHT + HEX_RADIUS / 2; y += STEP) {
@@ -83,7 +83,10 @@ for (let y = STEP / 2; y < BLOCK_HEIGHT + HEX_RADIUS / 2; y += STEP) {
   }
 }
 
-/** Höhen je Feld eines Blocks. `tileAt` liefert die Meter einer Höhenkachel oder `null`, wenn es sie nicht gibt. */
+/**
+ * Heights per field of a block. `tileAt` delivers the metres of an elevation tile, or `null` if there is
+ * none.
+ */
 export function blockRelief(
   { origin, worldPerMm }: Lattice,
   block: BlockId,

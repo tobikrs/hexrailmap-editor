@@ -8,8 +8,8 @@ interface Step {
 }
 
 /**
- * Verlauf mit Rückgängig und Wiederholen. Pläne sind unveränderlich und teilen sich Daten,
- * darum genügt es, je Schritt den Plan davor und danach zu merken.
+ * History with undo and redo. Plans are immutable and share data, so it is enough to remember the plan before
+ * and after each step.
  */
 export class History {
   #plan: Plan;
@@ -36,7 +36,7 @@ export class History {
     return this.#stroke !== null;
   }
 
-  /** Führt einen Befehl aus. `false`, wenn sich nichts geändert hat. Im Strich zählt er zum Strich. */
+  /** Executes a command. `false` if nothing has changed. During a stroke it counts towards the stroke. */
   run(command: Command): boolean {
     const before = this.#plan;
     const after = command.apply(before);
@@ -46,13 +46,13 @@ export class History {
     return true;
   }
 
-  /** Alles bis `endStroke` wird ein einziger Rückgängig-Schritt. */
+  /** Everything up to `endStroke` becomes a single undo step. */
   beginStroke(label: string): void {
     this.endStroke();
     this.#stroke = { label, before: this.#plan };
   }
 
-  /** Setzt den laufenden Strich neu: Befehl auf den Stand vor dem Strich anwenden. */
+  /** Sets the running stroke anew: applies the command to the state before the stroke. */
   redraw(command: Command): void {
     if (this.#stroke) this.#plan = command.apply(this.#stroke.before);
   }
@@ -63,7 +63,7 @@ export class History {
     if (stroke && stroke.before !== this.#plan) this.#record({ ...stroke, after: this.#plan });
   }
 
-  /** Beendet den Strich ohne Rückgängig-Schritt, z. B. beim Wiederherstellen nach dem Start. */
+  /** Ends the stroke without an undo step, e.g. when restoring after startup. */
   commitSilently(): void {
     this.#stroke = null;
   }

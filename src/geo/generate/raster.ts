@@ -1,10 +1,10 @@
-/** Feines Raster unter dem Plan: Hier werden Flächenanteile, Inseln und Höhen je Feld gezählt. */
+/** Fine raster under the plan: area shares, islands and heights per field are counted here. */
 import { boardSize, fieldAt, inBoard, type Field, type Point } from '../../core/hex.ts';
 import type { Country, ElevationGrid, WaterShape } from './types.ts';
 
-/** Kantenlänge einer Rasterzelle in mm; ein Feld hat rund 350 Zellen. */
+/** Edge length of a raster cell in mm; a field has around 350 cells. */
 export const CELL = 0.6;
-/** Rand um den Plan, damit Küsten am Planrand ihren Zusammenhang behalten. */
+/** Margin around the plan, so that coasts at the plan edge stay connected. */
 export const MARGIN = 12;
 export const CELLS_PER_FIELD = (12 * 12 * (Math.sqrt(3) / 2)) / (CELL * CELL);
 
@@ -17,9 +17,9 @@ const CODES = { ocean: OCEAN, lake: LAKE, river: RIVER } as const;
 export interface Raster {
   width: number;
   height: number;
-  /** Feldindex je Zelle, -1 außerhalb des Plans. */
+  /** Field index per cell, -1 outside the plan. */
   field: Int32Array;
-  /** LAND, OCEAN, LAKE oder RIVER je Zelle. */
+  /** LAND, OCEAN, LAKE or RIVER per cell. */
   water: Uint8Array;
 }
 
@@ -28,7 +28,7 @@ export const cellCenter = (raster: Raster, index: number): Point => ({
   y: (Math.floor(index / raster.width) + 0.5) * CELL - MARGIN,
 });
 
-/** Zelle unter einem Punkt, -1 außerhalb des Rasters. */
+/** Cell under a point, -1 outside the raster. */
 export function cellAt(raster: Pick<Raster, 'width' | 'height'>, p: Point): number {
   const x = Math.floor((p.x + MARGIN) / CELL);
   const y = Math.floor((p.y + MARGIN) / CELL);
@@ -43,7 +43,7 @@ export function rasterSize(cols: number, rows: number): { width: number; height:
   };
 }
 
-/** Raster ohne Wasser, nur mit der Zuordnung zu den Feldern. */
+/** Raster without water, only with the assignment to the fields. */
 function emptyRaster(cols: number, rows: number): Raster {
   const size = boardSize(cols, rows);
   const { width, height } = rasterSize(cols, rows);
@@ -62,7 +62,7 @@ function emptyRaster(cols: number, rows: number): Raster {
   return raster;
 }
 
-/** Raster, dessen Wasser genau aus ganzen Feldern besteht. `waterAt` wird auch neben dem Plan gefragt. */
+/** Raster whose water consists of exactly whole fields. `waterAt` is also asked next to the plan. */
 export function rasterOfFields(cols: number, rows: number, waterAt: (field: Field) => number): Raster {
   const raster = emptyRaster(cols, rows);
   for (let i = 0; i < raster.water.length; i++) raster.water[i] = waterAt(fieldAt(cellCenter(raster, i)));
@@ -71,7 +71,7 @@ export function rasterOfFields(cols: number, rows: number, waterAt: (field: Fiel
 
 export function buildRaster(cols: number, rows: number, shapes: readonly WaterShape[]): Raster {
   const raster = emptyRaster(cols, rows);
-  // Meer vor See vor Fluss: Wo sich Flächen überlagern, gewinnt die erste Art.
+  // Sea before lake before river: where areas overlap, the first kind wins.
   for (const kind of ['river', 'lake', 'ocean'] as const) {
     for (const shape of shapes) {
       if (shape.kind !== kind) continue;
@@ -86,7 +86,7 @@ export function buildRaster(cols: number, rows: number, shapes: readonly WaterSh
   return raster;
 }
 
-/** Ruft `paint` für jede Zelle auf, deren Mitte in der Fläche liegt (Gerade-ungerade-Regel). */
+/** Calls `paint` for every cell whose centre lies in the area (even-odd rule). */
 export function fillRings(
   raster: Pick<Raster, 'width' | 'height'>,
   rings: readonly (readonly Point[])[],
@@ -110,7 +110,7 @@ export function fillRings(
       const b = ring[(i + 1) % ring.length]!;
       if (a.y === b.y) continue;
       const [upper, lower] = a.y < b.y ? [a, b] : [b, a];
-      // Halboffen: Eine Ecke auf der Zeilenmitte zählt nur einmal.
+      // Half-open: a vertex on the row centre counts only once.
       const from = Math.max(first, Math.ceil((upper.y + MARGIN) / CELL - 0.5));
       const to = Math.min(last, Math.ceil((lower.y + MARGIN) / CELL - 0.5) - 1);
       for (let row = from; row <= to; row++) {
@@ -136,13 +136,13 @@ export function fillRings(
 }
 
 export interface Components {
-  /** Nummer der zusammenhängenden Fläche je Zelle, -1 für nicht gewählte Zellen. */
+  /** Number of the connected area per cell, -1 for cells not selected. */
   of: Int32Array;
-  /** Fläche je Nummer in Feldern. */
+  /** Area per number in fields. */
   area: number[];
 }
 
-/** Zusammenhängende Flächen aus Zellen, für die `include` wahr ist. */
+/** Connected areas of cells for which `include` is true. */
 export function components(raster: Raster, include: (cell: number) => boolean): Components {
   const { width, height } = raster;
   const of = new Int32Array(width * height).fill(-1);
@@ -174,7 +174,7 @@ export function components(raster: Raster, include: (cell: number) => boolean): 
   return { of, area };
 }
 
-/** Anteile je Feld: `result[feld]` ordnet jedem Wert seinen Anteil an den Zellen des Feldes zu. */
+/** Shares per field: `result[field]` maps each value to its share of the cells of the field. */
 export function sharesByField(
   raster: Raster,
   fields: number,
@@ -196,7 +196,7 @@ export function sharesByField(
   return result;
 }
 
-/** Höhe an einem Punkt, linear gemittelt; `NaN` ohne Daten. */
+/** Height at a point, linearly averaged; `NaN` without data. */
 export function elevationAt(grid: ElevationGrid, p: Point): number {
   const x = Math.max(0, Math.min(grid.width - 1.001, (p.x - grid.left) / grid.step));
   const y = Math.max(0, Math.min(grid.height - 1.001, (p.y - grid.top) / grid.step));
@@ -208,7 +208,7 @@ export function elevationAt(grid: ElevationGrid, p: Point): number {
   );
 }
 
-/** Nummer des Landes je Zelle, -1 ohne Land. */
+/** Number of the country per cell, -1 without a country. */
 export function countryCells(
   raster: Pick<Raster, 'width' | 'height'>,
   countries: readonly Country[],

@@ -1,4 +1,4 @@
-/** Ländergrenzen aus Natural Earth (Paket `world-atlas`) in Planmillimetern. */
+/** Country borders from Natural Earth (package `world-atlas`) in plan millimetres. */
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { fieldKey, inBoard, type FieldKey, type Point } from '../core/hex.ts';
 import { inRim } from '../core/rim.ts';
@@ -10,7 +10,7 @@ import { frameRect, projectionOf, toMm, type Frame, type Projection } from './me
 
 export type WorldAtlas = Topology<{ countries: GeometryCollection<{ name: string }> }>;
 
-/** ISO-Ziffern zu ISO-Buchstaben; die deutschen Namen liefert `Intl.DisplayNames`. */
+/** ISO digits to ISO letters; `Intl.DisplayNames` delivers the German names. */
 const ALPHA2 = new Map(
   (
     '004AF 008AL 010AQ 012DZ 016AS 020AD 024AO 028AG 031AZ 032AR 036AU 040AT 044BS 048BH 050BD 051AM ' +
@@ -32,7 +32,7 @@ const ALPHA2 = new Map(
     .split(' ')
     .map((entry) => [entry.slice(0, 3), entry.slice(3)] as const),
 );
-/** Gebiete ohne ISO-Ziffern in den Daten. */
+/** Territories without ISO digits in the data. */
 const OTHER_NAMES: Record<string, string> = {
   Kosovo: 'Kosovo',
   'N. Cyprus': 'Nordzypern',
@@ -46,12 +46,12 @@ function germanName(id: string, name: string): string {
   return (code && display.of(code)) || OTHER_NAMES[name] || name;
 }
 
-/** Anzeigename eines Landes aus den Länderflächen. */
+/** Display name of a country from the country areas. */
 export const countryName = ({ id, name }: Lands['countries'][number]): string => germanName(id, name);
 
 /**
- * Länder, deren Fläche den Planausschnitt berührt, dazu ohne Fläche die, zu denen sonst Felder vor
- * einer Küste gehören. Zeigt den faktischen Stand laut Natural Earth.
+ * Countries whose area touches the plan excerpt, plus without an area those to which fields off a coast would
+ * otherwise belong. Shows the de facto state according to Natural Earth.
  */
 export function countriesIn(lands: Lands, frame: Frame): Country[] {
   const projection = projectionOf(frame);
@@ -67,9 +67,9 @@ export function countriesIn(lands: Lands, frame: Frame): Country[] {
   for (const country of lands.countries) {
     const polygons: Point[][][] = [];
     for (const area of country.areas.map((i) => lands.areas[i]!)) {
-      // Jenseits der Datumsgrenze: auf die Seite des Plans holen.
+      // Beyond the date line: bring over to the side of the plan.
       const shift = Math.round(middle - (area.left + area.right) / 2);
-      // Auch Flächen im Rand des Rasters behalten: Dort schließen Nachbarländer an.
+      // Also keep areas in the rim of the raster: neighbouring countries connect there.
       const beside = area.right + shift < rect.left - margin || area.left + shift > rect.right + margin;
       if (beside || area.bottom < rect.top - margin || area.top > rect.bottom + margin) continue;
       polygons.push(area.rings.map((ring) => pointsOf(ring, projection, shift)));
@@ -81,7 +81,7 @@ export function countriesIn(lands: Lands, frame: Frame): Country[] {
       });
     }
     const own = fields.get(country.id) ?? [];
-    // Teilen sich zwei Gebiete die Kennung, stehen die Felder nur beim ersten.
+    // If two territories share the identifier, the fields are listed only with the first.
     fields.delete(country.id);
     if (!present && own.length === 0) continue;
     result.push({ id: country.id, name: countryName(country), polygons: present ? polygons : [], fields: own });
@@ -89,7 +89,7 @@ export function countriesIn(lands: Lands, frame: Frame): Country[] {
   return result.sort((x, y) => x.name.localeCompare(y.name, 'de'));
 }
 
-/** Alle Felder des Plans samt Kartenrand nach ihrem Land. */
+/** All fields of the plan including the map rim by their country. */
 function fieldsByCountry(lands: Lands, frame: Frame): Map<string, FieldKey[]> {
   const map = new CountryMap(projectionOf(frame), lands);
   const fields = new Map<string, FieldKey[]>();

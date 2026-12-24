@@ -1,4 +1,4 @@
-/** Höhenkacheln (Terrarium) zu einem Gitter in Planmillimetern zusammensetzen. Ohne Netz und Browser. */
+/** Assembles elevation tiles (Terrarium) into a grid in plan millimetres. Without network or browser. */
 import type { ElevationGrid } from './generate/types.ts';
 import { toMm, type Projection } from './mercator.ts';
 import type { TileId } from './tiles.ts';
@@ -6,11 +6,11 @@ import type { TileId } from './tiles.ts';
 export const ELEVATION_TILE = 256;
 
 export interface ElevationTile extends TileId {
-  /** Bildpunkte als RGBA, 256 × 256. */
+  /** Pixels as RGBA, 256 × 256. */
   pixels: Uint8Array | Uint8ClampedArray;
 }
 
-/** Fehlende Kacheln bleiben `NaN`. */
+/** Missing tiles stay `NaN`. */
 export function elevationGrid(
   tiles: readonly ElevationTile[],
   projection: Projection,

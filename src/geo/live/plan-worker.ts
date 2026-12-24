@@ -1,7 +1,6 @@
 /**
- * Rechnet den fertigen Plan zu einem Ausschnitt der Vorschau, in einem eigenen Worker, damit das
- * Bild flüssig bleibt. Ein neuer Auftrag verwirft den vorigen. Den Worker selbst startet
- * `ui/plan-worker.ts`.
+ * Computes the finished plan for an excerpt of the preview, in a worker of its own, so that the picture stays
+ * smooth. A new job discards the previous one. The worker itself is started by `ui/plan-worker.ts`.
  */
 import type { Plan } from '../../core/plan.ts';
 import { countriesIn } from '../borders.ts';
@@ -20,11 +19,13 @@ export interface PlanResult {
 }
 
 export type PlanRequest =
-  /** Mit dem Anschluss zum Kachelspeicher der Vorschau; vor dem ersten Auftrag. */
+  /** With the connection to the tile store of the preview; before the first job. */
   | { type: 'files' }
-  /** `options` müssen für Heimatland, Hügel und Flüsse dieselben sein wie in der `View`, aus der `part` stammt. */
+  /**
+   * `options` must be the same for home country, hills and rivers as in the `View` that `part` comes from.
+   */
   | { type: 'plan'; id: number; part: PlanPart; options: GenerateOptions; pxPerMm: number }
-  /** Den letzten Plan in neuer Größe zeichnen. */
+  /** Draw the last plan in a new size. */
   | { type: 'draw'; pxPerMm: number }
   | { type: 'stop' };
 
@@ -50,7 +51,7 @@ export async function makePlan(
   signal?.throwIfAborted();
   const { plan, notes, stats } = finishPlan(data, options, part, known);
   const { lat, lon, metersPerField } = frame;
-  // Die Hügel stammen aus den Höhen der Vorschau, auch wenn hier keine mehr geladen werden.
+  // The hills come from the heights of the preview, even if none are loaded here any more.
   const sources = planSources(frame, { elevation: true, borders: home !== null });
   return { plan: { ...plan, geo: { lat, lon, metersPerField }, sources, settings: planSettings(options) }, notes, stats };
 }
@@ -102,7 +103,7 @@ export function servePlans<Image>(port: PlanPort<Image>, input: PlanInput<Image>
       } catch (error) {
         if (current.signal.aborted) return;
         console.warn('Plan nicht berechnet', error);
-        // Die übrigen Anfragen dieses Auftrags braucht niemand mehr.
+        // Nobody needs the other requests of this job any more.
         current.abort();
         const message = error instanceof GeoLoadError ? error.message : 'Aus diesem Ausschnitt ließ sich kein Plan berechnen.';
         port.postMessage({ type: 'error', id, message });

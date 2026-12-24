@@ -1,7 +1,7 @@
 /**
- * Erzeugt aus Geodaten einen Spielplan. Reine Rechnung ohne Netz, Browser und Zufall:
- * Gleiche Daten und Einstellungen ergeben denselben Plan. Das Ausland ist hier eine Fläche und
- * wird erst im fertigen Plan zur Grenzlinie.
+ * Creates a game plan from geodata. Pure computation without network, browser or randomness: the same data
+ * and settings give the same plan. Abroad is an area here and only becomes a border line in the finished
+ * plan.
  */
 import { withAbroadAsBorders, type Ground } from '../../core/abroad.ts';
 import { replacePlan } from '../../core/commands.ts';
@@ -39,9 +39,9 @@ import { keepCoast, shapeCoast, type Coast, type CoastField } from './water.ts';
 export interface Stats {
   landFields: number;
   waterFields: number;
-  /** Anteil der Felder, deren Wasser oder Land der Mehrheit der echten Fläche entspricht; mit feststehender Küste 1. */
+  /** Share of fields whose water or land matches the majority of the real area; with a fixed coast 1. */
   coastMatch: number;
-  /** Anteil der Wasserfelder, die laut Daten mindestens zur Hälfte Wasser sind. */
+  /** Share of the water fields that according to the data are at least half water. */
   waterMatch: number;
   hillShare: number;
   hillGroups: number;
@@ -50,32 +50,34 @@ export interface Stats {
   riverEdges: number;
   mouths: Mouths;
   towns: number;
-  /** Vergebene Ortsnummern; mehr als `towns`, wenn Städte mehrere haben. */
+  /** Assigned place numbers; more than `towns` if towns have several. */
   numbers: number;
   specials: number;
-  /** Städte ohne Nummer. */
+  /** Towns without a number. */
   dots: number;
   ferries: number;
-  /** Orte, die weder über Land noch per Fähre erreichbar sind. */
+  /** Places that can be reached neither over land nor by ferry. */
   unreachable: number;
 }
 
 export interface Generated {
   plan: Plan;
   stats: Stats;
-  /** Hinweise für den Nutzer, etwa warum es weniger Orte sind. */
+  /** Notes for the user, such as why there are fewer places. */
   notes: string[];
 }
 
-/** Schon feststehende Teile, etwa aus einer Vorschau. Sie gelten unabhängig von den Reglern. */
+/** Parts already fixed, for instance from a preview. They apply independently of the sliders. */
 export interface Given {
-  /** Wasser und Land je Feld samt zwei Feldern Umkreis; die Gewässer der Kartendaten zählen dann nicht. */
+  /**
+   * Water and land per field including a margin of two fields; the waters of the map data then do not count.
+   */
   coast?: readonly CoastField[];
-  /** Breite Flüsse sind immer Binnenwasser. Sonst entscheidet der Ausschnitt, ob sie zum Meer gehören. */
+  /** Wide rivers are always inland water. Otherwise the excerpt decides whether they belong to the sea. */
   riversInland?: boolean;
-  /** Hügel je Feld; auf Wasser und im Ausland zählen sie nicht. */
+  /** Hills per field; on water and abroad they do not count. */
   hills?: readonly boolean[];
-  /** Flusskanten; am Wasser und außerhalb des Plans entfallen sie. */
+  /** River edges; at water and outside the plan they are dropped. */
   rivers?: Iterable<EdgeKey>;
 }
 
@@ -90,7 +92,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   const countryOf = new Map(data.countries.flatMap(({ id, fields }) => fields.map((field) => [field, id] as const)));
   const country = board.center.map((_, f) => countryOf.get(keyOf(board, f)) ?? null);
   const others = home === null ? [] : data.countries.filter(({ id }) => !home.includes(id));
-  /** Felder im Ausland samt Kartenrand, sofern sie Land sind. */
+  /** Fields abroad including the map rim, provided they are land. */
   const abroad: ReadonlySet<FieldKey> = new Set(others.flatMap(({ fields }) => fields));
   const isAbroad = (f: number) => abroad.has(keyOf(board, f));
   const domestic = domesticSettlements(data, data.settlements, home);
@@ -105,7 +107,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   const terrain = coast.terrain.map((t, f): Terrain =>
     isWater(t) ? t : hills.has(f) && !isAbroad(f) ? 'hill' : 'land',
   );
-  /** Landfeld im Ausland: dort wird nicht gespielt. */
+  /** Land field abroad: there is no play there. */
   const foreign = (f: number) => !isWater(terrain[f]) && isAbroad(f);
   const ground = terrain.map((t, f): Ground => (foreign(f) ? 'abroad' : t));
 
@@ -166,7 +168,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
     metersPerField,
   );
   const isShore = (f: number) => board.near[f]!.some((n) => isWater(terrain[n]));
-  // Eine Fähre soll auf der Insel auch einen Ort erreichen.
+  // A ferry should also reach a place on the island.
   const { of: massOf } = groupFields(board, buildable);
   const mainland = largest(massOf);
   const islanders = new Map<number, Spot>();
@@ -182,7 +184,8 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   if (options.specials) {
     const atReach = (f: number) => reachable.has(f);
     if (home !== null) {
-      // Mit Heimatland führen die Sonderziele in die Nachbarländer, je eines an der Grenze.
+      // With a home country, the special destinations lead into the neighbouring countries, one at each
+      // border.
       const borders = borderFields(board, data.countries, home, atReach, foreign, country);
       const cities =
         options.neighbours === 'cities' ? mainCities(data, data.settlements, borders.keys()) : null;
@@ -199,7 +202,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   let towns = share(specials);
   if (options.specials) {
     specials = addSpecials(board, specials, spots, towns, isShore, SPECIAL_NUMBERS.length);
-    // Ersatz sind Grenz- und Hafenorte mit einer Nummer, aber nur ohne Verlust an Nummern.
+    // The substitute is border and harbour places with a number, but only without losing numbers.
     const isRim = (f: number) =>
       isShore(f) || board.near[f]!.length < 6 || board.near[f]!.some(foreign);
     const before = total(towns);
@@ -218,7 +221,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
   plan = { ...plan, places: numberPlaces(places, (place) => counts.get(place)!, dice) };
   // Counted on the plan: regions of 4, 8 or 10 cannot take every mix of cities.
   const numbers = plan.places.reduce((sum, p) => sum + (p.kind === 'town' ? p.numbers.length : 0), 0);
-  // Dieselben Regeln wie im Editor, etwa Häfen an Fährenden ohne Ort.
+  // The same rules as in the editor, such as harbours at ferry ends without a place.
   plan = replacePlan(plan).apply(plan);
 
   if (numbers < wanted) {
@@ -263,7 +266,7 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
     },
   };
 
-  /** Städte neben den Orten. Fremde liegen im Ausland, heimische diesseits der Grenze. */
+  /** Towns besides the places. Foreign ones lie abroad, domestic ones on this side of the border. */
   function pickDots(): Special[] {
     const native = new Set(domestic);
     const others = data.settlements.filter((s) => !native.has(s));
@@ -279,17 +282,17 @@ export function generatePlan(data: GeoData, options: GenerateOptions, given: Giv
     );
   }
 
-  /** Alle Felder, die über Land und Fähren mit der größten Landmasse verbunden sind. */
+  /** All fields connected with the largest landmass over land and ferries. */
   function reachableFields(p: Plan): Set<number> {
     const { masses, joined } = landAreas(p);
-    // Die Grenze trennt ganze Landmassen ab: Jede liegt entweder daheim oder im Ausland.
+    // The border cuts off whole landmasses: each lies either at home or abroad.
     const size = (m: readonly number[]) => (foreign(m[0]!) ? 0 : m.length);
     const main = masses.reduce((best, m, i) => (size(m) > size(masses[best]!) ? i : best), 0);
     return new Set(masses.flatMap((m, i) => (joined[i] === joined[main] ? m.filter((f) => !foreign(f)) : [])));
   }
 }
 
-/** Küste aus den Gewässern der Kartendaten. */
+/** Coast from the waters of the map data. */
 function coastOf(board: Board, data: GeoData, riversInland = false): { raster: Raster; coast: Coast } {
   const raster = buildRaster(board.cols, board.rows, data.water);
   const inhabited = data.settlements
@@ -299,7 +302,7 @@ function coastOf(board: Board, data: GeoData, riversInland = false): { raster: R
   return { raster, coast: shapeCoast(board, raster, inhabited, riversInland) };
 }
 
-/** Häufigste Gruppennummer. */
+/** Most frequent group number. */
 function largest(groups: Int32Array): number {
   const count = new Map<number, number>();
   for (const g of groups) if (g >= 0) count.set(g, (count.get(g) ?? 0) + 1);

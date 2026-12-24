@@ -1,4 +1,4 @@
-/** Lädt alle Kartendaten für einen Ausschnitt. Netz und Bilddekodierung kommen von außen. */
+/** Loads all map data for an excerpt. Network and image decoding come from outside. */
 import { boardSize, type Point } from '../core/hex.ts';
 import { elevationGrid, ELEVATION_TILE } from './elevation.ts';
 import { domesticSettlements } from './generate/countries.ts';
@@ -21,35 +21,35 @@ export const ELEVATION_URL =
   'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 
 const MAX_TILE_ZOOM = 14;
-/** So viele Felder zeigt eine Kachel der Hauptzoomstufe ungefähr in der Breite. */
+/** A tile of the main zoom level shows roughly this many fields across. */
 const FIELDS_PER_TILE = 8;
-/** Höhenpunkte je Feldbreite. */
+/** Elevation points per field width. */
 const ELEVATION_SAMPLES = 12;
 const PARALLEL_REQUESTS = 6;
-/** Weniger mögliche Orte im Ausschnitt: feinere Zoomstufe nachladen. */
+/** Fewer possible places in the excerpt: load a finer zoom level too. */
 const MIN_CANDIDATES = 60;
-/** Rand in mm, damit Küsten und Flüsse am Planrand vollständig sind. */
+/** Margin in mm, so that coasts and rivers at the plan edge are complete. */
 const MARGIN = 14;
 
 export interface Services {
-  /** Inhalt einer Adresse; `null`, wenn es sie nicht gibt (404). Wirft bei Netzfehlern. */
+  /** Content of an address; `null` if it does not exist (404). Throws on network errors. */
   get(url: string, signal?: AbortSignal): Promise<Uint8Array | null>;
-  /** RGBA-Bildpunkte eines PNG. */
+  /** RGBA pixels of a PNG. */
   decodePng(bytes: Uint8Array): Promise<Uint8Array | Uint8ClampedArray>;
 }
 
 export interface LoadOptions {
   signal?: AbortSignal;
   countries?: readonly Country[];
-  /** Heimatländer (`Country.id`), falls das Ausland abgegrenzt wird. */
+  /** Home countries (`Country.id`), if abroad is to be delimited. */
   home?: readonly string[] | null;
-  /** `false`: ohne Höhen, wenn die Hügel schon feststehen. */
+  /** `false`: without heights, when the hills are already fixed. */
   heights?: boolean;
-  /** So viele feinere Stufen lädt die Suche nach Orten höchstens; jede hat rund viermal so viele Kacheln. */
+  /** The search for places loads at most this many finer levels; each has around four times as many tiles. */
   finerLevels?: number;
 }
 
-/** Fehler mit einer Meldung für den Nutzer. */
+/** Error with a message for the user. */
 export class GeoLoadError extends Error {}
 
 const clampZoom = (z: number, min: number, max: number) => Math.max(min, Math.min(max, z));
@@ -90,7 +90,8 @@ export async function loadGeoData(
   const template = await tileTemplate(services, signal);
 
   const mainTiles = tilesIn(near, zoom);
-  // Gröbere Stufen zeigen, welche Orte wichtig sind, die gröbste auch die Umgebung für Sonderziele.
+  // Coarser levels show which places are important, the coarsest also the surroundings for special
+  // destinations.
   const middleTiles = tilesIn(near, zoom - 1);
   const wideZoom = Math.max(3, zoom - 3);
   const size = boardSize(frame.cols, frame.rows);
@@ -110,7 +111,7 @@ export async function loadGeoData(
         const bytes = await request(services, tileUrl(ELEVATION_URL, tile), signal);
         return bytes && { ...tile, pixels: await services.decodePng(bytes) };
       } catch (error) {
-        // Ohne Höhen gibt es immer noch einen brauchbaren Plan, nur ohne Hügel.
+        // Without heights there is still a usable plan, just without hills.
         if (signal?.aborted) throw error;
         return null;
       }
@@ -143,8 +144,8 @@ export async function loadGeoData(
 }
 
 /**
- * Lädt Orte aus feineren Zoomstufen nach, bis genug zur Wahl stehen. Mit Heimatländern zählen nur
- * die dortigen Orte.
+ * Loads places from finer zoom levels until enough are available. With home countries, only the places there
+ * count.
  */
 async function addSettlements(
   frame: Frame,
@@ -181,7 +182,7 @@ async function addSettlements(
   return { ...data, settlements };
 }
 
-/** Der Teil des Rahmens, in dem die Heimatländer liegen; ohne Heimatländer der ganze. */
+/** The part of the frame in which the home countries lie; without home countries the whole. */
 function homeRect(frame: Frame, countries: readonly Country[], home: readonly string[] | null): Rect {
   const rect = frameRect(frame);
   if (home === null) return rect;
@@ -209,19 +210,19 @@ function homeRect(frame: Frame, countries: readonly Country[], home: readonly st
 const inside = (p: Point, size: { width: number; height: number }): boolean =>
   p.x >= 0 && p.y >= 0 && p.x <= size.width && p.y <= size.height;
 
-/** Die Kacheladresse enthält ein Datum und wechselt; deshalb steht sie nur im TileJSON. */
+/** The tile address contains a date and changes; that is why it is only in the TileJSON. */
 export async function tileTemplate(services: Services, signal?: AbortSignal): Promise<string> {
   const bytes = await request(services, TILEJSON_URL, signal);
   try {
     const template: unknown = JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array())).tiles[0];
     if (typeof template === 'string') return template;
   } catch {
-    // Unten gemeldet.
+    // Reported below.
   }
   throw new GeoLoadError('Der Kartendienst OpenFreeMap antwortet nicht wie erwartet. Bitte später erneut versuchen.');
 }
 
-/** Ein zweiter Versuch hilft bei kurzen Aussetzern. */
+/** A second attempt helps with short outages. */
 async function request(
   services: Services,
   url: string,

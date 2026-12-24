@@ -1,11 +1,11 @@
-/** Planraster mit Feldindex (`row * cols + col`) statt Schlüsseln, für schnelle Schleifen. */
+/** Plan grid with field index (`row * cols + col`) instead of keys, for fast loops. */
 import { fieldAt, fieldCenter, fieldKey, inBoard, neighbors, type Point } from '../../core/hex.ts';
 
 export interface Board {
   cols: number;
   rows: number;
   size: number;
-  /** Nachbarfelder innerhalb des Plans. */
+  /** Neighbouring fields inside the plan. */
   near: readonly (readonly number[])[];
   center: readonly Point[];
 }
@@ -29,13 +29,13 @@ export function createBoard(cols: number, rows: number): Board {
 export const keyOf = (board: Board, index: number): string =>
   fieldKey(index % board.cols, Math.floor(index / board.cols));
 
-/** Feld unter einem Punkt, -1 außerhalb des Plans. */
+/** Field under a point, -1 outside the plan. */
 export function indexAt(board: Board, p: Point): number {
   const { col, row } = fieldAt(p);
   return inBoard(board.cols, board.rows, col, row) ? row * board.cols + col : -1;
 }
 
-/** Zusammenhängende Gruppen gewählter Felder: Gruppennummer je Feld (-1 = nicht gewählt) und Listen. */
+/** Connected groups of selected fields: group number per field (-1 = not selected) and lists. */
 export function groupFields(
   board: Board,
   include: (field: number) => boolean,
@@ -58,7 +58,7 @@ export function groupFields(
   return { of, groups };
 }
 
-/** Schritte von einem Feld zu allen erreichbaren; `next` liefert die Nachbarn mit Kosten. */
+/** Steps from a field to all reachable ones; `next` delivers the neighbours with costs. */
 export function fieldDistances(
   board: Board,
   from: readonly number[],
@@ -66,7 +66,7 @@ export function fieldDistances(
   links: readonly { from: number; to: number; cost: number }[] = [],
 ): Float64Array {
   const distance = new Float64Array(board.size).fill(Infinity);
-  // Eimerweise Suche: Alle Kosten sind ganze Schritte.
+  // Bucket-wise search: all costs are whole steps.
   const buckets: number[][] = [[...from]];
   for (const f of from) distance[f] = 0;
   for (let d = 0; d < buckets.length; d++) {
@@ -85,7 +85,7 @@ export function fieldDistances(
         if (link.to === field) reach(link.from, cost);
       }
     }
-    // `??=` lässt Lücken entstehen; `length` zählt sie mit, der Zugriff oben fängt sie ab.
+    // `??=` leaves gaps; `length` counts them, the access above catches them.
   }
   return distance;
 }
