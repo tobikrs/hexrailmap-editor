@@ -142,7 +142,7 @@ test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async
   await fileMenu(page, 'Frühere Pläne');
   await page.getByRole('dialog').getByText('32 × 24').first().waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
 test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusammen', async () => {
