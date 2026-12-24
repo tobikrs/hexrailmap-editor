@@ -5,13 +5,13 @@ import type { IconName } from './Icon.svelte';
 import { BRUSH_SIZES, pickBrushSize, pickTerrain, type Shell } from './shell.ts';
 import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
-/** Ein Stichwort, das die Eingabezeile versteht. */
+/** A keyword that the input line understands. */
 export interface Command {
   id: string;
   label: string;
-  /** Weitere Wörter, unter denen es gefunden wird. */
+  /** Further words under which it is found. */
   words?: string;
-  /** Kleiner Zusatz rechts, etwa das Tastenkürzel. */
+  /** Small addition on the right, such as the keyboard shortcut. */
   note?: string;
   icon: IconName;
   group: 'Als Nächstes' | 'Werkzeuge' | 'Gelände' | 'Plan' | 'Ansicht' | 'Orte auf dem Plan' | 'Echte Karte';
@@ -25,7 +25,7 @@ const plain = (text: string): string =>
     .normalize('NFD')
     .replaceAll(/\p{Mark}/gu, '');
 
-/** Alles, was sich mit einem Stichwort auslösen lässt. */
+/** Everything that can be triggered with a keyword. */
 export function allCommands(shell: Shell): Command[] {
   const { editor, actions, fileEntries } = shell;
   const list: Command[] = [];
@@ -118,7 +118,7 @@ export function allCommands(shell: Shell): Command[] {
   return list;
 }
 
-/** Passende Stichwörter, beste zuerst; zuletzt immer die Suche auf der echten Karte. */
+/** Matching keywords, best first; last always the search on the real map. */
 export function findCommands(shell: Shell, query: string): Command[] {
   const wanted = plain(query.trim());
   const list = allCommands(shell);
@@ -162,7 +162,7 @@ export interface Suggestion {
   run: () => void;
 }
 
-/** Was beim Stand dieses Plans als Nächstes naheliegt, höchstens drei. */
+/** What suggests itself next in the state of this plan, at most three. */
 export function suggest(shell: Shell): Suggestion[] {
   const { editor, actions, findings } = shell;
   const { plan } = editor;

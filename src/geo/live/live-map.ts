@@ -1,7 +1,7 @@
 /**
- * Gelände, Flüsse und Grenzen einer Zoomstufe, gerechnet in Blöcken. Ein Block hängt nur von
- * Zoomstufe und Ort ab, nie vom Ausschnitt oder von der Reihenfolge: Beim Verschieben bleibt jedes
- * Feld, wie es ist. Fehlt für einen Block noch eine Kachel, auch weit nebenan, gibt es ihn noch nicht.
+ * Terrain, rivers and borders of one zoom level, computed in blocks. A block depends only on zoom level and
+ * location, never on the excerpt or the order: when panning, every field stays as it is. If a tile is still
+ * missing for a block, even far to the side, the block does not exist yet.
  */
 import {
   edgeBetween,
@@ -51,76 +51,82 @@ import { leastLength, RiverChoice } from './river-choice.ts';
 import { riverNet, type Course } from './river-net.ts';
 
 /**
- * Umkreis in Blöcken, dessen Höhen für die Hügel eines Blocks gleich mitgeladen werden. Gemessen
- * reichen 12 Felder, das sind 16. Fragt die Regel im Einzelfall weiter, lädt sie dort nach.
+ * Radius in blocks whose heights are loaded along for the hills of a block. As measured, 12 fields are
+ * enough, that is 16. If the rule asks further in individual cases, it loads them then.
  */
 export const HILL_RING = 2;
-/** Rand in Blöcken für das Flussnetz nah dran. Unter 100 % zählt die Länge der Flüsse, das lädt bei Bedarf nach. */
+/**
+ * Margin in blocks for the river network close up. Below 100 % the length of the rivers counts, which loads
+ * on demand.
+ */
 const RIVER_RING = 1;
-/** Kürzere Flüsse stehen nah dran nicht für sich, in Feldern. Doppelte Dichte viertelt das. */
+/** Shorter rivers do not stand on their own close up, in fields. Double density quarters this. */
 const MIN_RIVER = 9;
-/** Bis zu so vielen Feldern gilt ein See als eine Stelle: Ein Fluss vom See zum selben See verbindet nichts. */
+/**
+ * A lake of up to this many fields counts as one spot: a river from the lake to the same lake connects
+ * nothing.
+ */
 const MAX_LAKE = 40;
 const longEnough = (density: number): number => MIN_RIVER / density ** 2;
-/** Ab dieser Feldbreite in km liegt die Flussliste nah genug an den Kacheln, um Läufe zuzuordnen. */
+/** From this field width in km the river list is close enough to the tiles to match courses. */
 const LIST_FROM = 3;
 
-/** Woher die Kacheln kommen. `undefined` heißt: noch nicht da, ist jetzt angefordert. */
+/** Where the tiles come from. `undefined` means: not there yet, has now been requested. */
 export interface LiveTiles {
   map(id: TileId): MapTile | undefined;
-  /** Höhen in Metern, 256 × 256; `null`, wo es keine gibt. */
+  /** Heights in metres, 256 × 256; `null` where there are none. */
   heights(id: TileId): Float32Array | null | undefined;
 }
 
-/** Mitgelieferte Daten, die eine Zoomstufe braucht; siehe `needs`. */
+/** Bundled data that a zoom level needs; see `needs`. */
 export interface Sources {
   lands: Lands | null;
   rivers: readonly ListedRiver[] | null;
 }
 
-/** Die Heimat, Kennungen wie `Country.id`; alles andere Land ist Ausland. */
+/** The home, identifiers like `Country.id`; all other land is abroad. */
 export interface Homeland {
   home: readonly string[];
-  /** Länder auf demselben Gitter. */
+  /** Countries on the same grid. */
   countries: CountryMap;
 }
 
-/** Fertiger Block. Kanten in den Schlüsseln des Gitters. */
+/** Finished block. Edges in the keys of the grid. */
 export interface Block extends BlockId {
-  /** Je Feld, zeilenweise. Im Ausland stehen keine Hügel. */
+  /** Per field, row by row. There are no hills abroad. */
   terrain: Terrain[];
-  /** Hügel ohne Rücksicht auf Wasser und Ausland: Beides beachtet der fertige Plan selbst. */
+  /** Hills without regard to water and abroad: the finished plan takes care of both itself. */
   hills: boolean[];
-  /** Landfelder im Ausland; `null` ohne Heimatland. */
+  /** Land fields abroad; `null` without a home country. */
   abroad: boolean[] | null;
-  /** Sichtbare Flusskanten: beide Seiten sind Land. */
+  /** Visible river edges: both sides are land. */
   rivers: EdgeKey[];
-  /** Flusskanten auch durch Wasser, für den fertigen Plan. */
+  /** River edges also through water, for the finished plan. */
   course: EdgeKey[];
-  /** Grenze zwischen Heimat und Ausland, nie am Wasser; leer ohne Heimatland. */
+  /** Border between home and abroad, never on water; empty without a home country. */
   borders: EdgeKey[];
-  /** Landmassen je Feld, zuerst die, für die es steht; nur, wo Land vor Meer geht. */
+  /** Landmasses per field, first the one it stands for; only where land takes precedence over sea. */
   masses: number[][] | null;
 }
 
 interface Water {
-  /** LAND, OCEAN, LAKE oder RIVER. */
+  /** LAND, OCEAN, LAKE or RIVER. */
   kind: Uint8Array;
-  /** Wasseranteil laut Kacheln. */
+  /** Water share according to the tiles. */
   share: Float64Array;
 }
 
-/** Fluss einer Kachel auf den Feldkanten, dazu je Kante die Blöcke ihrer beiden Felder: x, y, x, y. */
+/** River of a tile on the field edges, plus for each edge the blocks of its two fields: x, y, x, y. */
 interface SnappedRiver {
   name: string;
   edges: readonly EdgeKey[];
   blocks: Int32Array;
 }
 
-/** Bricht eine Rechnung ab, bis die fehlende Kachel da ist. */
+/** Aborts a computation until the missing tile is there. */
 const MISSING = new Error('Kachel fehlt noch');
 
-/** Welche mitgelieferten Daten diese Zoomstufe braucht. */
+/** Which bundled data this zoom level needs. */
 export function needs({ worldPerMm }: Lattice): { lands: boolean; rivers: boolean } {
   const km = nominalKm(worldPerMm);
   return { lands: km >= COAST_FROM, rivers: km >= LIST_FROM };
@@ -131,23 +137,23 @@ export class LiveMap {
   readonly mapZoom: number;
   readonly heightZoom: number;
   readonly #tiles: LiveTiles;
-  /** Land geht vor Meer; `null`, wo die Kacheln entscheiden. */
+  /** Land takes precedence over sea; `null` where the tiles decide. */
   readonly #coast: CoastMap | null;
-  /** Große Flüsse weit draußen; `null`, wo die Kacheln gelten. */
+  /** Large rivers far out; `null` where the tiles apply. */
   #listed: ListRivers | null = null;
   readonly #rank: number | null;
   readonly #rivers: Sources['rivers'];
-  /** Nah dran sagt die Liste nur, welche Läufe der Kacheln zu großen Flüssen gehören. */
+  /** Close up, the list only says which courses of the tiles belong to large rivers. */
   readonly #large: ListRivers | null;
   #density: Density = { hillDensity: DEFAULT_OPTIONS.hillDensity, riverDensity: DEFAULT_OPTIONS.riverDensity };
   #hills: HillMap;
-  /** Welche Flüsse bei weniger als 100 % bleiben. */
+  /** Which rivers stay at less than 100 %. */
   #choice: RiverChoice | null = null;
   readonly #relief = new Map<string, FieldRelief[]>();
   readonly #water = new Map<string, Water>();
   readonly #snapped = new Map<string, readonly SnappedRiver[]>();
   readonly #ground = new Map<string, number>();
-  /** Flussnetze bei 100 %, je Block und samt seinen Nachbarn; sie gelten bei jeder Dichte. */
+  /** River networks at 100 %, per block and including its neighbours; they apply at any density. */
   readonly #nets = new Map<string, ReadonlySet<EdgeKey>>();
   readonly #wideNets = new Map<string, ReadonlySet<EdgeKey>>();
   readonly #names = new Map<string, ReadonlyMap<EdgeKey, readonly string[]>>();
@@ -162,9 +168,9 @@ export class LiveMap {
     if ((wanted.lands && !lands) || (wanted.rivers && !rivers)) throw new Error('Länder oder Flussliste fehlen');
     this.lattice = lattice;
     this.#tiles = tiles;
-    // Der Breitengrad kürzt sich heraus: Eine Stufe hat überall dieselben Kacheln.
+    // The latitude cancels out: a level has the same tiles everywhere.
     const frame = { lat: 0, lon: 0, cols: 1, rows: 1, metersPerField: lattice.worldPerMm * HEX_MM * parallelLength(0) };
-    // Für die Vorschau reicht die nächstgröbere Stufe. Unter Stufe 9 fehlen aber fast alle Flüsse.
+    // For the preview the next coarser level is enough. But below level 9 almost all rivers are missing.
     this.mapZoom = Math.max(3, tileZoom(frame) - (tileZoom(frame) === 9 ? 0 : 1));
     this.heightZoom = Math.max(1, elevationZoom(frame) - 1);
     this.#coast = wanted.lands ? new CoastMap(lattice, lands!, km) : null;
@@ -176,8 +182,8 @@ export class LiveMap {
   }
 
   /**
-   * Andere Mengen an Hügeln und Flüssen; `true`, wenn sich etwas ändert. Gemerkt bleiben Höhen, Wasser
-   * und das Flussnetz bei 100 %, verworfen wird nur, was von der Menge abhängt.
+   * Other amounts of hills and rivers; `true` if something changes. Heights, water and the river network at
+   * 100 % stay remembered, only what depends on the amount is discarded.
    */
   setDensity({ hillDensity, riverDensity }: Density): boolean {
     const old = this.#density;
@@ -207,7 +213,7 @@ export class LiveMap {
     this.#listed = this.#rank === null ? null : new ListRivers(this.lattice, this.#rivers!, shiftedRank(this.#rank, riverDensity));
     if (this.#listed || riverDensity === 0 || riverDensity >= 1) return void (this.#choice = null);
     const namesOf = (edge: EdgeKey) => {
-      // Am Blockrand kennt manchmal nur einer der beiden Blöcke die Kante.
+      // At the block edge sometimes only one of the two blocks knows the edge.
       const [a, b] = edgeFields(edge).map((f) => this.#namesIn(blockOf(f)).get(edge));
       return a && b ? [...new Set([...a, ...b])] : (a ?? b ?? null);
     };
@@ -218,7 +224,7 @@ export class LiveMap {
     this.#choice = new RiverChoice(leastLength(riverDensity), namesOf, lakeAt);
   }
 
-  /** Fordert an, was der Block voraussichtlich braucht, damit alles nebeneinander lädt. */
+  /** Requests what the block will probably need, so that everything loads in parallel. */
   request(id: BlockId): void {
     const { hillDensity, riverDensity } = this.#density;
     const ring = this.#listed || riverDensity === 0 ? 0 : RIVER_RING;
@@ -228,8 +234,8 @@ export class LiveMap {
   }
 
   /**
-   * Der fertige Block oder `null`, solange noch Kacheln fehlen; die sind dann angefordert. Gemerkt
-   * wird er ohne Heimatland, ein anderes kostet deshalb kaum Zeit.
+   * The finished block, or `null` while tiles are still missing; those have then been requested. It is
+   * remembered without a home country, so another one costs hardly any time.
    */
   block(id: BlockId, homeland: Homeland | null = null): Block | null {
     try {
@@ -248,7 +254,7 @@ export class LiveMap {
       const ground = this.#groundAt(field);
       return ground === OCEAN ? 'sea' : ground === LAKE ? 'lake' : hills[i] ? 'hill' : 'land';
     });
-    // Sortiert, denn gelegt werden Flüsse in der Reihenfolge, in der Blöcke gefragt sind.
+    // Sorted, because rivers are laid in the order in which blocks are asked for.
     const course = [...this.#course(id)].filter((edge) => !this.#isStub(edge)).sort();
     return {
       ...id,
@@ -262,7 +268,7 @@ export class LiveMap {
     };
   }
 
-  /** Derselbe Block mit Ausland: dort ohne Hügel, dazu die Grenze wie in `withAbroadAsBorders`. */
+  /** The same block with abroad: without hills there, plus the border as in `withAbroadAsBorders`. */
   #atHome(block: Block, { home, countries }: Homeland): Block {
     const isAbroad = (field: Field) => !home.includes(countries.at(field));
     const abroad = block.terrain.map((t, i) => !isWater(t) && isAbroad(fieldInBlock(block, i)));
@@ -271,7 +277,7 @@ export class LiveMap {
       if (isWater(terrain)) return;
       const { col, row } = fieldInBlock(block, i);
       neighbors(col, row).forEach((n, d) => {
-        // Sind beide sicher auf derselben Seite, kommt es auf das Wasser nicht an, und keine Kachel fehlt.
+        // If both are certainly on the same side, the water does not matter, and no tile is missing.
         const known = countries.measured(n);
         if (known !== null && !home.includes(known) === abroad[i]) return;
         if (this.#groundAt(n) === LAND && isAbroad(n) !== abroad[i]) borders.add(fieldEdge(col, row, d));
@@ -285,13 +291,13 @@ export class LiveMap {
     };
   }
 
-  // ---------- Kacheln ----------
+  // ---------- Tiles ----------
 
   #mapTiles = (id: BlockId, ring: number): TileId[] => tilesIn(blockRect(this.lattice, id, ring), this.mapZoom);
 
   #placed(id: BlockId, ring: number): PlacedTile[] {
     const ids = this.#mapTiles(id, ring);
-    // Erst alle anfragen, dann abbrechen: So laden sie nebeneinander.
+    // Request all first, then abort: that way they load in parallel.
     const found = ids.map((tile) => this.#tiles.map(tile));
     return found.map((tile, i) => ({ id: ids[i]!, tile: tile ?? missing() }));
   }
@@ -316,7 +322,7 @@ export class LiveMap {
     });
   }
 
-  // ---------- Wasser ----------
+  // ---------- Water ----------
 
   #waterOf(id: BlockId): Water {
     return remember(this.#water, blockKey(id), () => {
@@ -326,10 +332,10 @@ export class LiveMap {
         const [ocean, lake, river] = [shares[OCEAN][i]!, shares[LAKE][i]!, shares[RIVER][i]!];
         const field = fieldInBlock(id, i);
         const y = this.lattice.origin.y + fieldCenter(field.col, field.row).y * this.lattice.worldPerMm;
-        // Jenseits der Kartengrenze bei 85° gibt es keine Daten, dort steht Meer.
+        // Beyond the map limit at 85° there is no data, there is sea there.
         if (y < 0 || y > 1) kind[i] = OCEAN;
         else if (this.#coast) {
-          // Seen und breite Flüsse kommen weiter aus den Kacheln, dürfen aber keine Landbrücke öffnen.
+          // Lakes and wide rivers still come from the tiles, but must not open a land bridge.
           if (!this.#coast.isLand(field.col, field.row)) kind[i] = OCEAN;
           else if (lake + river >= 0.5 && !this.#coast.measure(field.col, field.row).bridge) kind[i] = lake >= river ? LAKE : RIVER;
         } else if (ocean + lake + river >= 0.5) {
@@ -342,19 +348,21 @@ export class LiveMap {
   #kindAt = (field: Field): number => this.#waterOf(blockOf(field)).kind[indexInBlock(field)]!;
   #shareAt = (field: Field): number => this.#waterOf(blockOf(field)).share[indexInBlock(field)]!;
 
-  /** LAND, OCEAN oder LAKE, wie es im Plan steht. */
+  /** LAND, OCEAN or LAKE, as it is in the plan. */
   #groundAt = (field: Field): number =>
     remember(this.#ground, `${field.col},${field.row}`, () => {
       const kind = this.#withoutRiver(field);
       if (kind !== LAKE) return kind;
-      // Kleine Lagunen direkt am Meer sähen als einzelnes Seefeld wie ein Fehler aus.
+      // Small lagoons right by the sea would look like a mistake as a single lake field.
       const isLake = (f: Field) => this.#withoutRiver(f) === LAKE;
       const lagoon = spread(field, isLake, MAX_LAGOON, MAX_LAGOON);
       if (lagoon.length > MAX_LAGOON) return LAKE;
       return lagoon.flatMap(({ col, row }) => neighbors(col, row)).some((f) => this.#withoutRiver(f) === OCEAN) ? OCEAN : LAKE;
     });
 
-  /** Kennung eines überschaubaren Sees, für alle seine Felder gleich; `null` bei großen und bei breiten Flüssen. */
+  /**
+   * Identifier of a manageable lake, the same for all its fields; `null` for large ones and for wide rivers.
+   */
   #lakeOf(field: Field): string | null {
     const key = ({ col, row }: Field) => `See ${col},${row}`;
     return remember(this.#lakes, key(field), () => {
@@ -365,7 +373,7 @@ export class LiveMap {
     });
   }
 
-  /** Breite Flüsse sind Binnenwasser, kurze Aufweitungen ohne anderes Wasser daneben bleiben Land. */
+  /** Wide rivers are inland water, short widenings without other water next to them stay land. */
   #withoutRiver(field: Field): number {
     const kind = this.#kindAt(field);
     if (kind !== RIVER) return kind;
@@ -383,11 +391,11 @@ export class LiveMap {
     return [...new Set([own, ...others])];
   }
 
-  // ---------- Flüsse ----------
+  // ---------- Rivers ----------
 
   #isDry = (edge: EdgeKey): boolean => edgeFields(edge).every((f) => this.#groundAt(f) === LAND);
 
-  /** Flusskanten an diesem Block, auch durch Wasser. */
+  /** River edges at this block, also through water. */
   #course(id: BlockId): ReadonlySet<EdgeKey> {
     return remember(this.#courses, blockKey(id), () => {
       const { riverDensity } = this.#density;
@@ -406,7 +414,7 @@ export class LiveMap {
     });
   }
 
-  /** In breiten Mündungstrichtern hört die Liste auf; der Fluss geht dann bis ans Wasser weiter. */
+  /** In wide estuaries the list stops; the river then continues to the water. */
   #wayFrom(mouth: VertexKey): EdgeKey[] {
     return remember(this.#ways, mouth, () => {
       const isShore = (v: VertexKey) => vertexFields(v).some((f) => this.#groundAt(f) !== LAND);
@@ -420,7 +428,7 @@ export class LiveMap {
     });
   }
 
-  /** Einzelne Kanten zwischen zwei Gewässern sähen wie ein Versehen aus. */
+  /** Single edges between two bodies of water would look like a mistake. */
   #isStub(edge: EdgeKey): boolean {
     if (!this.#listed || !this.#isDry(edge)) return false;
     return !edgeVertices(edge).some((v) =>
@@ -432,12 +440,12 @@ export class LiveMap {
     );
   }
 
-  /** Flussnetz bei 100 %. */
+  /** River network at 100 %. */
   #net(id: BlockId): ReadonlySet<EdgeKey> {
     return remember(this.#nets, blockKey(id), () => this.#layNet(id, 1));
   }
 
-  /** Kanten dieses Netzes mit den Namen aus den Kacheln, '' für ergänzte Stücke. */
+  /** Edges of this network with the names from the tiles, '' for added pieces. */
   #namesIn(id: BlockId): ReadonlyMap<EdgeKey, readonly string[]> {
     return remember(this.#names, blockKey(id), () => {
       const names = new Map([...this.#net(id)].map((edge) => [edge, new Set<string>()]));
@@ -448,13 +456,13 @@ export class LiveMap {
     });
   }
 
-  /** Flussnetz nah dran bei mindestens 100 %, gerechnet mit den acht Nachbarblöcken. */
+  /** River network close up at 100 % at least, computed with the eight neighbouring blocks. */
   #layNet(id: BlockId, density: number): ReadonlySet<EdgeKey> {
     const ring = around(id, RIVER_RING);
     const tiles = this.#placed(id, RIVER_RING);
     const [left, top, size] = [ring.from.x * BLOCK, ring.from.y * BLOCK, (2 * RIVER_RING + 1) * BLOCK];
     const isInside = ({ col, row }: Field) => col >= left && row >= top && col < left + size && row < top + size;
-    // Das Netz fragt dieselben Felder vielfach.
+    // The network asks for the same fields many times.
     const wet: (boolean | undefined)[] = [];
     const byName = new Map<string, Set<EdgeKey>>();
     for (const tile of tiles) {
@@ -473,7 +481,8 @@ export class LiveMap {
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([name, set]) => {
         const edges = [...set];
-        // Gemessen nur in den Kacheln um diesen Block, sonst hinge die Auswahl vom bisherigen Weg ab.
+        // Measured only in the tiles around this block, otherwise the selection would depend on the path
+        // taken so far.
         const length = tiles.reduce((sum, { tile }) => sum + (tile.lengths.get(name) ?? 0), 0);
         const beside = edges.filter((edge) => edgeVertices(edge).some((v) => large.has(v))).length;
         return { name, edges, length, large: 2 * beside >= edges.length };
@@ -485,7 +494,8 @@ export class LiveMap {
     let net = remember(this.#wideNets, blockKey(id), () =>
       riverNet(measured.map((c): Course => ({ ...c, main: isMain(c, 1) })), isWet, isInside, share),
     );
-    // Bei mehr als 100 % stehen kürzere Flüsse für sich. Die übrigen verbinden nur noch, ihre Lücken sind schon zu.
+    // At more than 100 %, shorter rivers stand on their own. The others now only connect, their gaps are
+    // already closed.
     const others = measured.filter((c) => !isMain(c, 1)).map((c): Course => (isMain(c, density) ? { ...c, main: true } : { ...c, name: '', main: false }));
     if (others.some(({ main }) => main)) net = riverNet(others, isWet, isInside, share, net);
     return new Set([...net].filter((edge) => edgeFields(edge).some((f) => isIn(id, f))));
@@ -496,7 +506,7 @@ const missing = (): never => {
   throw MISSING;
 };
 
-/** Wert aus der Ablage; erst wenn er vollständig berechnet ist, wird er gemerkt. */
+/** Value from the store; only remembered once it is computed completely. */
 function remember<K, V>(map: Map<K, V>, key: K, make: () => V): V {
   let value = map.get(key);
   if (value === undefined) map.set(key, (value = make()));
@@ -512,7 +522,7 @@ const around = ({ x, y }: BlockId, ring: number): BlockRange => ({
   to: { x: x + ring, y: y + ring },
 });
 
-/** Zusammenhängende Felder ab `start`, höchstens `steps` Schritte weit; bricht über `most` Feldern ab. */
+/** Connected fields from `start`, at most `steps` steps far; aborts above `most` fields. */
 function spread(start: Field, include: (field: Field) => boolean, steps: number, most = Infinity): Field[] {
   const found = [start];
   const seen = new Set([`${start.col},${start.row}`]);

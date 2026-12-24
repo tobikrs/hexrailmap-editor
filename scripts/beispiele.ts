@@ -1,6 +1,6 @@
 /**
- * Erzeugt die Beispielpläne in `beispiele/`: je eine Plandatei und ein PDF (A3 mit Beiblatt).
- * Braucht Netz, sofern die Kacheln nicht schon in `referenz/kacheln/` liegen.
+ * Creates the example plans in `beispiele/`: one plan file and one PDF (A3 with supplement sheet) each.
+ * Needs the network unless the tiles are already in `referenz/kacheln/`.
  *
  *   node scripts/beispiele.ts
  */

@@ -1,4 +1,4 @@
-// Fünf Gegenden, an denen der Generator gemessen wird, und die Ausschnitte für die Vorschau.
+// Five regions against which the generator is measured, and the excerpts for the preview.
 import type { Field } from '../src/core/hex.ts';
 import { cornerFor, frameAt, latticeAt, latticeOfPlan, stepFor, type Lattice } from '../src/geo/live/grid.ts';
 import { lonLatToWorld, type Frame } from '../src/geo/mercator.ts';
@@ -16,7 +16,7 @@ export const REGIONS: Region[] = [
   { id: 'israel', title: 'Israel', lat: 31.5, lon: 35.0, metersPerField: 21000, cols: 32, rows: 24 },
 ];
 
-/** Ausschnitt der Vorschau: ein Plan mit dem ersten Feld bei `corner`. */
+/** Excerpt of the preview: a plan with the first field at `corner`. */
 export interface PreviewRegion {
   id: string;
   lattice: Lattice;
@@ -24,18 +24,18 @@ export interface PreviewRegion {
   cols: number;
   rows: number;
   frame: Frame;
-  /** Heimatländer, mit denen die Tests rechnen; deren Kacheln sind mit gespeichert. */
+  /** Home countries the tests compute with; their tiles are stored along. */
   homes: readonly string[];
 }
 
-/** Auf dem Gitter der Zoomstufe, die `km` am nächsten liegt. */
+/** On the grid of the zoom level closest to `km`. */
 export function previewAt(id: string, lat: number, lon: number, km: number, cols = 32, rows = 24, homes: readonly string[] = []): PreviewRegion {
   const lattice = latticeAt(stepFor(km));
   const corner = cornerFor(lattice, lonLatToWorld(lon, lat), cols, rows);
   return { id, lattice, corner, cols, rows, frame: frameAt(lattice, corner, cols, rows), homes };
 }
 
-/** Deckungsgleich mit einer Referenzgegend, so teilen sie sich die gespeicherten Kacheln. */
+/** Congruent with a reference region, so they share the stored tiles. */
 function previewOf(id: string, homes: readonly string[] = []): PreviewRegion {
   const { cols, rows, ...region } = REGIONS.find((r) => r.id === id)!;
   const lattice = latticeOfPlan({ ...region, cols, rows });
@@ -43,8 +43,8 @@ function previewOf(id: string, homes: readonly string[] = []): PreviewRegion {
 }
 
 /**
- * Stadt, Küste unter 9 km je Feld, Gebirge darüber und im Hochformat die weiteste Zoomstufe. Mit
- * Grenzen: ein ganzes Land und eine Küste voller kleiner Inseln, an der zwei Länder anstoßen.
+ * City, coast below 9 km per field, mountains above that and in portrait the furthest zoom level. With
+ * borders: a whole country and a coast full of small islands where two countries meet.
  */
 export const PREVIEWS: PreviewRegion[] = [
   previewOf('hamburg'),

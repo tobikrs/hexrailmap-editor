@@ -1,4 +1,4 @@
-/** Gitter, Kachelspeicher und Steuerung der Vorschau, ohne Kartendaten. */
+/** Grid, tile store and control of the preview, without map data. */
 import { describe, expect, test, vi } from 'vitest';
 import { allLands, countryId } from '../../scripts/vorschau-daten.ts';
 import { boardSize, fieldAt, fieldCenter, fieldDistance, neighbors } from '../../src/core/hex.ts';
@@ -31,7 +31,7 @@ const TEMPLATE = 'https://karten.test/{z}/{x}/{y}';
 const tilejson = new TextEncoder().encode(JSON.stringify({ tiles: [TEMPLATE] }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** Kartendienst, der erst auf Ansage antwortet. */
+/** Map service that only answers when told to. */
 function slowServices() {
   const asked: string[] = [];
   const answers = new Map<string, { resolve: (bytes: Uint8Array | null) => void; reject: (error: Error) => void }>();
@@ -56,10 +56,10 @@ function slowServices() {
 const urlOf = (x: number) => `https://karten.test/5/${x}/9`;
 const tile = (x: number) => ({ z: 5, x, y: 9 });
 
-describe('Gitter', () => {
+describe('grid', () => {
   const lattice = latticeAt(stepFor(38));
 
-  test('Zoomstufen liegen einen Faktor 1,41 auseinander, die nächste gewinnt', () => {
+  test('zoom levels are a factor of 1.41 apart, the nearest wins', () => {
     const km = (step: number) => nominalKm(latticeAt(step).worldPerMm);
     for (const wanted of [0.3, 1.2, 6, 38, 106, 213]) {
       const step = stepFor(wanted);
@@ -69,8 +69,8 @@ describe('Gitter', () => {
     }
   });
 
-  test.each([[32, 24], [22, 34], [9, 1]])('Plan mit %i × %i Feldern liegt deckungsgleich auf dem Gitter', (cols, rows) => {
-    // Auch in ungeraden Reihen und westlich der Datumsgrenze.
+  test.each([[32, 24], [22, 34], [9, 1]])('a plan with %i × %i fields lies congruently on the grid', (cols, rows) => {
+    // Also in odd rows and west of the date line.
     for (const corner of [{ col: 5, row: 208 }, { col: 5, row: 209 }, { col: -3, row: 193 }]) {
       const frame = frameAt(lattice, corner, cols, rows);
       const plan = projectionOf(frame);
@@ -91,7 +91,7 @@ describe('Gitter', () => {
     }
   });
 
-  test('Ausschnitt rückt höchstens ein halbes Feld weit ein', () => {
+  test('the excerpt snaps at most half a field', () => {
     const size = boardSize(22, 34);
     for (const [lon, lat] of [[10, 53.5], [10.13, 53.61], [-58.4, -34.6]] as const) {
       const middle = lonLatToWorld(lon, lat);
@@ -104,7 +104,7 @@ describe('Gitter', () => {
     }
   });
 
-  test('vorhandener Plan bekommt ein eigenes Gitter an seiner Stelle', () => {
+  test('an existing plan gets a grid of its own at its place', () => {
     const frame: Frame = { lat: 53.55, lon: 10, metersPerField: 1234, cols: 22, rows: 34 };
     const again = frameAt(latticeOfPlan(frame), { col: 0, row: 0 }, 22, 34);
     expect(again.lat).toBeCloseTo(frame.lat, 9);
@@ -112,7 +112,7 @@ describe('Gitter', () => {
     expect(again.metersPerField).toBeCloseTo(frame.metersPerField, 6);
   });
 
-  test('findet genau die Blöcke, die eine Fläche berühren', () => {
+  test('finds exactly the blocks that touch an area', () => {
     const rect = blockRect(lattice, { x: 3, y: -2 });
     const dot = { left: (rect.left + rect.right) / 2, right: (rect.left + rect.right) / 2, top: (rect.top + rect.bottom) / 2, bottom: (rect.top + rect.bottom) / 2 };
     expect([...blocksOf(blocksIn(lattice, dot))]).toEqual([{ x: 3, y: -2 }]);
@@ -121,8 +121,8 @@ describe('Gitter', () => {
   });
 });
 
-describe('Kachelspeicher', () => {
-  test('lädt jede Kachel einmal, höchstens sechs zugleich, die wichtigste zuerst', async () => {
+describe('tile store', () => {
+  test('loads every tile once, at most six at a time, the most important first', async () => {
     const { services, asked, answer } = slowServices();
     const store = new TileStore(services);
     for (let round = 0; round < 3; round++) for (let x = 0; x < 9; x++) expect(store.map(tile(x))).toBeUndefined();
@@ -132,11 +132,11 @@ describe('Kachelspeicher', () => {
     await answer(urlOf(2));
     expect(asked).toHaveLength(7);
     expect(store.map(tile(2))).toMatchObject({ water: [], rivers: [] });
-    // Hinter der Datumsgrenze liegt dieselbe Kachel.
+    // Beyond the date line lies the same tile.
     expect(store.map(tile(2 + 2 ** 5))).toBe(store.map(tile(2)));
   });
 
-  test('neuer Ausschnitt verwirft, was noch wartet', async () => {
+  test('a new excerpt discards what is still waiting', async () => {
     const { services, asked, answer } = slowServices();
     const store = new TileStore(services);
     for (let x = 0; x < 20; x++) store.map(tile(x));
@@ -145,11 +145,11 @@ describe('Kachelspeicher', () => {
     store.map(tile(25));
     store.map(tile(7));
     for (let x = 0; x < 6; x++) await answer(urlOf(x));
-    // Die sechs laufenden kommen an, die vierzehn wartenden werden nie abgerufen.
+    // The six running ones arrive, the fourteen waiting ones are never fetched.
     expect(asked).toEqual([0, 1, 2, 3, 4, 5, 25, 7].map(urlOf));
   });
 
-  test('versucht es zweimal, meldet den Ausfall und beginnt beim nächsten Ausschnitt neu', async () => {
+  test('tries twice, reports the failure and starts anew with the next excerpt', async () => {
     const { services, asked, answer, fail } = slowServices();
     const onChange = vi.fn();
     const store = new TileStore(services, onChange);
@@ -239,7 +239,7 @@ describe('Kachelspeicher', () => {
     expect(store.map(tile(1))).toBeDefined();
   });
 
-  test('fertiger Plan teilt sich die Dateien, wartet aber auf die Vorschau', async () => {
+  test('the finished plan shares the files but waits for the preview', async () => {
     const { services, asked, answer } = slowServices();
     const store = new TileStore(services);
     for (let x = 0; x < 7; x++) store.map(tile(x));
@@ -262,7 +262,7 @@ describe('Kachelspeicher', () => {
     expect(asked.filter((url) => url === urlOf(0))).toHaveLength(1);
   });
 
-  test('fehlende Höhenkachel ist kein Ausfall', async () => {
+  test('a missing elevation tile is not a failure', async () => {
     const { services, answer } = slowServices();
     const store = new TileStore(services);
     store.heights({ z: 2, x: 1, y: 1 });
@@ -273,7 +273,7 @@ describe('Kachelspeicher', () => {
   });
 });
 
-/** Karten ohne Wasser und Flüsse; Höhen nach Weltkoordinaten. */
+/** Maps without water and rivers; heights by world coordinates. */
 function plainTiles(heightAt: (x: number, y: number) => number, known: (x: number) => boolean = () => true) {
   const asked = new Set<number>();
   const cache = new Map<string, Float32Array>();
@@ -294,8 +294,8 @@ function plainTiles(heightAt: (x: number, y: number) => number, known: (x: numbe
   return { tiles, asked };
 }
 
-describe('Rechnung', () => {
-  test('ein Block wartet, solange eine Kachel fehlt, und ist danach derselbe', () => {
+describe('computation', () => {
+  test('a block waits while a tile is missing and is the same afterwards', () => {
     const lattice = latticeAt(stepFor(1.2));
     const k = 2 * Math.PI / (9 * 12 * lattice.worldPerMm);
     const heightAt = (x: number, y: number) => 400 + 300 * Math.sin(k * x) * Math.cos(1.3 * k * y);
@@ -304,7 +304,7 @@ describe('Rechnung', () => {
     const whole = new LiveMap(lattice, plainTiles(heightAt).tiles, sources).block(from)!;
     expect(whole.hills.filter(Boolean).length).toBeGreaterThan(5);
 
-    // Kacheln kommen einzeln, auch solche, nach denen erst die Hügelregel fragt.
+    // Tiles arrive one at a time, also those only the hill rule asks for.
     let ready = new Set<number>();
     const { tiles, asked } = plainTiles(heightAt, (x) => ready.has(x));
     const slow = new LiveMap(lattice, tiles, sources);
@@ -318,15 +318,15 @@ describe('Rechnung', () => {
     expect(block).toEqual(whole);
   });
 
-  test('ohne Länderflächen oder Flussliste rechnet sie weit draußen nicht falsch, sondern gar nicht', () => {
+  test('without country areas or river list it computes nothing far out rather than something wrong', () => {
     const { tiles } = plainTiles(() => 0);
     expect(() => new LiveMap(latticeAt(stepFor(COAST_FROM * 2)), tiles, { lands: null, rivers: [] })).toThrow(/fehlen/);
     expect(() => new LiveMap(latticeAt(stepFor(4)), tiles, { lands: null, rivers: null })).toThrow(/fehlen/);
   });
 
-  test('Fluss der Liste folgt den Feldecken und geht kurz vor dem Meer bis ans Wasser weiter', () => {
+  test('a river of the list follows the field vertices and continues to the water just short of the sea', () => {
     const lattice = latticeAt(stepFor(27));
-    // Von Nürnberg nach Norden; endet rund zwei Felder vor der Ostseeküste.
+    // From Nuremberg northwards; ends around two fields short of the Baltic coast.
     const points = [lonLatToWorld(12.1, 49.5), lonLatToWorld(12.1, 53.75)];
     const river: ListedRiver = { rank: 1, name: 'Testfluss', points, total: 1 };
     const map = new LiveMap(lattice, plainTiles(() => 10).tiles, { lands: allLands(), rivers: [river] });
@@ -336,24 +336,24 @@ describe('Rechnung', () => {
     const sea = blocks.flatMap((b) => b.terrain.flatMap((t, i) => (t === 'sea' ? [{ col: b.x * BLOCK + (i % BLOCK), row: b.y * BLOCK + Math.floor(i / BLOCK) }] : [])));
     const tops = [...edges].flatMap((e) => e.split('|')).map((v) => v.split(',').map(Number) as [number, number]);
     const top = tops.reduce((a, b) => (b[1] < a[1] ? b : a));
-    // Die oberste Ecke des Flusses gehört zu einem Meerfeld.
+    // The topmost vertex of the river belongs to a sea field.
     const mouth = fieldAt({ x: top[0] * 6, y: top[1] * (fieldCenter(0, 0).y / 2) });
     expect(edges.size).toBeGreaterThan(20);
     expect([mouth, ...neighbors(mouth.col, mouth.row)].some((f) => sea.some((s) => fieldDistance(s, f) === 0))).toBe(true);
   });
 });
 
-describe('Steuerung', () => {
+describe('control', () => {
   const lattice = latticeAt(stepFor(1.2));
   const at = blocksIn(lattice, { left: 0.53, right: 0.53, top: 0.33, bottom: 0.33 }).from;
   const view = (dx: number) => ({ lattice, from: { x: at.x + dx, y: at.y }, to: { x: at.x + dx + 2, y: at.y + 1 } });
-  /** Drei mal zwei Blöcke rund um einen Ort. */
+  /** Three by two blocks around a place. */
   const viewAt = (lattice: Lattice, lat: number, lon: number) => {
     const { x: left, y: top } = lonLatToWorld(lon, lat);
     const { from } = blocksIn(lattice, { left, right: left, top, bottom: top });
     return { lattice, from: { x: from.x - 1, y: from.y }, to: { x: from.x + 1, y: from.y + 1 } };
   };
-  /** Leere Kacheln und ebenes Land. */
+  /** Empty tiles and flat land. */
   const flat: Services = {
     decodePng: async () => new Uint8Array(256 * 256 * 4).fill(128),
     get: async (url) => (url === TILEJSON_URL ? tilejson : new Uint8Array()),
@@ -368,13 +368,13 @@ describe('Steuerung', () => {
     return { post, messages, blocks, state };
   }
 
-  test('schickt jeden Block einmal, von der Mitte nach außen, und meldet, wenn alles da ist', async () => {
+  test('sends every block once, from the centre outwards, and reports when everything is there', async () => {
     const { post, blocks, state } = start(flat);
     post({ type: 'show', view: view(0) });
     await vi.waitFor(() => expect(state()).toMatchObject({ missing: 0, error: null }));
     expect(blocks().slice(0, 2)).toEqual([1, 1]);
     expect(blocks().toSorted()).toEqual([0, 0, 1, 1, 2, 2]);
-    // Beim Verschieben kommt nur der neue Rand dazu.
+    // When panning only the new margin is added.
     post({ type: 'show', view: view(1) });
     await vi.waitFor(() => expect(blocks()).toHaveLength(8));
     expect(blocks().slice(6)).toEqual([3, 3]);
@@ -384,7 +384,7 @@ describe('Steuerung', () => {
     await vi.waitFor(() => expect(blocks()).toHaveLength(15));
   });
 
-  test('meldet fehlende Kacheln statt ewig zu warten', async () => {
+  test('reports missing tiles instead of waiting forever', async () => {
     let broken = true;
     const { post, blocks, state } = start({
       ...flat,
@@ -401,7 +401,7 @@ describe('Steuerung', () => {
     expect(blocks()).toHaveLength(6);
   });
 
-  test('meldet, wenn die Länderflächen fehlen', async () => {
+  test('reports if the country areas are missing', async () => {
     const send = vi.fn();
     const preview = new Preview({ services: flat, lands: () => Promise.reject(new Error('weg')), send });
     const far = latticeAt(stepFor(100));
@@ -409,7 +409,7 @@ describe('Steuerung', () => {
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'state', missing: 1, error: expect.any(String) })));
   });
 
-  test('anderes Heimatland: alle sichtbaren Blöcke kommen neu, mit der neuen Grenze', async () => {
+  test('other home country: all visible blocks come anew, with the new border', async () => {
     const { post, messages, state } = start(flat, async () => allLands());
     const germany = countryId('Deutschland');
     const view = viewAt(latticeAt(stepFor(1.2)), 47.56, 7.6);
@@ -417,14 +417,14 @@ describe('Steuerung', () => {
     const count = () => messages.filter((m) => m.type === 'block').length;
     post({ type: 'show', view });
     await vi.waitFor(() => expect(count()).toBe(6));
-    // Ohne Heimatland gibt es an der Grenze bei Basel nichts zu sehen.
+    // Without a home country there is nothing to see at the border near Basel.
     expect(shown().every((b) => b.abroad === null && b.borders.length === 0)).toBe(true);
 
     post({ type: 'show', view: { ...view, home: [germany] } });
     await vi.waitFor(() => expect(count()).toBe(12));
     const german = shown();
     expect(german.flatMap((b) => b.borders).length).toBeGreaterThan(5);
-    // Derselbe Ausschnitt noch einmal schickt nichts.
+    // The same excerpt again sends nothing.
     post({ type: 'show', view: { ...view, home: [germany] } });
     post({ type: 'show', view: { ...view, home: [countryId('Schweiz')] } });
     await vi.waitFor(() => expect(count()).toBe(18));
@@ -435,7 +435,7 @@ describe('Steuerung', () => {
     await vi.waitFor(() => expect(state()).toMatchObject({ missing: 0, error: null }));
   });
 
-  test('neue Nummer: Der Empfänger hat alles verworfen, auch auf anderen Zoomstufen', async () => {
+  test('new number: the receiver has discarded everything, on other zoom levels too', async () => {
     const { post, messages, state } = start(flat);
     const other = viewAt(latticeAt(stepFor(1.7)), 47.56, 7.6);
     const count = () => messages.filter((m) => m.type === 'block').length;
@@ -444,31 +444,31 @@ describe('Steuerung', () => {
     await settled(1);
     post({ type: 'show', view: { ...other, version: 1 } });
     await vi.waitFor(() => expect(count()).toBe(12));
-    // Auf der anderen Stufe verworfen: Zurück auf der ersten kommt alles neu, mit gleichen Einstellungen.
+    // Discarded on the other level: back on the first, everything comes anew, with the same settings.
     post({ type: 'show', view: { ...other, version: 2 } });
     await vi.waitFor(() => expect(count()).toBe(18));
     post({ type: 'show', view: { ...view(0), version: 2 } });
     await vi.waitFor(() => expect(count()).toBe(24));
-    // Zwei Wechsel, bevor der Worker dazu kommt, zählen wie einer.
+    // Two switches before the worker gets to it count as one.
     post({ type: 'show', view: { ...view(0), version: 3 } });
     post({ type: 'show', view: { ...view(0), version: 4 } });
     await settled(4);
     expect(count()).toBe(30);
     expect(messages.slice(-7).every((m) => m.type !== 'countries' && m.version === 4)).toBe(true);
-    // Dieselbe Nummer schickt nichts doppelt.
+    // The same number sends nothing twice.
     post({ type: 'show', view: { ...view(0), version: 4 } });
     await settle();
     expect(count()).toBe(30);
   });
 
-  test('ohne Länderflächen gibt es mit Heimatland eine Meldung statt falscher Blöcke', async () => {
+  test('without country areas there is, with a home country, a message instead of wrong blocks', async () => {
     const { post, blocks, state } = start(flat);
     post({ type: 'show', view: { ...view(0), home: ['276'] } });
     await vi.waitFor(() => expect(state()).toMatchObject({ missing: 6, error: expect.any(String) }));
     expect(blocks()).toEqual([]);
   });
 
-  test('nennt die Länder in einem Plan nach Namen', async () => {
+  test('names the countries in a plan by name', async () => {
     const far = latticeAt(stepFor(11));
     const area = { lattice: far, corner: cornerFor(far, lonLatToWorld(8.2, 46.8), 32, 24), cols: 32, rows: 24 };
     const { post, messages } = start(flat, async () => allLands());

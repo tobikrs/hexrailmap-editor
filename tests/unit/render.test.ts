@@ -25,7 +25,7 @@ const plan = parsePlan(
   readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8'),
 );
 
-test('Umriss folgt genau den Feldkanten', () => {
+test('the outline follows the field edges exactly', () => {
   const lake = paintTerrain([{ col: 2, row: 2 }, { col: 3, row: 2 }], 'lake').apply(createPlan(7, 6));
   const loops = outline(lake, (t) => t === 'lake');
   expect(loops).toHaveLength(1);
@@ -33,7 +33,7 @@ test('Umriss folgt genau den Feldkanten', () => {
   expect(loops[0]).toHaveLength(10);
 });
 
-test('Karte verläuft geradlinig: nur Wellen und Kreise haben Bögen', () => {
+test('the map runs in straight lines: only waves and circles have arcs', () => {
   const dry = createPlan(8, 8);
   const edges = [0, 1, 2].map((d) => fieldEdge(3, 3, d));
   const scene = buildScene(setRivers(edges, true).apply(paintTerrain([{ col: 5, row: 5 }], 'hill').apply(dry)));
@@ -44,14 +44,14 @@ test('Karte verläuft geradlinig: nur Wellen und Kreise haben Bögen', () => {
   expect(river?.type === 'path' && river.path.map((p) => `${p[1]} ${p[2]}`).sort()).toEqual(corners.sort());
 });
 
-test('Zusammenfluss zerfällt in drei Linienzüge ab derselben Ecke', () => {
+test('a confluence splits into three polylines from the same vertex', () => {
   const [a] = edgeVertices(fieldEdge(3, 3, 0));
   const edges = [0, 1, 2, 3, 4, 5].flatMap((d) => [fieldEdge(3, 3, d), fieldEdge(3, 2, d), fieldEdge(2, 3, d), fieldEdge(2, 2, d)])
     .filter((e) => edgeVertices(e).includes(a));
   expect(chains(new Set(edges))).toHaveLength(3);
 });
 
-test('Namen verdecken im Beispielplan weder Nummern noch einander', () => {
+test('names cover neither numbers nor each other in the example plan', () => {
   const boxes = placeLabels(plan).map((l) => {
     const w = Math.max(...l.lines.map((t) => textWidth(t, l.size, l.font)));
     return { x1: l.x - w / 2, x2: l.x + w / 2, y1: l.y - 2.1, y2: l.y + (l.lines.length - 1) * 3.06 + 0.5, text: l.lines.join(' ') };
@@ -72,7 +72,7 @@ test('Namen verdecken im Beispielplan weder Nummern noch einander', () => {
   expect(hits).toEqual([]);
 });
 
-test('Mehrere Nummern stehen mit Schrägstrich lesbar im Ring und bleiben im Feld', () => {
+test('several numbers stand legibly with a slash in the ring and stay in the field', () => {
   for (const [numbers, lines] of [
     [[25], ['25']],
     [[25, 26], ['25/26']],
@@ -84,22 +84,22 @@ test('Mehrere Nummern stehen mit Schrägstrich lesbar im Ring und bleiben im Fel
     expect(texts.map((t) => t.text)).toEqual(lines);
     const inner = RING.outer - RING.width;
     for (const t of texts) {
-      // Auf dem verkleinerten A4-Ausdruck (Feld 11,3 mm) noch mindestens 6 Punkt groß.
+      // On the scaled-down A4 printout (field 11.3 mm) still at least 6 points tall.
       expect((t.size * (11.3 / 12) * 72) / 25.4).toBeGreaterThan(6);
-      // Alle vier Ecken der Zeile liegen innerhalb des Rings.
+      // All four corners of the line lie inside the ring.
       const x = textWidth(t.text, t.size, 'bold') / 2;
       for (const y of [t.y, t.y - 0.69 * t.size]) {
         expect(x).toBeLessThan(inner);
         expect(Math.abs(y) + x / Math.sqrt(3)).toBeLessThan((inner * 2) / Math.sqrt(3));
       }
     }
-    // Der Rand füllt das Feld, lässt aber die Kante für Flüsse und Grenzen frei.
+    // The ring fills the field but leaves the edge free for rivers and borders.
     expect(symbolSize(place).radius).toBeGreaterThan(HEX_RADIUS * 0.9);
     expect(symbolSize(place).radius).toBeLessThan(HEX_RADIUS - 0.4);
   }
 });
 
-test('Der rote Rand läuft innen am ganzen Feld um, Fähren enden an ihm', () => {
+test('the red ring runs inside the whole field, ferries end at it', () => {
   const field = { col: 1, row: 2 };
   const c = fieldCenter(field.col, field.row);
   let strait = paintTerrain([0, 1, 2, 3, 4, 5].flatMap((row) => [2, 3].map((col) => ({ col, row }))), 'sea').apply(createPlan(7, 6));
@@ -115,7 +115,7 @@ test('Der rote Rand läuft innen am ganzen Feld um, Fähren enden an ihm', () =>
   expect(Math.hypot(x - c.x, y - c.y)).toBeGreaterThanOrEqual(RING.outer - 1e-6);
 });
 
-test('Neben Fluss und Grenze rückt der Ortsrand nach innen und bleibt gleich stark', () => {
+test('next to river and border the place ring moves inwards and keeps its thickness', () => {
   const c = fieldCenter(3, 3);
   const edges = [2, 3].map((d) => fieldEdge(3, 3, d));
   const town = addPlace('3,3', 'town', 'Hamburg').apply(createPlan(9, 7));
@@ -128,11 +128,11 @@ test('Neben Fluss und Grenze rückt der Ortsrand nach innen und bleibt gleich st
   for (const edge of edges) {
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
     const nearest = Math.min(...corners.map((p) => distanceToSegment(p, a, b)));
-    // Zwischen Rand und Fluss bleibt Weiß, ohne dass etwas den Rand überdeckt.
+    // White remains between ring and river, without anything covering the ring.
     expect(nearest - RING.width / 2 - river.width! / 2).toBeGreaterThan(0.25);
   }
   expect(paths.some((s) => s.stroke === COLOR_STYLE.halo)).toBe(false);
-  // Die Nummer bleibt in der Mitte des Rands, also etwas höher als sonst.
+  // The number stays in the middle of the ring, so a little higher than usual.
   const numberY = (p: typeof plan) =>
     buildScene(p).flatMap((s) => (s.type === 'text' && s.text === '11' ? [s.y] : []))[0]!;
   expect(numberY(plan)).toBeLessThan(numberY(town));
@@ -140,13 +140,13 @@ test('Neben Fluss und Grenze rückt der Ortsrand nach innen und bleibt gleich st
   expect(corners.every((p) => Math.abs(p.x - c.x) < RING.outer)).toBe(true);
 });
 
-test('Der Ortsrand weicht auch einer Grenze aus, im Feld und am blassen Kartenrand', () => {
+test('the place ring also avoids a border, in the field and on the pale map rim', () => {
   const inner = (p: ReturnType<typeof createPlan>) => {
     const ring = buildScene(p).find((s) => s.type === 'path' && s.stroke === COLOR_STYLE.town && s.width === RING.width);
     if (ring?.type !== 'path') throw new Error('Kein Ortsrand');
     return ring.path.flatMap((s) => (s[0] === 'M' || s[0] === 'L' ? [{ x: s[1], y: s[2] }] : []));
   };
-  // 0,1 liegt am linken Kartenrand, Richtung 4 zeigt hinaus, Richtung 1 ins Spielfeld.
+  // 0,1 lies on the left map rim, direction 4 points out, direction 1 into the playing area.
   const town = addPlace('0,1', 'town', 'Aachen').apply(createPlan(9, 7));
   for (const direction of [1, 4]) {
     const edge = fieldEdge(0, 1, direction);
@@ -156,7 +156,7 @@ test('Der Ortsrand weicht auch einer Grenze aus, im Feld und am blassen Kartenra
   }
 });
 
-test('Stadtpunkt: roter Punkt in der Feldmitte, der Name kleiner daneben, kein Rand', () => {
+test('town dot: red dot in the field centre, the name smaller beside it, no ring', () => {
   const dotted = addPlace('3,3', 'dot', 'Prag').apply(createPlan(9, 7));
   const c = fieldCenter(3, 3);
   const [label] = placeLabels(dotted);
@@ -168,11 +168,11 @@ test('Stadtpunkt: roter Punkt in der Feldmitte, der Name kleiner daneben, kein R
   expect(scene.some((s) => s.stroke === COLOR_STYLE.town && s.width === RING.width)).toBe(false);
 });
 
-test('Namen stehen in Großbuchstaben, ß wird zu ẞ', () => {
+test('names are in capital letters, ß becomes ẞ', () => {
   expect(mapName(' Großenhude an der Hölle')).toBe('GROẞENHUDE AN DER HÖLLE');
 });
 
-test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => {
+test('two-line names: no white fringe lies over the upper line', () => {
   const place = { ...plan.places[0]!, field: '1,1', name: 'Straßenbahn-Museum Äußere Höhe' };
   const texts = buildScene({ ...createPlan(3, 3), places: [place] }).filter((s) => s.type === 'text');
   expect(texts.filter((t) => t.halo).map((t) => t.text)).toEqual(['STRAẞENBAHN-MUSEUM', 'ÄUẞERE HÖHE']);
@@ -180,8 +180,8 @@ test('Zweizeilige Namen: Kein weißer Saum liegt über der oberen Zeile', () => 
   expect(texts.slice(lastHalo + 1).map((t) => t.text)).toEqual(['STRAẞENBAHN-MUSEUM']);
 });
 
-test('Fluss und Grenze auf derselben Kante: der Fluss behält seinen Platz, die Grenze säumt ihn', () => {
-  // Die Grenze schließt das Feld ein; auf dieser Seite liegt der Saum.
+test('river and border on the same edge: the river keeps its place, the border lines it', () => {
+  // The border encloses the field; on this side lies the lining.
   const enclosed = setBorders([0, 1, 2, 3, 4, 5].map((d) => fieldEdge(3, 3, d)), true).apply(createPlan(7, 7));
   const edge = fieldEdge(3, 3, 1);
   const scene = buildScene(setRivers([edge], true).apply(enclosed));
@@ -192,7 +192,7 @@ test('Fluss und Grenze auf derselben Kante: der Fluss behält seinen Platz, die 
   expect(positions(COLOR_STYLE.border)).toContainEqual(expect.closeTo(x - (1.3 + 0.95) / 2));
 });
 
-test('Grenzen werden mit wachsendem Maßstab dünner und blasser, verschwinden aber nie', () => {
+test('borders get thinner and paler with growing scale but never disappear', () => {
   const bordered = setBorders([fieldEdge(3, 3, 1)], true).apply(createPlan(7, 7));
   const pen = (metersPerField?: number) =>
     borderPen(metersPerField ? { ...bordered, geo: { lat: 50, lon: 10, metersPerField } } : bordered, COLOR_STYLE);
@@ -207,13 +207,13 @@ test('Grenzen werden mit wachsendem Maßstab dünner und blasser, verschwinden a
   expect(drawn).toContainEqual(expect.objectContaining({ stroke: land.color, width: land.width }));
 });
 
-test('SVG enthält Orte, maskiert Sonderzeichen und keine ungültigen Zahlen', () => {
+test('SVG contains places, escapes special characters and has no invalid numbers', () => {
   const svg = shapesToSvg(buildScene({ ...plan, places: [{ ...plan.places[0]!, name: 'A & <B>' }] }));
   expect(svg).toContain('A &amp; &lt;B&gt;');
   expect(svg).not.toMatch(/NaN|undefined|Infinity/);
 });
 
-test('jedes einheitliche Gelände und winzige Pläne lassen sich zeichnen', () => {
+test('every uniform terrain and tiny plans can be drawn', () => {
   for (const terrain of ['land', 'hill', 'sea', 'lake'] as const) {
     expect(shapesToSvg(buildScene(createPlan(3, 3, { terrain })))).not.toMatch(/NaN|undefined/);
   }

@@ -1,4 +1,4 @@
-// Netz und PNG-Dekodierung für Skripte und Tests in Node, mit Zwischenspeicher auf der Platte.
+// Network and PNG decoding for scripts and tests in Node, with a cache on disk.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { gunzipSync, inflateSync } from 'node:zlib';
 import type { Services } from '../src/geo/load.ts';
 
-/** Dateiname zu einer Adresse: lesbar, ohne Datum der Kacheln. */
+/** File name for an address: readable, without the date of the tiles. */
 export function cacheName(url: string): string {
   const { hostname, pathname, search } = new URL(url);
   const path = pathname.replace(/\/planet\/\d+_\d+_pt\//, '/planet/').replace(/[^\w.]+/g, '_');
@@ -33,7 +33,7 @@ export function cachedServices(directory: string): Services {
   };
 }
 
-/** Dateien aus `<gegend>.kacheln.gz`, siehe `testkacheln.ts`. Schlüssel wie bei `cacheName`. */
+/** Files from `<region>.kacheln.gz`, see `testkacheln.ts`. Keys as with `cacheName`. */
 export async function readBundle(path: string): Promise<Map<string, Uint8Array>> {
   const bytes = gunzipSync(await readFile(path));
   const line = bytes.indexOf(10);
@@ -46,7 +46,7 @@ export async function readBundle(path: string): Promise<Map<string, Uint8Array>>
   return files;
 }
 
-/** Nur gespeicherte Antworten, nie das Netz. */
+/** Only stored answers, never the network. */
 export function offlineServices(files: ReadonlyMap<string, Uint8Array>): Services {
   return {
     decodePng: async (bytes) => decodePng(bytes),
@@ -58,7 +58,7 @@ export function offlineServices(files: ReadonlyMap<string, Uint8Array>): Service
   };
 }
 
-/** PNG mit 8 Bit je Kanal, ohne Zeilensprung: so liefert der Höhendienst seine Kacheln. */
+/** PNG with 8 bits per channel, not interlaced: that is how the elevation service delivers its tiles. */
 export function decodePng(bytes: Uint8Array): Uint8Array {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let width = 0;

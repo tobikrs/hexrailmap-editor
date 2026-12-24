@@ -1,10 +1,10 @@
 /**
- * Der Worker für den fertigen Plan holt seine Dateien beim Worker der Vorschau. So teilen sich
- * beide den Kachelspeicher und die sechs Leitungen, und die Vorschau kommt zuerst.
+ * The worker for the finished plan fetches its files from the preview worker. This way both share the tile
+ * store and the six connections, and the preview comes first.
  */
 import type { Services } from '../load.ts';
 
-/** Ein Ende eines `MessageChannel`. */
+/** One end of a `MessageChannel`. */
 export interface FilePort {
   postMessage(message: unknown): void;
   onmessage: ((event: MessageEvent) => void) | null;
@@ -13,7 +13,7 @@ export interface FilePort {
 type Ask = { id: number; url: string } | { id: number; abort: true };
 type Answer = { id: number; bytes: Uint8Array | null } | { id: number; error: string };
 
-/** Beantwortet Anfragen mit `get`. */
+/** Answers requests with `get`. */
 export function serveFiles(port: FilePort, get: Services['get']): void {
   const running = new Map<number, AbortController>();
   port.onmessage = ({ data }) => {
@@ -35,7 +35,7 @@ export function serveFiles(port: FilePort, get: Services['get']): void {
   };
 }
 
-/** `Services.get` über diesen Weg. */
+/** `Services.get` over this route. */
 export function remoteFiles(port: FilePort): Services['get'] {
   let count = 0;
   const open = new Map<number, { resolve: (bytes: Uint8Array | null) => void; reject: (reason: unknown) => void }>();

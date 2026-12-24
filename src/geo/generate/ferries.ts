@@ -1,4 +1,4 @@
-/** Echte Fährlinien auf Küstenfelder abbilden: zuerst Inseln anbinden, dann lange Umwege sparen. */
+/** Maps real ferry lines onto coast fields: first connect islands, then save long detours. */
 import { findFerryPath } from '../../core/ferries.ts';
 import { distance, HEX_MM, shortestPath, type FieldKey, type Point } from '../../core/hex.ts';
 import type { Ferry, Plan } from '../../core/plan.ts';
@@ -6,31 +6,31 @@ import { fieldDistances, groupFields, indexAt, keyOf, type Board } from './board
 import { resample } from './courses.ts';
 import type { Coast } from './water.ts';
 
-/** Höchstzahl der Fähren je Plan. */
+/** Maximum number of ferries per plan. */
 export const MAX_FERRIES = 8;
-/** So viele Felder Umweg über Land muss eine Fähre ohne Insel mindestens sparen. */
+/** A ferry without an island must save at least this many fields of detour over land. */
 export const MIN_DETOUR = 12;
-/** Enden, die näher beieinanderliegen (mm), gelten als verbunden. */
+/** Ends closer to each other than this (mm) count as connected. */
 const JOIN = 1;
-/** So nah (mm) an einer Anlegestelle gehört ein Punkt zu deren Hafen. */
+/** A point this close (mm) to a landing belongs to its harbour. */
 const PORT_RADIUS = 0.75 * HEX_MM;
 
 export interface FerryInput {
   board: Board;
   coast: Coast;
-  /** Plan mit fertigem Gelände. */
+  /** Plan with finished terrain. */
   plan: Plan;
-  /** Land, das zum Spiel gehört, also nicht im Ausland liegt. */
+  /** Land that is part of the game, that is, not abroad. */
   buildable: (field: number) => boolean;
   lines: readonly (readonly Point[])[];
-  /** Wie wichtig der wichtigste Ort auf diesen Feldern ist, 0 ohne Ort. */
+  /** How important the most important place on these fields is, 0 without a place. */
   worth: (fields: readonly number[]) => number;
 }
 
 interface Landing {
   node: number;
   field: number;
-  /** Aufschlag für Stellen, an denen die Linie nur vorbeiführt. */
+  /** Surcharge for spots that the line only passes by. */
   penalty: number;
 }
 
@@ -45,7 +45,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
   const mainland = groups.reduce((best, g, i) => (g.length > groups[best]!.length ? i : best), 0);
   const connected = new Set([mainland]);
 
-  /** Landmasse, in deren Hafennähe ein Punkt der Linien liegt; Linien treffen sich oft kurz vor dem Hafen. */
+  /** Landmass near whose harbour a point of the lines lies; lines often meet just before the harbour. */
   const portOf = nodes.map((p) => {
     let [mass, nearest] = [-1, PORT_RADIUS];
     for (const l of landings) {
@@ -54,15 +54,15 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     }
     return mass;
   });
-  /** Im Hafen einer fremden Landmasse endet die Fahrt: Von dort fährt eine eigene Linie weiter. */
+  /** In the harbour of another landmass the trip ends: from there a line of its own continues. */
   const sailsOn = (node: number, next: number, home: number): boolean => {
     const port = portOf[node]!;
     return port < 0 || port === home || portOf[next] === port;
   };
 
   /**
-   * Günstigste Linie von einer Gruppe von Anlegestellen zu einer anderen; `home` ist die
-   * Landmasse der ersten. Ohne `home` darf die Fahrt an fremden Häfen vorbeiführen.
+   * Cheapest line from one group of landings to another; `home` is the landmass of the first. Without `home`
+   * the trip may pass other harbours.
    */
   const crossing = (from: Landing[], to: Landing[], home: number | null) => {
     if (from.length === 0 || to.length === 0) return null;
@@ -102,7 +102,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     return true;
   };
 
-  // Inseln: immer die lohnendste, die sich an das schon verbundene Gebiet anschließen lässt.
+  // Islands: always the most worthwhile one that can be attached to the already connected area.
   const failed = new Set<number>();
   let strict = true;
   while (ferries.length < MAX_FERRIES) {
@@ -115,7 +115,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
         landings.filter((l) => massOf[l.field] === mass),
         landings
           .filter((l) => connected.has(massOf[l.field]!))
-          // Lieber zum Festland als von Insel zu Insel.
+          // Rather to the mainland than from island to island.
           .map((l) => (massOf[l.field] === mainland ? l : { ...l, penalty: l.penalty + 3 * HEX_MM })),
         strict ? mass : null,
       );
@@ -123,7 +123,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     });
     if (!best && !strict) break;
     if (!best) {
-      // Manche Insel ist nur an einer anderen vorbei zu erreichen.
+      // Some islands can only be reached past another one.
       strict = false;
       continue;
     }
@@ -133,7 +133,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     else failed.add(mass);
   }
 
-  // Abkürzungen zwischen Orten, die an Land weit auseinanderliegen.
+  // Shortcuts between places that lie far apart over land.
   const landingField = new Map(landings.map((l) => [l.node, l.field]));
   const ends = landings.filter((l) => l.penalty === 0 && connected.has(massOf[l.field]!));
   for (;;) {
@@ -146,7 +146,7 @@ export function chooseFerries(input: FerryInput): Ferry[] {
     let best: { a: number; b: number; saved: number } | null = null;
     for (const start of ends) {
       const byLand = fieldDistances(board, [start.field], buildable, existing);
-      // Hinter einem anderen Hafen endet die Fahrt: Von dort fährt eine eigene Linie weiter.
+      // Beyond another harbour the trip ends: from there a line of its own continues.
       const home = massOf[start.field]!;
       const reach = networkDistances(start.node, nodes, links, (node, next) => {
         const stop = landingField.get(node);
@@ -175,7 +175,7 @@ function indexOf(board: Board, key: FieldKey): number {
 function buildNetwork(lines: readonly (readonly Point[])[]) {
   const nodes: Point[] = [];
   const links: Set<number>[] = [];
-  /** Punkte in Kästchen, damit nahe Punkte schnell gefunden werden. */
+  /** Points in small boxes, so that nearby points are found quickly. */
   const boxes = new Map<string, number[]>();
   const box = (p: Point) => [Math.floor(p.x / JOIN), Math.floor(p.y / JOIN)] as const;
   const nodeAt = (p: Point): number => {
@@ -213,7 +213,7 @@ function buildNetwork(lines: readonly (readonly Point[])[]) {
   return { nodes, links };
 }
 
-/** Stellen, an denen eine Linie an ein Küstenfeld des Plans anlegen kann. */
+/** Spots where a line can dock at a coast field of the plan. */
 function findLandings(
   { board, coast, plan, buildable }: FerryInput,
   nodes: readonly Point[],
@@ -226,7 +226,7 @@ function findLandings(
   nodes.forEach((p, node) => {
     if (indexAt(board, p) < 0) return;
     const isEnd = links[node]!.size === 1;
-    // Durchgehende Linien legen nur an, wo sie die Küste wirklich berühren; sonst fahren sie vorbei.
+    // Continuous lines only dock where they really touch the coast; otherwise they pass by.
     const mass = coast.massAt(p, isEnd ? undefined : 1);
     if (mass < 0 && !isEnd) return;
     let field = -1;

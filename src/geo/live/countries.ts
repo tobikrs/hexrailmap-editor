@@ -1,7 +1,8 @@
 /**
- * Land je Feld, dieselbe Regel für Vorschau und fertigen Plan. Sie hängt nur vom Ort ab: Es zählt das
- * Land mit dem größten Anteil am Feld, gemessen an denselben Punkten rund um jede Feldmitte. Wo die
- * Länderflächen nur Meer kennen, an Küsten und kleinen Inseln, zählt das nächste Land der Welt.
+ * Country per field, the same rule for preview and finished plan. It depends only on the location: what
+ * counts is the country with the largest share of the field, measured at the same points around every field
+ * centre. Where the country areas know only sea, at coasts and small islands, the nearest country in the
+ * world counts.
  */
 import { fieldCenter, HEX_MM, HEX_RADIUS, type Field } from '../../core/hex.ts';
 import { toWorld, type Projection } from '../mercator.ts';
@@ -10,14 +11,14 @@ import { fillArea, nearestArea, type Lands } from './lands.ts';
 import { inBlock } from './measure.ts';
 
 /**
- * Messpunkte je Feldbreite und je Reihe, rund 320 je Feld. Ungerade Reihen stehen um 10 Punkte
- * versetzt, deshalb liegen die Punkte in jedem Feld gleich, egal wo Block oder Plan beginnen.
+ * Sample points per field width and per row, around 320 per field. Odd rows are shifted by 10 points, so the
+ * points lie the same in every field, no matter where block or plan begin.
  */
 const [ACROSS, DOWN] = [20, 16];
 const [DX, DY] = [HEX_MM / ACROSS, (1.5 * HEX_RADIUS) / DOWN];
 const WIDTH = (BLOCK + 0.5) * ACROSS;
 const HEIGHT = Math.ceil((BLOCK_HEIGHT + HEX_RADIUS / 2) / DY);
-/** Feld im Block je Messpunkt, -1 außerhalb. */
+/** Field within the block per sample point, -1 outside. */
 const FIELD_AT = Int8Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
   inBlock({ x: ((i % WIDTH) + 0.5) * DX, y: (Math.floor(i / WIDTH) + 0.5) * DY }),
 );
@@ -33,7 +34,9 @@ export class CountryMap {
     this.#lands = lands;
   }
 
-  /** Land (`Country.id`) mit dem größten Anteil am Feld; `null`, wo die Länderflächen nur Meer kennen. */
+  /**
+   * Country (`Country.id`) with the largest share of the field; `null` where the country areas know only sea.
+   */
   measured(field: Field): string | null {
     const id = blockOf(field);
     const key = blockKey(id);
@@ -42,7 +45,7 @@ export class CountryMap {
     return block[indexInBlock(field)]!;
   }
 
-  /** Land, zu dem das Feld gehört, wenn es Land ist. */
+  /** Country to which the field belongs if it is land. */
   at(field: Field): string {
     const measured = this.measured(field);
     if (measured !== null) return measured;
@@ -74,7 +77,7 @@ export class CountryMap {
         });
       }
     }
-    // Bei Gleichstand gilt eine feste Reihenfolge, damit nichts vom Zufall abhängt.
+    // On a tie a fixed order applies, so that nothing depends on chance.
     const sorted = [...counts].sort(([a], [b]) => (a < b ? -1 : 1));
     return Array.from({ length: BLOCK_FIELDS }, (_, field) => {
       let [best, most]: [string | null, number] = [null, 0];

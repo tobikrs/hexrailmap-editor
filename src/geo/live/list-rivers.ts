@@ -1,4 +1,4 @@
-/** Große Flüsse der mitgelieferten Liste auf den Kanten eines Gitters, blockweise und unabhängig vom Ausschnitt. */
+/** Large rivers of the bundled list on the edges of a grid, block by block and independent of the excerpt. */
 import { edgeBetween, edgeFields, HEX_MM, vertexFields, type EdgeKey, type VertexKey } from '../../core/hex.ts';
 import { cornersAlong } from '../generate/corners.ts';
 import { isLongEnough, type ListedRiver } from '../large-rivers.ts';
@@ -14,10 +14,10 @@ export class ListRivers {
   readonly #done = new Set<string>();
   readonly #edges = new Map<string, Set<EdgeKey>>();
   readonly #ends = new Map<string, Set<VertexKey>>();
-  /** Ecken, an denen ein Fluss beginnt oder durchläuft. */
+  /** Vertices where a river starts or passes through. */
   readonly #passed = new Set<VertexKey>();
 
-  /** Flüsse bis zu diesem Rang, 0 = größter Strom. */
+  /** Rivers up to this rank, 0 = largest stream. */
   constructor(lattice: Lattice, list: readonly ListedRiver[], rank: number) {
     this.#lattice = lattice;
     this.#rivers = list
@@ -28,26 +28,26 @@ export class ListRivers {
       });
   }
 
-  /** Flusskanten, die an ein Feld des Blocks grenzen, auch durch Wasser. */
+  /** River edges that border a field of the block, also through water. */
   edges(block: BlockId): ReadonlySet<EdgeKey> {
     this.#lay(block);
     return this.#edges.get(blockKey(block)) ?? NONE;
   }
 
-  /** Ecken im Block, an denen ein Fluss endet und kein anderer weiterfließt. */
+  /** Vertices in the block where a river ends and no other continues. */
   mouths(block: BlockId): VertexKey[] {
     this.#lay(block);
     return [...(this.#ends.get(blockKey(block)) ?? NONE)].filter((v) => !this.#passed.has(v));
   }
 
-  /** Legt alle Flüsse, die den Block berühren, immer mit ganzem Verlauf. */
+  /** Lays all rivers that touch the block, always with their whole course. */
   #lay(block: BlockId): void {
     const own = blockKey(block);
     if (this.#done.has(own)) return;
     this.#done.add(own);
     const rect = blockRect(this.#lattice, block);
     const pad = 2 * HEX_MM * this.#lattice.worldPerMm;
-    // Über die Datumsgrenze hinaus wiederholt sich die Welt.
+    // Beyond the date line the world repeats.
     for (let turn = Math.floor(rect.left - pad); turn <= Math.floor(rect.right + pad); turn++) {
       this.#rivers.forEach(({ box, points }, i) => {
         if (box.left + turn > rect.right + pad || box.right + turn < rect.left - pad) return;

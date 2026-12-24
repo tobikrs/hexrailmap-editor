@@ -1,4 +1,4 @@
-// Erzeugt tests/fixtures/beispiel.dampfross.json. Aufruf: node scripts/beispielplan.ts
+// Creates tests/fixtures/beispiel.dampfross.json. Usage: node scripts/beispielplan.ts
 import { writeFileSync } from 'node:fs';
 import {
   addFerry,
@@ -25,7 +25,7 @@ import {
 import { nextNumber } from '../src/core/numbering.ts';
 import { canCarryRiver, createPlan, type Plan } from '../src/core/plan.ts';
 
-// F Flachland, H Hügel, M Meer, S See, A Ausland (wird zur Grenze)
+// F flat land, H hill, M sea, S lake, A abroad (becomes a border)
 const MAP = `
 MMMMMMMMMMMMMMMMMMMMMMMMMMMFFFFF
 MMMMMMMMMMMMMMMMMMMMMMMMMFFFFFFF
@@ -66,13 +66,13 @@ const TOWNS: [number, number, string][] = [
   [18, 18, 'Hällestadt'], [21, 17, 'Leipnitz'], [26, 16, 'Görlau'], [4, 20, 'Siegtal'],
   [9, 20, 'Kässelbach'], [15, 20, 'Eisenrode'], [21, 21, 'Chemlitz'], [26, 20, 'Bautz'],
 ];
-/** Weitere Nummern großer Städte. */
+/** Further numbers of large cities. */
 const EXTRA = ['Magdheim', 'Magdheim', 'Großenhude'];
 const SPECIALS: [number, number, string][] = [
   [31, 1, 'Skagenhafen'], [30, 11, 'Ostgrenze'], [0, 14, 'Amstelveen'], [0, 20, 'Köln'],
   [12, 23, 'Frankfurt'], [26, 23, 'Prag'],
 ];
-// Wegpunkte als Felder; gezogen wird zur nächsten Ecke. `true`: nächste Ecke am Wasser (Mündung).
+// Waypoints as fields; drawn to the nearest vertex. `true`: nearest vertex on water (mouth).
 const RIVERS: [number, number, boolean?][][] = [
   [[12, 22], [11, 18], [12, 14], [9, 11], [8, 8, true]],
   [[7, 18], [9, 16], [12, 14]],
@@ -122,7 +122,7 @@ for (const name of EXTRA) {
   run(addNumber(plan.places.find((p) => p.name === name)!.id, nextNumber(plan, 'town')!));
 }
 run(renumberPlaces());
-run(addFerry('5,5', '8,7')); // Insel zum Festland, zwei Orte
-run(addFerry('16,3', '22,3')); // zwei Hafenfelder
+run(addFerry('5,5', '8,7')); // Island to the mainland, two places
+run(addFerry('16,3', '22,3')); // two harbour fields
 writeFileSync(new URL('../tests/fixtures/beispiel.dampfross.json', import.meta.url), serializePlan(plan));
 console.log(`${plan.places.length} Orte, ${plan.rivers.size} Flusskanten, ${plan.ferries.length} Fähren`);

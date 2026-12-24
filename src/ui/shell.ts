@@ -7,22 +7,22 @@ import type { Editor } from './editor.svelte.ts';
 import type { IconName } from './Icon.svelte';
 import type { Tool } from './tools.ts';
 
-/** Womit der Kartenmodus beginnt. */
+/** What map mode starts with. */
 export interface MapStart {
-  /** Gleich nach diesem Ort suchen. */
+  /** Search for this place right away. */
   place?: string;
-  /** Der Cursor steht in der Ortssuche. */
+  /** The cursor is in the place search. */
   search?: boolean;
 }
 
-/** Zustand und Aktionen, die `App.svelte` der Oberfläche reicht. */
+/** State and actions that `App.svelte` passes to the user interface. */
 export interface Shell {
   readonly editor: Editor;
-  /** Noch kein Plan gewählt: Die Oberfläche zeigt ihre Startansicht. */
+  /** No plan chosen yet: the user interface shows its start view. */
   readonly starting: boolean;
-  /** Der nächste Schritt oder warum es hier nicht geht. */
+  /** The next step, or why it is not possible here. */
   readonly hint: string;
-  /** Feld unter dem Zeiger. */
+  /** Field under the pointer. */
   readonly hoverText: string;
   readonly findings: Finding[];
   readonly saved: { text: string; failed: boolean };
@@ -35,7 +35,7 @@ export interface Shell {
   /** Opens „Neuer Plan“, optionally with a format preselected. */
   openNew(format?: Format): void;
   showExamples(): void;
-  /** Öffnet den Kartenmodus: den Weg zu einem Plan aus echter Landschaft. */
+  /** Opens map mode: the way to a plan from real landscape. */
   openMap(start?: MapStart): void;
   openFile(): void;
   /** Opens the dice panel for the open plan. */
@@ -50,15 +50,15 @@ export interface LayoutProps {
 }
 
 export interface MapOptions {
-  /** Was die Leisten je Seite verdecken; ohne Angabe nichts. */
+  /** What the bars cover on each side; nothing if omitted. */
   inset?: Partial<Insets>;
-  /** Freier Tisch um das Papier in Bildpunkten. */
+  /** Free table around the paper in pixels. */
   margin?: number;
-  /** Was eine offene Liste rechts verdeckt, vom Rand gemessen. */
+  /** What an open list on the right covers, measured from the edge. */
   cover?: number;
 }
 
-/** Abstände zum Rand der Kartenfläche in Bildpunkten. */
+/** Distances to the edge of the map area in pixels. */
 export interface Insets {
   top: number;
   right: number;
@@ -66,7 +66,7 @@ export interface Insets {
   left: number;
 }
 
-/** Mitte der Auswahl auf der Kartenfläche in Bildpunkten und ihr halber Durchmesser. */
+/** Centre of the selection on the map area in pixels and its half diameter. */
 export interface Anchor extends Point {
   reach: number;
 }
@@ -75,15 +75,15 @@ export type ActionId = 'undo' | 'redo' | 'places' | 'check' | 'save' | 'map' | '
 
 export interface Action {
   name: string;
-  /** Ausführlich mit Tastenkürzel, für den Tooltip. */
+  /** In full with keyboard shortcut, for the tooltip. */
   title: string;
   icon: IconName;
   disabled: boolean;
-  /** Nur bei Schaltern. */
+  /** Only for toggles. */
   pressed?: boolean;
-  /** Zahl der offenen Punkte. */
+  /** Count of open points. */
   count?: number;
-  /** Zusatz für Vorleseprogramme. */
+  /** Addition for screen readers. */
   detail?: string;
   testId?: string;
   run: () => void;
@@ -95,7 +95,7 @@ export const BRUSH_SIZES = [
   { size: 3, name: 'Breit', title: '3 Felder breit (# wechselt)' },
 ] as const;
 
-/** Gelände wählen heißt malen wollen, außer beim Füllen. */
+/** Choosing terrain means wanting to paint, except when filling. */
 export function pickTerrain(editor: Editor, terrain: Terrain): void {
   editor.terrain = terrain;
   if (editor.tool !== 'fill') editor.setTool('brush');
@@ -106,7 +106,7 @@ export function pickBrushSize(editor: Editor, size: 1 | 3): void {
   editor.setTool('brush');
 }
 
-/** Gemeinsame Eigenschaften der Schaltflächen; das Aussehen bestimmt die Oberfläche. */
+/** Common properties of the buttons; the user interface decides the appearance. */
 export const toolProps = ({ editor, starting }: Shell, tool: Tool) => ({
   type: 'button' as const,
   'aria-pressed': !starting && editor.tool === tool.id,

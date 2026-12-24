@@ -7,7 +7,7 @@ import {
 } from '../core/hex.ts';
 import { allFields, terrainAt, type Plan, type Terrain } from '../core/plan.ts';
 
-/** Umriss eines Geländes als geschlossene Eckenfolgen im Uhrzeigersinn. */
+/** Outline of a terrain as closed vertex sequences, clockwise. */
 export function outline(plan: Plan, inside: (t: Terrain) => boolean): VertexKey[][] {
   const next = new Map<VertexKey, VertexKey>();
   for (const { col, row } of allFields(plan)) {
@@ -33,7 +33,7 @@ export function outline(plan: Plan, inside: (t: Terrain) => boolean): VertexKey[
   return loops;
 }
 
-/** Zerlegt Kanten in Linienzüge zwischen Enden und Verzweigungen. */
+/** Splits edges into polylines between ends and branches. */
 export function chains(edges: Iterable<EdgeKey>): VertexKey[][] {
   const links = new Map<VertexKey, Set<VertexKey>>();
   const link = (a: VertexKey, b: VertexKey) => {

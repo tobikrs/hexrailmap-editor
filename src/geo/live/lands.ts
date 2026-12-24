@@ -1,30 +1,30 @@
 /**
- * Länderflächen der ganzen Welt (Natural Earth, Paket `world-atlas`) in Weltkoordinaten. Sie sagen
- * genau, was über Land zusammenhängt: Flächen mit gemeinsamer Grenze gehören zur selben Landmasse.
+ * Country areas of the whole world (Natural Earth, package `world-atlas`) in world coordinates. They tell
+ * exactly what is connected over land: areas with a common border belong to the same landmass.
  */
 import type { Topology } from 'topojson-specification';
 import { lonLatToWorld } from '../mercator.ts';
 
 export interface Area {
-  /** Ringe als x, y, x, y … in Weltkoordinaten; jenseits der Datumsgrenze auch unter 0 oder über 1. */
+  /** Rings as x, y, x, y … in world coordinates; beyond the date line also below 0 or above 1. */
   rings: Float64Array[];
   left: number;
   right: number;
   top: number;
   bottom: number;
   country: number;
-  /** Landmasse: alles, was über gemeinsame Grenzen zusammenhängt. */
+  /** Landmass: everything that is connected via common borders. */
   mass: number;
-  /** Fläche in Weltkoordinaten. */
+  /** Area in world coordinates. */
   size: number;
 }
 
 export interface Lands {
   areas: Area[];
-  /** `id`: ISO-Ziffern oder der Name, wenn das Gebiet keinen Code hat. Zwei Gebiete können ihn teilen. */
+  /** `id`: ISO digits, or the name if the territory has no code. Two territories can share it. */
   countries: { id: string; name: string; size: number; areas: number[] }[];
   masses: { size: number; areas: number[] }[];
-  /** Ob zwei Flächen dieselbe sind oder eine Grenze teilen. */
+  /** Whether two areas are the same or share a border. */
   joined(a: number, b: number): boolean;
 }
 
@@ -54,9 +54,9 @@ export function readLands(atlas: Topology): Lands {
         numbers.push(arc[2 * k]!, arc[2 * k + 1]!);
       }
     }
-    // Über die Datumsgrenze geht es weiter statt zurück ans andere Ende der Welt.
+    // Across the date line it goes on instead of back to the other end of the world.
     for (let i = 2; i < numbers.length; i += 2) numbers[i]! -= Math.round(numbers[i]! - numbers[i - 2]!);
-    // Die Antarktis reicht einmal rundherum; unter ihr schließt der Kartenrand.
+    // Antarctica reaches all the way round; below it the map edge closes.
     const [first, last] = [numbers[0]!, numbers.at(-2)!];
     if (Math.abs(last - first) > 0.5) numbers.push(last, 1.1, first, 1.1);
     return Float64Array.from(numbers);
@@ -118,7 +118,7 @@ export function readLands(atlas: Topology): Lands {
   return { areas, countries, masses, joined: (a, b) => a === b || beside[a]!.has(b) };
 }
 
-/** Landmasse an einer Stelle; -1 im Meer und an Küsten, die Natural Earth gröber zeichnet. */
+/** Landmass at a spot; -1 in the sea and at coasts that Natural Earth draws more coarsely. */
 export function massAt({ areas }: Lands, x: number, y: number): number {
   for (const a of areas) {
     for (const px of [x - 1, x, x + 1]) {
@@ -136,9 +136,9 @@ export function massAt({ areas }: Lands, x: number, y: number): number {
   return -1;
 }
 
-/** Die Fläche, die einer Stelle am nächsten liegt, auch über die Datumsgrenze hinweg. */
+/** The area closest to a spot, also across the date line. */
 export function nearestArea({ areas }: Lands, x: number, y: number): Area {
-  /** Quadrat des Abstands zum umschließenden Rechteck, höchstens so groß wie der wirkliche. */
+  /** Square of the distance to the enclosing rectangle, at most as large as the real one. */
   const least = (a: Area): number => {
     const px = x - Math.round(x - (a.left + a.right) / 2);
     return Math.max(a.left - px, px - a.right, 0) ** 2 + Math.max(a.top - y, y - a.bottom, 0) ** 2;
@@ -158,7 +158,7 @@ export function nearestArea({ areas }: Lands, x: number, y: number): Area {
   return nearest;
 }
 
-/** Quadrat des Abstands zum Umriss einer Fläche. */
+/** Square of the distance to the outline of an area. */
 function distanceTo({ rings, left, right }: Area, x: number, y: number): number {
   const px = x - Math.round(x - (left + right) / 2);
   let best = Infinity;
@@ -175,18 +175,18 @@ function distanceTo({ rings, left, right }: Area, x: number, y: number): number 
   return best;
 }
 
-/** Messpunkte in gleichen Abständen: der erste liegt einen halben Schritt neben `left` und `top`. */
+/** Sample points at equal spacing: the first lies half a step from `left` and `top`. */
 export interface Samples {
   left: number;
   top: number;
-  /** Abstand nebeneinander und untereinander in Weltkoordinaten. */
+  /** Horizontal and vertical spacing in world coordinates. */
   dx: number;
   dy: number;
   width: number;
   height: number;
 }
 
-/** Ruft `paint` für jede Strecke von Messpunkten in der Fläche auf, das Ende zählt nicht mit (Gerade-ungerade-Regel). */
+/** Calls `paint` for every run of sample points in the area, the end does not count (even-odd rule). */
 export function fillArea(
   rings: readonly Float64Array[],
   { left, top, dx, dy, width, height }: Samples,

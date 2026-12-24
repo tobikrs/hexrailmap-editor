@@ -26,25 +26,28 @@
 
   let { editor, start = {}, onclose }: { editor: Editor; start?: MapStart; onclose: () => void } = $props();
 
-  /** Ausschnitt für Pläne ohne Bezug zur Erde: Deutschland. */
+  /** Excerpt for plans without a relation to the Earth: Germany. */
   const GERMANY = { lat: 51.2, lon: 10.3, metersPerField: 38_000 };
-  /** Tastatur mit Umschalt: so viele Felder auf einmal. */
+  /** Keyboard with shift: this many fields at once. */
   const LEAP = 8;
-  /** So lange ruht ein Regler, bevor gerechnet wird. */
+  /** This long a slider rests before computing. */
   const PAUSE = 150;
-  /** Links die Spalte mit den Einstellungen (272 Punkte samt Rand), rechts die Zoomknöpfe; wie im CSS. */
+  /**
+   * On the left the column with the settings (272 points including margin), on the right the zoom buttons; as
+   * in the CSS.
+   */
   const SIDE_LEFT = 296;
   const SIDE_RIGHT = 64;
   /** From this scale on, coasts and countries are recognisable on the map itself. */
   const OVERVIEW_BELOW = 15_000;
 
-  // Der Rahmen beginnt mit der Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
+  // The frame starts with the size of the plan; if the plan changes, the mode is long closed.
   let cols = $state(untrack(() => editor.plan.cols));
   let rows = $state(untrack(() => editor.plan.rows));
   const board = $derived(boardSize(cols, rows));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Beides steht beim Öffnen fest und ändert sich nicht: Die Leiste unten bleibt gleich hoch.
+  // Both are fixed on opening and do not change: the bar at the bottom stays the same height.
   const origin = untrack(() => editor.plan);
   const placed = origin.geo !== undefined;
   const warning = untrack(() =>
@@ -52,8 +55,8 @@
   );
   const heading = placed ? 'Ausschnitt ändern' : 'Aus echter Landschaft';
 
-  /** Womit der Kartenmodus beginnt; bei älteren Plänen mit Grenzen kommt das Heimatland noch dazu. */
-  // Dice belong to the plan: „Ausschnitt ändern“ keeps them, a new plan starts with two W6.
+  /** What map mode starts with; for older plans with borders the home country is added. */
+  // Dice belong to the plan: “Ausschnitt ändern” (change excerpt) keeps them, a new plan starts with two W6.
   const dice = placed ? diceOf(origin) : DEFAULT_DICE;
   const most = townNumbers(dice).length;
   let initial: GenerateOptions = {
@@ -62,12 +65,12 @@
     dice,
     numbers: Math.min(origin.settings?.numbers ?? most, most),
   };
-  /** Was in der Spalte steht; die Sitzung folgt nach kurzer Ruhe. */
+  /** What is in the column; the session follows after a short rest. */
   let options = $state.raw<GenerateOptions>(initial);
   let abroad = $state(initial.home !== null || (!origin.settings && origin.borders.size > 0));
   let inFrame = $state.raw<CountryChoice[] | null>(null);
   let names = $state.raw<ReadonlyMap<string, string>>(new Map());
-  /** Ausschnitt beim Öffnen, um Unverändertes zu erkennen. */
+  /** Excerpt on opening, to recognise what is unchanged. */
   let startKey = '';
 
   let dialog: HTMLDialogElement;
@@ -80,11 +83,11 @@
   let footerHeight = $state(0);
 
   let session = $state.raw<MapSession | null>(null);
-  /** Der Ausschnitt unter dem Rahmen, neu nur, wenn er sich ändert. */
+  /** The excerpt under the frame, new only when it changes. */
   let here = $state.raw<({ key: string; frame: Frame } & Excerpt) | null>(null);
-  /** Auf „Übernehmen“ gewartet, bis der Plan fertig ist. */
+  /** Waiting on “Übernehmen” (apply) until the plan is finished. */
   let taking = $state(false);
-  /** Ob die vollständige Liste der Quellen offen ist. */
+  /** Whether the complete list of sources is open. */
   let showSources = $state(false);
   /** The overview starts folded in low windows, where the column needs the height. */
   let showOverview = $state(innerHeight >= 800);
@@ -93,14 +96,14 @@
   let hits = $state.raw<SearchHit[] | null>(null);
   let searching = $state(false);
   let searchError = $state('');
-  /** Zuletzt gesuchter Ort, als Titel für den Plan. */
+  /** Place searched for last, as the title for the plan. */
   let found: { name: string; lat: number; lon: number } | null = null;
   /** The search hit flown to; its extent may call for the other orientation. */
   let area = $state.raw<SearchHit | null>(null);
 
   const status = $derived(session?.status ?? 'loading');
 
-  /** Für die Messwerte: vom Loslassen oder der letzten Änderung bis zum fertigen Plan. */
+  /** For the measurements: from releasing or the last change to the finished plan. */
   let since = performance.now();
   let waiting = true;
   let planSeconds = $state<number | null>(null);
@@ -151,8 +154,8 @@
   );
 
   /**
-   * Ein Plan mit Kartenbezug öffnet genau dort, wo er liegt. Ohne Bezug geht es an der zuletzt
-   * besuchten Stelle weiter, auf einer der Zoomstufen.
+   * A plan with a map reference opens exactly where it lies. Without one, it continues at the place visited
+   * last, on one of the zoom levels.
    */
   function startExcerpt(): Excerpt {
     const { geo } = editor.plan;
@@ -162,7 +165,7 @@
     return { lattice, corner: cornerFor(lattice, lonLatToWorld(spot.lon, spot.lat), cols, rows) };
   }
 
-  // ---------- Takt ----------
+  // ---------- Cycle ----------
 
   let frames: number[] = [];
   let lastFrame = 0;
@@ -208,13 +211,13 @@
       cancelAnimationFrame(request);
       clearTimeout(timer);
       run?.abort();
-      // Ohne Bezug zur Erde öffnet der nächste Besuch wieder an dieser Stelle.
+      // Without a relation to the Earth, the next visit opens at this spot again.
       if (here) editor.mapSpot = { lat: here.frame.lat, lon: here.frame.lon, metersPerField: here.frame.metersPerField };
       session?.stop();
     };
   });
 
-  // Rahmen und Zeichenfläche folgen dem Fenster.
+  // Frame and drawing area follow the window.
   $effect(() => {
     if (width === 0 || height === 0 || headerHeight === 0 || footerHeight === 0) return;
     const insets = { top: headerHeight + 8, right: SIDE_RIGHT, bottom: footerHeight + 8, left: SIDE_LEFT };
@@ -230,14 +233,14 @@
         session = new MapSession(camera, cols, rows, calm);
         session.change(initial);
         startKey = excerptKey(camera.excerpt);
-        // Ein älterer Plan mit Grenzen weiß nicht, welches Land gemeint war: das in der Mitte.
+        // An older plan with borders does not know which country was meant: the one in the middle.
         if (abroad && initial.home === null) void chooseMiddle(true);
       }
       session.resize(screen, box);
     });
   });
 
-  // ---------- Einstellungen ----------
+  // ---------- Settings ----------
 
   let pending: Partial<GenerateOptions> = {};
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -252,7 +255,7 @@
     timer = setTimeout(commit, PAUSE);
   }
 
-  /** Was noch wartet, gleich an die Sitzung geben. */
+  /** Hand what is still waiting to the session right away. */
   function commit(): void {
     clearTimeout(timer);
     if (Object.keys(pending).length > 0) session?.change(pending);
@@ -271,7 +274,7 @@
     commit();
   }
 
-  /** Das Land in der Rahmenmitte; liegt dort Wasser, das nächste drumherum. */
+  /** The country in the centre of the frame; if there is water there, the nearest one around it. */
   async function chooseMiddle(fromPlan: boolean): Promise<void> {
     if (!session) return;
     const { lattice, corner } = session.camera.excerpt;
@@ -282,7 +285,7 @@
       if (!found) return;
       const [country] = found;
       if (!country) continue;
-      // Inzwischen kann jemand selbst gewählt oder abgeschaltet haben.
+      // By now someone may have chosen or switched it off themselves.
       if (!abroad || options.home !== null) return;
       names = new Map([...names, [country.id, country.name]]);
       if (fromPlan) initial = { ...initial, home: [country.id] };
@@ -293,7 +296,7 @@
   }
 
   let listed = '';
-  // Die Länderliste ändert sich nur im Stillstand.
+  // The list of countries only changes at rest.
   $effect(() => {
     if (!session || !abroad || !here || status === 'moving') return;
     const asked = here.key;
@@ -340,9 +343,9 @@
       : null,
   );
 
-  // ---------- Bewegen ----------
+  // ---------- Moving ----------
 
-  /** Jede Bewegung hebt ein wartendes „Übernehmen“ auf. */
+  /** Every movement cancels a waiting “Übernehmen” (apply). */
   function steer(move: (camera: MapCamera, now: number) => void): void {
     if (!session) return;
     taking = false;
@@ -372,7 +375,7 @@
     steer((camera, now) => camera.dragEnd(now));
   }
 
-  // Als nicht-passiver Listener, sonst zoomt der Browser die ganze Seite mit.
+  // As a non-passive listener, otherwise the browser zooms the whole page along.
   $effect(() => {
     const onwheel = (event: WheelEvent) => {
       event.preventDefault();
@@ -386,7 +389,7 @@
   const pan = (dx: number, dy: number) => steer((camera, now) => camera.pan(dx, dy, now));
   const reset = () => steer((camera, now) => camera.reset(now));
 
-  // ---------- Suchen ----------
+  // ---------- Searching ----------
 
   function search(event: SubmitEvent): void {
     event.preventDefault();
@@ -432,7 +435,7 @@
   }
 
   function goTo(hit: SearchHit): void {
-    // Der Ort füllt den Rahmen mit etwas Umland.
+    // The place fills the frame with some surroundings.
     const metersPerField = hit.size
       ? Math.max(hit.size.width / board.width, hit.size.height / board.height) * HEX_MM * 1.15
       : 1000;
@@ -443,16 +446,19 @@
     steer((camera, now) => camera.show({ lat: hit.lat, lon: hit.lon, metersPerField }, now));
   }
 
-  // ---------- Übernehmen und Abbrechen ----------
+  // ---------- Apply and cancel ----------
 
-  /** Titel: der gesuchte Ort, wenn er im Rahmen liegt, sonst der bisherige, solange die Gegend dieselbe ist. */
+  /**
+   * Title: the searched place if it lies within the frame, otherwise the previous one as long as the area is
+   * the same.
+   */
   function titleFor(frame: Frame): string {
     if (found && holds(frame, found)) return found.name;
     const old = editor.plan;
     return old.geo && holds(frame, old.geo) ? old.title : '';
   }
 
-  /** Gleicher Ausschnitt und gleiche Einstellungen wie beim Öffnen: Dann bleibt der Plan samt Handarbeit. */
+  /** Same excerpt and same settings as on opening: then the plan stays, including handwork. */
   function unchanged(): boolean {
     if (!placed || !session) return false;
     const sorted = ({ home, ...rest }: Readonly<GenerateOptions>) => JSON.stringify({ ...rest, home: home && [...home].sort() });
@@ -485,10 +491,10 @@
     else if (status === 'error') taking = false;
   });
 
-  // ---------- Tastatur ----------
+  // ---------- Keyboard ----------
 
   function onkeydown(event: KeyboardEvent): void {
-    // Die Tasten gehören dem Kartenmodus; der Editor dahinter hört nicht mit.
+    // The keys belong to map mode; the editor behind it does not listen.
     event.stopPropagation();
     const key = event.key;
     if (event.ctrlKey || event.metaKey) {
@@ -512,7 +518,7 @@
     else if (key === 'Escape' && hits) hits = null;
     else if (key === 'ArrowLeft') pan(-step, 0);
     else if (key === 'ArrowRight') pan(step, 0);
-    // Zwei Reihen, damit man wieder genau auf Feldern landet.
+    // Two rows, so that one lands exactly on fields again.
     else if (key === 'ArrowUp') pan(0, event.shiftKey ? -LEAP : -2);
     else if (key === 'ArrowDown') pan(0, event.shiftKey ? LEAP : 2);
     else if (key === '+' || key === '=') zoom(1);
@@ -555,7 +561,7 @@
   {onclose}
   {onkeydown}
 >
-  <!-- Die Fläche wird mit Zeiger und Tasten bedient. -->
+  <!-- The area is operated with pointer and keys. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     bind:this={surface}
@@ -670,7 +676,7 @@
 
   <footer bind:clientHeight={footerHeight}>
     <div class="card bar">
-      <!-- Die Leiste ist immer gleich hoch: Wüchse sie mit einer Meldung, spränge der Rahmen. -->
+      <!-- The bar is always the same height: if it grew with a message, the frame would jump. -->
       <div class="info">
         <div class="readout">
           <p class="scale tabular" data-testid="massstab" hidden={status === 'error'}>
@@ -709,7 +715,7 @@
         {status === 'error' ? 'Erneut versuchen' : taking ? 'Plan wird fertig …' : placed ? 'Ausschnitt übernehmen' : 'Neuen Plan anlegen'}
       </button>
     </div>
-    <!-- Kurz in der Ecke; alles Weitere, etwa zu den Höhen, auf Klick. -->
+    <!-- Short in the corner; everything else, such as about the heights, on click. -->
     <div class="credits">
       <ul class="card sources" id="quellenliste" data-testid="quellen" hidden={!showSources}>
         {#each sources as source (source)}<li>{source}</li>{/each}
@@ -769,7 +775,7 @@
       0 0 0 1px rgb(22 22 26 / 0.06),
       0 8px 24px -10px rgb(22 22 26 / 0.28);
   }
-  /* Kopf und Fuß stehen mittig über und unter dem Rahmen, neben der Spalte. */
+  /* Header and footer stand centred above and below the frame, next to the column. */
   header {
     position: absolute;
     top: 0;
@@ -835,7 +841,7 @@
     outline: none;
     background: none;
   }
-  /* Den Fokus zeigt die ganze Pille, nicht ein Kasten darin. */
+  /* The whole pill shows the focus, not a box inside it. */
   form:focus-within {
     box-shadow:
       0 0 0 2px var(--ink),
@@ -945,7 +951,7 @@
   .state :global(svg) {
     flex: none;
   }
-  /* Eine Fehlermeldung bekommt den Platz beider Zeilen. */
+  /* An error message gets the room of both lines. */
   .state.problem {
     height: 3rem;
     font-size: var(--text-s);

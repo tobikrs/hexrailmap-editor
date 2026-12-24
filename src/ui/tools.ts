@@ -15,14 +15,14 @@ export type ToolId =
 
 export interface Tool {
   id: ToolId;
-  /** Kurz genug für die schmale Leiste. */
+  /** Short enough for the narrow bar. */
   name: string;
-  /** Ausführlich, für Tooltip und Übersicht der Tastenkürzel. */
+  /** In full, for tooltip and the overview of keyboard shortcuts. */
   title: string;
   key: string;
-  /** Der nächste Schritt für die Statuszeile. */
+  /** The next step for the status line. */
   hint: string;
-  /** Beginnt eine neue Gruppe in der Leiste. */
+  /** Starts a new group in the bar. */
   divided?: boolean;
 }
 

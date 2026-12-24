@@ -5,7 +5,7 @@
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  // Erzeugt mit `node scripts/beispiele.ts`; wird erst beim Öffnen geladen.
+  // Generated with `node scripts/beispiele.ts`; only loaded when opened.
   const EXAMPLES = [
     {
       title: 'Deutschland',

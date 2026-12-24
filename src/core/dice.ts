@@ -51,7 +51,7 @@ export function regionNumbers(dice: Dice): number[][] {
 /** All town numbers, ascending. With two ten sided dice 0 is one of them. */
 export const townNumbers = (dice: Dice): number[] => regionNumbers(dice).flat();
 
-/** A number as it is read off the dice: one digit per die, for example „05“. */
+/** A number as it is read off the dice: one digit per die, for example “05”. */
 export const writeNumber = (dice: Dice, number: number): string => String(number).padStart(dice.length, '0');
 
 /** Which numbers exist, for messages to the user. */
@@ -68,11 +68,11 @@ export function describeNumbers(dice: Dice): string {
 export const numberLabel = (dice: Dice, kind: PlaceKind, number: number): string =>
   kind === 'special' ? `S${number}` : writeNumber(dice, number);
 
-/** All numbers of a place, for example „25/26“. Empty if it has none. */
+/** All numbers of a place, for example “25/26”. Empty if it has none. */
 export const placeLabel = (dice: Dice, place: Pick<Place, 'kind' | 'numbers'>): string =>
   place.numbers.map((n) => numberLabel(dice, place.kind, n)).join('/');
 
-/** The dice by name, for example „2 × W6“ or „2 × W6 + W8“. */
+/** The dice by name, for example “2 × W6” or “2 × W6 + W8”. */
 export function diceName(dice: Dice): string {
   return [...new Set(dice)]
     .map((sides) => {
@@ -82,7 +82,7 @@ export function diceName(dice: Dice): string {
     .join(' + ');
 }
 
-/** The lowest and highest number, for example „11 bis 66“. */
+/** The lowest and highest number, for example “11 bis 66”. */
 export function numberRange(dice: Dice): string {
   const numbers = townNumbers(dice);
   return `${writeNumber(dice, numbers[0]!)} bis ${writeNumber(dice, numbers.at(-1)!)}`;

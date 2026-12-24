@@ -1,4 +1,4 @@
-// Erzeugt src/render/font-metrics.json aus den Schriftdateien. Aufruf: node scripts/font-metrics.mjs
+// Creates src/render/font-metrics.json from the font files. Usage: node scripts/font-metrics.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import fontkit from '@pdf-lib/fontkit';
 

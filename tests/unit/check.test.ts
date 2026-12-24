@@ -7,7 +7,7 @@ import { createPlan, placeAt, type Place, type Plan } from '../../src/core/plan.
 
 const column = (col: number, rows: number) => Array.from({ length: rows }, (_, row) => ({ col, row }));
 
-/** Zwei Landstreifen mit drei Spalten Meer dazwischen. */
+/** Two strips of land with three columns of sea between them. */
 const strait = (): Plan =>
   paintTerrain([3, 4, 5].flatMap((c) => column(c, 6)), 'sea').apply(createPlan(9, 6));
 
@@ -25,13 +25,13 @@ const texts = (plan: Plan, severity: Severity) =>
     .filter((f) => f.severity === severity)
     .map((f) => f.text);
 
-describe('Spielbarkeits-Check', () => {
-  test('der vollständige Beispielplan hat keine Fehler', () => {
+describe('playability check', () => {
+  test('the complete example plan has no errors', () => {
     const fixture = new URL('../fixtures/beispiel.dampfross.json', import.meta.url);
     expect(texts(parsePlan(readFileSync(fixture, 'utf8')), 'error')).toEqual([]);
   });
 
-  test('nennt fehlende und doppelte Nummern und Sonderziele', () => {
+  test('names missing and duplicate numbers and special destinations', () => {
     const plan = { ...createPlan(9, 6), places: [place('0,0', [11]), place('4,0', [11]), place('0,4', [])] };
     const errors = texts(plan, 'error');
     expect(errors.join('\n')).toMatch(/Nummer 11 ist doppelt.*Ort 0,0.*Ort 4,0/);
@@ -61,13 +61,13 @@ describe('Spielbarkeits-Check', () => {
     expect(texts(last, 'warning')).toContain('1 von 16 Nummern ist frei. Wer sie würfelt, nimmt die nächste vergebene.');
   });
 
-  test('Stadtpunkte spielen nicht mit und ergeben keinen Befund', () => {
+  test('town dots do not take part and yield no finding', () => {
     const plan = { ...createPlan(9, 6), places: [place('0,0', [11]), place('4,0', [12])] };
     const dots = [place('1,0', [], { kind: 'dot', name: '' }), place('0,1', [], { kind: 'dot' })];
     expect(checkPlan({ ...plan, places: [...plan.places, ...dots] })).toEqual(checkPlan(plan));
   });
 
-  test('findet unerreichbare Orte; eine Fähre verbindet sie', () => {
+  test('finds unreachable places; a ferry connects them', () => {
     let plan = strait();
     for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);
     const unreachable = () => checkPlan(plan).filter((f) => /erreichbar/.test(f.text));
@@ -77,7 +77,7 @@ describe('Spielbarkeits-Check', () => {
     expect(unreachable()).toEqual([]);
   });
 
-  test('Orte im Wasser, ohne Namen und zu dicht', () => {
+  test('places in water, without a name and too crowded', () => {
     const plan = {
       ...strait(),
       places: [place('4,1', [11]), place('0,0', [12], { name: '' }), place('1,0', [13])],
@@ -92,7 +92,7 @@ describe('Spielbarkeits-Check', () => {
     expect(texts(plan, 'warning').join('\n')).toMatch(/liegen direkt nebeneinander/);
   });
 
-  test('fehlerhafte und doppelte Fähren', () => {
+  test('broken and duplicate ferries', () => {
     let plan = addFerry('2,2', '6,2').apply(strait());
     plan = paintTerrain(column(4, 6), 'land').apply(plan);
     expect(placeAt(plan, '2,2')).toBeUndefined();

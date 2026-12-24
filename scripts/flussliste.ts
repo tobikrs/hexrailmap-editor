@@ -1,16 +1,20 @@
 /**
- * Baut `src/geo/large-rivers.json` aus Natural Earth (gemeinfrei, https://www.naturalearthdata.com).
- * Aufruf: node scripts/flussliste.ts <Ordner mit ne_10m_rivers_lake_centerlines.geojson und ne_10m_rivers_europe.geojson>
+ * Builds `src/geo/large-rivers.json` from Natural Earth (public domain, https://www.naturalearthdata.com).
+ * Usage: node scripts/flussliste.ts <folder with ne_10m_rivers_lake_centerlines.geojson and
+ * ne_10m_rivers_europe.geojson>
  *
- * Je Lauf: [Rang, Name, Zahlen]. Die Zahlen sind Weltkoordinaten × 100.000, ab dem zweiten Punkt
- * als Unterschied zum vorigen. Rang 0 = größter Strom, 10 = kleiner Fluss.
+ * Per course: [rank, name, numbers]. The numbers are world coordinates × 100,000, from the second point on as
+ * the difference to the previous one. Rank 0 = largest stream, 10 = small river.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { lonLatToWorld } from '../src/geo/mercator.ts';
 import type { Point } from '../src/core/hex.ts';
 
 const [dir = '.'] = process.argv.slice(2);
-/** Erlaubte Abweichung beim Vereinfachen in Hunderttausendstel der Weltbreite; bei 50° Breite rund 260 m je Einheit. */
+/**
+ * Allowed deviation when simplifying, in hundred-thousandths of the world width; at 50° latitude around 260 m
+ * per unit.
+ */
 const TOLERANCE = 4;
 const MAX_RANK = 10;
 
@@ -40,7 +44,7 @@ const lines: [number, string, number[]][] = [];
 for (const file of ['ne_10m_rivers_lake_centerlines', 'ne_10m_rivers_europe']) {
   const { features } = JSON.parse(readFileSync(`${dir}/${file}.geojson`, 'utf8')) as { features: Feature[] };
   for (const { properties, geometry } of features) {
-    // Zeitweilige Flüsse sind meist trockene Wüstentäler.
+    // Intermittent rivers are mostly dry desert valleys.
     if (!geometry || properties.scalerank > MAX_RANK || properties.featurecla.startsWith('Intermittent')) continue;
     const parts = (geometry.type === 'MultiLineString' ? geometry.coordinates : [geometry.coordinates]) as [number, number][][];
     for (const part of parts) {

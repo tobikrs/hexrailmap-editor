@@ -1,4 +1,4 @@
-/** Eine Kartenkachel, einmal gelesen, in eigenen Koordinaten 0..`TILE_UNITS`. So passt sie auf jedes Gitter. */
+/** A map tile, read once, in its own coordinates 0..`TILE_UNITS`. That way it fits any grid. */
 import { distance, edgeBetween, type EdgeKey, type Point } from '../../core/hex.ts';
 import { cornersAlong } from '../generate/corners.ts';
 import type { WaterKind } from '../generate/types.ts';
@@ -7,26 +7,26 @@ import { decodeTiles, type TileId } from '../tiles.ts';
 import type { Lattice } from './grid.ts';
 
 export const TILE_UNITS = 1000;
-/** Ein Kanal zählt für die Länge eines Flusses weniger, wie im Generator. */
+/** A canal counts for less towards the length of a river, as in the generator. */
 const CANAL_WEIGHT = 0.45;
 
 export interface WaterArea {
   kind: WaterKind;
   rings: Point[][];
-  /** Nur dieser Bereich (die Kachel) gilt; daneben wiederholt sich der Rand der Nachbarkachel. */
+  /** Only this area (the tile) applies; beside it the margin of the neighbouring tile repeats. */
   clip: Rect;
   box: Rect;
 }
 
 export interface MapTile {
   water: WaterArea[];
-  /** Benannte Flüsse und Kanäle ohne Bäche. */
+  /** Named rivers and canals without streams. */
   rivers: { name: string; points: Point[] }[];
-  /** Gewichtete Länge je Flussname in Weltkoordinaten. */
+  /** Weighted length per river name in world coordinates. */
   lengths: Map<string, number>;
 }
 
-/** Eine gelesene Kachel an ihrem Platz. `x` darf über die Datumsgrenze hinausgehen. */
+/** A read tile in its place. `x` may go beyond the date line. */
 export interface PlacedTile {
   id: TileId;
   tile: MapTile;
@@ -65,7 +65,7 @@ function boxOf(rings: readonly (readonly Point[])[]): Rect {
   return box;
 }
 
-/** Flüsse einer Kachel je Name auf den Feldkanten eines Gitters. */
+/** Rivers of a tile by name on the field edges of a grid. */
 export function snapRivers({ id, tile }: PlacedTile, { origin, worldPerMm }: Lattice): Map<string, EdgeKey[]> {
   const size = 2 ** -id.z;
   const mm = (p: Point): Point => ({

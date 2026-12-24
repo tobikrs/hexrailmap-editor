@@ -3,7 +3,7 @@ import { DEFAULT_DICE, regionNumbers, type Dice } from './dice.ts';
 import { numberOwners, numbersFor, type Place, type PlaceKind, type Plan } from './plan.ts';
 import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS } from './rules.ts';
 
-/** Kleinste freie Nummer oder `null`, wenn alle vergeben sind. */
+/** Smallest free number, or `null` if all are taken. */
 export function nextNumber(plan: Plan, kind: PlaceKind): number | null {
   const owners = numberOwners(plan, kind);
   return numbersFor(plan, kind).find((n) => !owners.has(n)) ?? null;
@@ -14,13 +14,12 @@ const centerOf = (place: Place): Point => {
   return fieldCenter(col, row);
 };
 
-/** Rang von Nordwest nach Südost. */
+/** Rank from northwest to southeast. */
 const diagonal = (p: Point) => p.x + p.y;
 
 /**
- * Passen die Orte in den freien Platz, ohne einen zu teilen? `sizes[n]` ist die Zahl der Orte mit
- * n Nummern. Gesucht ist je Zahl untergebrachter Dreier die größte Zahl an Zweiern; Einer füllen
- * jede Lücke.
+ * Do the places fit into the free space without splitting one? `sizes[n]` is the count of places with n
+ * numbers. Wanted is, for each count of threes accommodated, the largest count of twos; ones fill every gap.
  */
 function fits(room: readonly number[], sizes: readonly number[]): boolean {
   const [, ones = 0, twos = 0, threes = 0] = sizes;
@@ -40,13 +39,12 @@ function fits(room: readonly number[], sizes: readonly number[]): boolean {
 }
 
 /**
- * Teilt Orte in räumlich zusammenhängende Gegenden, ohne Angabe sechs mit höchstens sechs Nummern;
- * die Zahlen folgen aus den Würfeln, siehe `regionNumbers`. `sizes` nennt die Zahl der Nummern je
- * Ort (1 bis 3, zusammen höchstens so viele, wie hineinpassen); ein Ort wird nie geteilt. Die
- * Gegenden sind so gleich groß, wie es die Orte zulassen.
+ * Splits places into spatially connected regions, by default six with at most six numbers; the figures follow
+ * from the dice, see `regionNumbers`. `sizes` gives the count of numbers per place (1 to 3, together at most
+ * as many as fit in); a place is never split. The regions are as equal in size as the places allow.
  *
- * Start in der Reihenfolge von Nordwest nach Südost, danach teilen je zwei Gegenden ihre Orte
- * bestmöglich neu auf, bis sich nichts mehr verbessert.
+ * Starts in order from northwest to southeast, then pairs of regions redistribute their places as well as
+ * possible until nothing improves any more.
  */
 export function regionGroups(
   points: readonly Point[],
@@ -98,7 +96,9 @@ function center(points: readonly Point[], sizes: readonly number[], groups: numb
   return { x: sum.x / (sum.n || 1), y: sum.y / (sum.n || 1) };
 }
 
-/** Teilt die Orte zweier Gegenden neu auf: möglichst gleich groß, dann möglichst kurze Wege. */
+/**
+ * Redistributes the places of two regions: as equal in size as possible, then as short distances as possible.
+ */
 function split(
   points: readonly Point[],
   sizes: readonly number[],
@@ -110,12 +110,12 @@ function split(
 ): boolean {
   const items = groups.flatMap((g, i) => (g === a || g === b ? [i] : []));
   const total = items.reduce((sum, i) => sum + sizes[i]!, 0);
-  // Mehraufwand, wenn der Ort zu a statt zu b gehört.
+  // Extra cost if the place belongs to a instead of b.
   const extra = (i: number) =>
     sizes[i]! * (distance(points[i]!, centers[a]!) ** 2 - distance(points[i]!, centers[b]!) ** 2);
   const imbalance = (load: number) => Math.abs(2 * load - total);
 
-  // Beste Auswahl für a je Zahl der Nummern.
+  // Best selection for a for each count of numbers.
   let best = new Map<number, { cost: number; chosen: number[] }>([[0, { cost: 0, chosen: [] }]]);
   for (const i of items) {
     const next = new Map(best);
@@ -162,13 +162,12 @@ function wishes(towns: readonly Place[], wanted: (place: Place) => number, capac
 }
 
 /**
- * Nummeriert Orte nach Gegend: die Gegenden von Nordwest nach Südost bekommen die vorderen Stellen
- * (bei zwei W6 sechs Zehnerstellen), innerhalb der Gegend läuft die letzte Stelle ebenso. Die
- * Nummern eines Ortes liegen nebeneinander.
+ * Numbers places by region: the regions from northwest to southeast get the front digits (with two W6, six
+ * tens digits), within a region the last digit runs the same way. The numbers of a place lie next to each
+ * other.
  *
- * `wanted` nennt die Zahl der Nummern je Ort, ohne Angabe bleibt sie wie bisher. Orte ohne Nummer
- * bekommen eine, solange noch welche frei sind. Sonderziele werden von links oben nach rechts unten
- * gezählt.
+ * `wanted` gives the count of numbers per place, without it the count stays as before. Places without a
+ * number get one while any are still free. Special destinations are counted from top left to bottom right.
  */
 export function numberPlaces(
   places: readonly Place[],

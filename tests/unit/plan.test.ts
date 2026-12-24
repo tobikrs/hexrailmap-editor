@@ -33,20 +33,20 @@ import {
 import { TOWN_NUMBERS } from '../../src/core/rules.ts';
 
 const fixture = readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8');
-/** Derselbe Beispielplan im alten Format 2 mit 36 Orten zu je einer Nummer. */
+/** The same example plan in the old format 2 with 36 places with one number each. */
 const oldFixture = readFileSync(
   new URL('../fixtures/beispiel-format2.dampfross.json', import.meta.url),
   'utf8',
 );
 const column = (col: number, rows: number) => Array.from({ length: rows }, (_, row) => ({ col, row }));
 
-/** Zwei Landstreifen mit drei Spalten Meer dazwischen. */
+/** Two strips of land with three columns of sea between them. */
 function strait(): Plan {
   return paintTerrain([3, 4, 5].flatMap((c) => column(c, 6)), 'sea').apply(createPlan(9, 6));
 }
 
-describe('Verlauf', () => {
-  test('ein Strich ist ein Schritt, rückgängig und wiederholen', () => {
+describe('history', () => {
+  test('one stroke is one step, undo and redo', () => {
     const history = new History(createPlan(6, 6));
     const empty = history.plan;
     history.beginStroke('Gelände malen');
@@ -66,7 +66,7 @@ describe('Verlauf', () => {
     expect(history.redo()).toBe(false);
   });
 
-  test('wirkungslose Befehle erzeugen keinen Schritt, neue verwerfen das Wiederholen', () => {
+  test('commands without effect create no step, new ones discard redo', () => {
     const history = new History(createPlan(6, 6));
     expect(history.run(paintTerrain([{ col: 0, row: 0 }], 'land'))).toBe(false);
     expect(history.undoLabel).toBeNull();
@@ -76,7 +76,7 @@ describe('Verlauf', () => {
     expect(history.redoLabel).toBeNull();
   });
 
-  test('ein ganzer Plan lässt sich in einem Schritt ersetzen', () => {
+  test('a whole plan can be replaced in one step', () => {
     const history = new History(createPlan(6, 6));
     const before = history.plan;
     history.run(replacePlan(parsePlan(fixture), 'Plan erzeugen'));
@@ -87,14 +87,14 @@ describe('Verlauf', () => {
   });
 });
 
-describe('Gelände und Flüsse', () => {
-  test('Füllen erfasst nur die zusammenhängende Fläche', () => {
+describe('terrain and rivers', () => {
+  test('filling covers only the connected area', () => {
     const plan = fillTerrain({ col: 0, row: 0 }, 'hill').apply(strait());
     expect(terrainOf(plan, '2,5')).toBe('hill');
     expect(terrainOf(plan, '6,0')).toBe('land');
   });
 
-  test('Flüsse liegen nur zwischen Landfeldern und weichen dem Wasser', () => {
+  test('rivers lie only between land fields and give way to water', () => {
     const plan = createPlan(6, 6);
     const edge = fieldEdge(2, 2, 1);
     const rim = fieldEdge(0, 0, 0);
@@ -105,8 +105,8 @@ describe('Gelände und Flüsse', () => {
   });
 });
 
-describe('Orte', () => {
-  test('nächste freie Nummer, kein Ort im Wasser oder auf besetztem Feld', () => {
+describe('places', () => {
+  test('next free number, no place in water or on a taken field', () => {
     let plan = addPlace('0,0', 'town').apply(strait());
     plan = addPlace('0,1', 'town').apply(plan);
     plan = addPlace('0,2', 'special').apply(plan);
@@ -119,13 +119,13 @@ describe('Orte', () => {
 
   const numbersOf = (plan: Plan) => plan.places.map((p) => p.numbers);
 
-  test('Nummern hinzufügen, ändern, entfernen: vergebene wechseln den Ort, keine ist doppelt', () => {
+  test('add, change, remove numbers: assigned ones change places, none is duplicated', () => {
     let plan = addPlace('0,0', 'town', 'A').apply(createPlan(6, 6));
     plan = addPlace('0,1', 'town', 'B').apply(plan);
     plan = addPlace('0,2', 'special', 'S').apply(plan);
     const [a, b, s] = plan.places.map((p) => p.id) as [string, string, string];
 
-    // Kein Tausch: Die alte Nummer wird frei, der bisherige Besitzer verliert seine.
+    // No swapping: the old number becomes free, the previous owner loses theirs.
     const changed = changeNumber(a, 11, 12).apply(plan);
     expect(numbersOf(changed)).toEqual([[12], [], [1]]);
     expect(numbersOf(addNumber(b, 11).apply(changed))).toEqual([[12], [11], [1]]);
@@ -135,7 +135,7 @@ describe('Orte', () => {
     plan = addNumber(b, 13).apply(plan);
     expect(numbersOf(plan)).toEqual([[11], [12, 13, 25], [1]]);
     expect(placeLabel(DEFAULT_DICE, plan.places[1]!)).toBe('12/13/25');
-    // Mehr als drei, ungültig, schon eigene, Sonderziel mit zweien: keine Wirkung.
+    // More than three, invalid, already its own, special destination with two: no effect.
     expect(addNumber(b, 14).apply(plan)).toBe(plan);
     expect(addNumber(a, 17).apply(plan)).toBe(plan);
     expect(addNumber(a, 11).apply(plan)).toBe(plan);
@@ -156,7 +156,7 @@ describe('Orte', () => {
     expect(history.plan).toBe(plan);
   });
 
-  test('Stadtpunkt: ohne Nummer, an Land, nicht im Wasser', () => {
+  test('town dot: without a number, on land, not in water', () => {
     let plan = addPlace('0,0', 'dot', 'Prag').apply(strait());
     expect(plan.places).toMatchObject([{ kind: 'dot', name: 'Prag', numbers: [] }]);
     expect(addPlace('3,0', 'dot').apply(plan)).toBe(plan);
@@ -166,14 +166,14 @@ describe('Orte', () => {
     plan = addPlace('1,3', 'town').apply(movePlace(id, '1,1').apply(plan));
     expect(plan.places.map((p) => p.numbers)).toEqual([[], [11]]);
     expect(renumberPlaces().apply(plan).places.map((p) => p.numbers)).toEqual([[], [11]]);
-    // Artwechsel in beide Richtungen.
+    // Change of kind in both directions.
     plan = updatePlace(id, { kind: 'town' }).apply(plan);
     expect(plan.places[0]!.numbers).toEqual([12]);
     expect(updatePlace(id, { kind: 'dot' }).apply(plan).places[0]!.numbers).toEqual([]);
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
   });
 
-  test('Artwechsel vergibt eine Nummer der neuen Art', () => {
+  test('a change of kind assigns a number of the new kind', () => {
     let plan = addPlace('0,0', 'special').apply(createPlan(6, 6));
     plan = addPlace('0,1', 'town').apply(plan);
     plan = updatePlace(plan.places[1]!.id, { kind: 'special' }).apply(plan);
@@ -182,14 +182,14 @@ describe('Orte', () => {
     expect(plan.places[0]!.numbers).toEqual([1]);
   });
 
-  /** Eine Zehnergruppe, lückenlos aufeinanderfolgend. */
+  /** A group of ten, consecutive without gaps. */
   const isBlock = (numbers: readonly number[]) =>
     numbers.every((n, i) => n === numbers[0]! + i && Math.floor(n / 10) === Math.floor(numbers[0]! / 10));
 
   test.each([
     ['36 Orte', oldFixture, 36],
     ['33 Orte, zwei davon mit mehreren Nummern', fixture, 33],
-  ])('%s bekommen jede Nummer einmal, je sechs in räumlichen Gruppen', (_, text, count) => {
+  ])('%s get every number once, six each in spatial groups', (_, text, count) => {
     const before = parsePlan(text);
     const plan = renumberPlaces().apply(before);
     const towns = plan.places.filter((p) => p.kind === 'town');
@@ -209,14 +209,14 @@ describe('Orte', () => {
     expect(terrainOf(plan, towns.find((p) => p.numbers.includes(11))!.field)).toBeDefined();
   });
 
-  test('Gruppen sind gleich groß', () => {
+  test('groups are of equal size', () => {
     const points = Array.from({ length: 20 }, (_, i) => ({ x: (i * 37) % 100, y: (i * 53) % 90 }));
     const sizes = [0, 0, 0, 0, 0, 0];
     for (const g of regionGroups(points, points.map(() => 1))) sizes[g]!++;
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
   });
 
-  test('jede Mischung aus ein, zwei und drei Nummern geht auf', () => {
+  test('every mix of one, two and three numbers works out', () => {
     let mixes = 0;
     for (let threes = 0; threes <= 12; threes++) {
       for (let twos = 0; 3 * threes + 2 * twos <= 36; twos++) {
@@ -228,7 +228,7 @@ describe('Orte', () => {
             ...new Array<number>(twos).fill(2),
             ...new Array<number>(ones).fill(1),
           ];
-          // Verstreut, aber immer gleich; große und kleine Orte liegen durcheinander.
+          // Scattered, but always the same; large and small places lie mixed.
           const places = sizes.map((size, i): Place => ({
             id: `o${i}`,
             kind: 'town',
@@ -247,7 +247,7 @@ describe('Orte', () => {
     expect(mixes).toBeGreaterThan(300);
   });
 
-  test('zu viele Orte: vorhandene Nummern gehen vor, der Rest bleibt ohne', () => {
+  test('too many places: existing numbers take precedence, the rest stays without', () => {
     const town = (i: number, count: number): Place => ({
       id: `o${i}`,
       kind: 'town',
@@ -264,8 +264,8 @@ describe('Orte', () => {
   });
 });
 
-describe('Fähren', () => {
-  test('Weg läuft lückenlos über Wasser, Häfen entstehen und verschwinden', () => {
+describe('ferries', () => {
+  test('the path runs without gaps over water, harbours appear and disappear', () => {
     const plan = addFerry('2,2', '6,2').apply(addPlace('2,2', 'town').apply(strait()));
     const [ferry] = plan.ferries;
     expect(ferry!.path).toHaveLength(3);
@@ -274,7 +274,7 @@ describe('Fähren', () => {
     expect(removeFerries([ferry!.id]).apply(plan).harbours).toEqual([]);
   });
 
-  test('ohne Wasserverbindung, im Binnenland oder doppelt entsteht keine Fähre', () => {
+  test('without a water connection, inland or twice no ferry is created', () => {
     const plan = strait();
     expect(addFerry('0,0', '6,2').apply(plan)).toBe(plan);
     const blocked = paintTerrain(column(4, 6), 'land').apply(plan);
@@ -283,7 +283,7 @@ describe('Fähren', () => {
     expect(addFerry('6,2', '2,2').apply(once)).toBe(once);
   });
 
-  test('zugeschütteter Weg wird umgangen, sonst gilt die Fähre als fehlerhaft und heilt wieder', () => {
+  test('a filled-in path is bypassed, otherwise the ferry counts as broken and heals again', () => {
     const plan = addFerry('2,2', '6,2').apply(strait());
     const middle = parseField(plan.ferries[0]!.path[1]!);
     const detour = paintTerrain([middle], 'land').apply(plan);
@@ -296,7 +296,7 @@ describe('Fähren', () => {
     expect(flooded.ferries[0]!.path).toEqual([]);
   });
 
-  test('Fähre folgt dem verschobenen Ort', () => {
+  test('the ferry follows the moved place', () => {
     const plan = addFerry('2,2', '6,2').apply(addPlace('2,2', 'town').apply(strait()));
     const moved = movePlace(plan.places[0]!.id, '2,4').apply(plan);
     expect(moved.ferries[0]).toMatchObject({ from: '2,4' });
@@ -304,8 +304,8 @@ describe('Fähren', () => {
   });
 });
 
-describe('Plandatei', () => {
-  test('Speichern und Laden ohne Verlust', () => {
+describe('plan file', () => {
+  test('save and load without loss', () => {
     const plan: Plan = {
       ...parsePlan(fixture),
       geo: { lat: 53.55, lon: 9.99, metersPerField: 5000 },
@@ -317,11 +317,11 @@ describe('Plandatei', () => {
 
   const settings = { hillDensity: 0.5, riverDensity: 2, numbers: 20, dots: false, home: ['756'], neighbours: 'countries' as const };
 
-  test('Die Einstellungen stehen mit in der Datei', () => {
+  test('the settings are in the file too', () => {
     const plan: Plan = { ...parsePlan(fixture), settings };
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
     expect(parsePlan(serializePlan({ ...plan, settings: { ...settings, home: null } })).settings?.home).toBeNull();
-    // Ohne den Eintrag, wie in älteren Dateien, bleibt es dabei.
+    // Without the entry, as in older files, it stays that way.
     expect(parsePlan(fixture)).not.toHaveProperty('settings');
     expect(serializePlan(parsePlan(fixture))).not.toContain('"settings"');
   });
@@ -337,12 +337,12 @@ describe('Plandatei', () => {
     { hillDensity: 1 },
     'alle',
     null,
-  ])('Unsinnige Einstellungen werden abgelehnt (%#)', (broken) => {
+  ])('nonsensical settings are rejected (%#)', (broken) => {
     const text = JSON.stringify({ ...JSON.parse(serializePlan(createPlan(4, 3))), settings: broken });
     expect(() => parsePlan(text)).toThrow(/Einstellungen/);
   });
 
-  test('Format 2 wird verlustfrei umgewandelt', () => {
+  test('format 2 is converted without loss', () => {
     const raw = JSON.parse(oldFixture) as Record<string, unknown> & { places: Record<string, unknown>[] };
     expect(raw['version']).toBe(2);
     const plan = parsePlan(oldFixture);
@@ -350,17 +350,17 @@ describe('Plandatei', () => {
     expect(version).toBe(4);
     const { places: oldPlaces, version: _, terrain: oldTerrain, ...oldRest } = raw;
     expect(rest).toEqual(oldRest);
-    // Das Ausland von damals ist heute Land hinter einer Grenze, siehe `grenze.test.ts`.
+    // What was abroad back then is now land behind a border, see `border.test.ts`.
     expect(terrain).toEqual((oldTerrain as string[]).map((row) => row.replaceAll('A', 'F')));
     expect(borders).toEqual((JSON.parse(fixture) as { borders: string[] }).borders);
     expect(places).toEqual(oldPlaces.map(({ number, ...place }) => ({ ...place, numbers: [number] })));
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
-    // Ohne Nummer hieß `null`.
+    // Without a number was `null`.
     raw.places[0]!['number'] = null;
     expect(parsePlan(JSON.stringify(raw)).places[0]!.numbers).toEqual([]);
   });
 
-  test('Nummern in der Datei dürfen in beliebiger Folge stehen', () => {
+  test('numbers in the file may be in any order', () => {
     const text = broken({ places: [{ kind: 'town', name: 'A', numbers: [26, 25], field: '0,0' }] });
     expect(parsePlan(text).places[0]!.numbers).toEqual([25, 26]);
   });
@@ -403,16 +403,16 @@ describe('Plandatei', () => {
     ],
     [broken({ places: [{ kind: 'dot', name: 'A', numbers: [11], field: '0,0' }] }), /Stadtpunkt.*keine Nummer/],
     [broken({ geo: { lat: 200 } }), /Geo-Bezug/],
-  ])('verständliche Meldung bei Fehlern (%#)', (text, message) => {
+  ])('understandable message on errors (%#)', (text, message) => {
     expect(() => parsePlan(text)).toThrow(PlanFileError);
     expect(() => parsePlan(text)).toThrow(message);
   });
 
-  test('Feldkoordinaten: Zeile als Buchstabe, Spalte als Zahl', () => {
+  test('field coordinates: row as letter, column as number', () => {
     expect(['0,0', '4,2', '37,20', '0,26'].map(fieldName)).toEqual(['A1', 'C5', 'U38', 'AA1']);
   });
 
-  test('Dateiname ohne verbotene Zeichen', () => {
+  test('file name without forbidden characters', () => {
     const plan = createPlan(4, 3, { title: 'Elbe/Weser: "Süd" ' });
     expect(fileName(plan, '.pdf')).toBe('Elbe Weser Süd.pdf');
     expect(fileName(createPlan(4, 3), '.pdf')).toBe('Spielplan.pdf');

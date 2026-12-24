@@ -27,19 +27,19 @@ import {
 
 const fields = Array.from({ length: 7 * 6 }, (_, i) => ({ col: i % 7, row: Math.floor(i / 7) }));
 
-test('Standardplan misst rund 390 × 253 mm', () => {
+test('the standard plan measures around 390 × 253 mm', () => {
   const { width, height } = boardSize(DEFAULT_COLS, DEFAULT_ROWS);
   expect(width).toBe(390);
   expect(height).toBeCloseTo(252.88, 2);
 });
 
-test('gegenüberliegende Kanten liegen 12 mm auseinander, Kanten sind gleich lang', () => {
+test('opposite edges are 12 mm apart, edges are of equal length', () => {
   const v = fieldVertices(3, 2).map(vertexPoint);
   expect(v[1]!.x - v[4]!.x).toBeCloseTo(HEX_MM);
   v.forEach((p, i) => expect(distance(p, v[(i + 1) % 6]!)).toBeCloseTo(HEX_MM / Math.sqrt(3)));
 });
 
-test('jede Kante hat von beiden Feldern aus denselben Schlüssel', () => {
+test('every edge has the same key from both fields', () => {
   for (const { col, row } of fields) {
     for (let d = 0; d < 6; d++) {
       const n = neighbor(col, row, d);
@@ -50,9 +50,9 @@ test('jede Kante hat von beiden Feldern aus denselben Schlüssel', () => {
   }
 });
 
-test('Kanten- und Eckenschlüssel sind eindeutig', () => {
+test('edge and vertex keys are unique', () => {
   const edges = new Set(fields.flatMap(({ col, row }) => [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d))));
-  // Innere Kanten doppelt gezählt: 42 Felder * 6 = 2 * innen + Rand.
+  // Inner edges counted twice: 42 fields * 6 = 2 * inner + rim.
   const inner = [...edges].filter((e) => edgeFields(e).every((f) => f.col >= 0 && f.row >= 0 && f.col < 7 && f.row < 6));
   expect(2 * inner.length + (edges.size - inner.length)).toBe(42 * 6);
   const midpoints = new Set([...edges].map((e) => {
@@ -64,7 +64,7 @@ test('Kanten- und Eckenschlüssel sind eindeutig', () => {
   expect(edgeBetween(a, b)).toBe(edgeBetween(b, a));
 });
 
-test('Ecken: drei Felder und drei Nachbarecken, wechselseitig', () => {
+test('vertices: three fields and three neighbouring vertices, mutual', () => {
   for (const { col, row } of fields) {
     for (const v of fieldVertices(col, row)) {
       expect(vertexFields(v)).toHaveLength(3);
@@ -79,7 +79,7 @@ test('Ecken: drei Felder und drei Nachbarecken, wechselseitig', () => {
   }
 });
 
-test('Kantennetz enthält nur innere Kanten und findet kürzeste Wege', () => {
+test('the edge network contains only inner edges and finds shortest paths', () => {
   const net = edgeNet(5, 5);
   for (const [v, list] of net) {
     for (const other of list) {
@@ -94,7 +94,7 @@ test('Kantennetz enthält nur innere Kanten und findet kürzeste Wege', () => {
   expect(netPath(net, from!, 'gibt es nicht')).toBeNull();
 });
 
-test('Punkt zu Feld, Ecke und Kante', () => {
+test('point to field, vertex and edge', () => {
   for (const { col, row } of fields) {
     const c = fieldCenter(col, row);
     expect(fieldAt({ x: c.x + 3, y: c.y - 4 })).toEqual({ col, row });
@@ -104,7 +104,7 @@ test('Punkt zu Feld, Ecke und Kante', () => {
   }
 });
 
-test('Abstand und lückenlose Linie', () => {
+test('distance and gapless line', () => {
   expect(neighbors(4, 3).map((n) => fieldDistance({ col: 4, row: 3 }, n))).toEqual([1, 1, 1, 1, 1, 1]);
   expect(fieldDistance({ col: 0, row: 0 }, { col: 4, row: 0 })).toBe(4);
   const cells = fieldLine(fieldCenter(1, 1), fieldCenter(9, 6));

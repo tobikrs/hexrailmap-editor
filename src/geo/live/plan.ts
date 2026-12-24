@@ -1,4 +1,4 @@
-/** Von der Vorschau zum fertigen Plan: Er übernimmt Hügel und Flüsse, weit draußen auch die Küste. */
+/** From the preview to the finished plan: it takes over hills and rivers, far out the coast too. */
 import { distance, fieldAt, fieldCenter, fieldEdge, fieldKey, neighbors, type EdgeKey, type Field } from '../../core/hex.ts';
 import { generatePlan, type Generated } from '../generate/index.ts';
 import type { GenerateOptions, GeoData, Settlement } from '../generate/types.ts';
@@ -9,33 +9,33 @@ import { blockOf, fieldUnder, frameAt, indexInBlock, type BlockId, type BlockRan
 import { massAt, type Lands } from './lands.ts';
 import type { Block } from './live-map.ts';
 
-/** So viele Felder rings um den Plan braucht der Generator für Küste und Kartenrand. */
+/** The generator needs this many fields around the plan for coast and map rim. */
 const MARGIN = 2;
 
 export interface PreviewCoast extends CoastField {
-  /** Landmassen im Feld, zuerst die, für die es steht. */
+  /** Landmasses in the field, first the one it stands for. */
   masses: readonly number[];
 }
 
-/** Der Teil der Vorschau, den der Plan zeigt, in Planfeldern. Lässt sich an einen Worker schicken. */
+/** The part of the preview that the plan shows, in plan fields. Can be sent to a worker. */
 export interface PlanPart {
   frame: Frame;
   hills: boolean[];
   rivers: EdgeKey[];
-  /** `null`, wo der Generator die Küste selbst formt. */
+  /** `null` where the generator forms the coast itself. */
   coast: PreviewCoast[] | null;
 }
 
-/** Blöcke, die für einen Plan mit dem ersten Feld bei `corner` fertig sein müssen. */
+/** Blocks that must be finished for a plan with the first field at `corner`. */
 export function planBlocks(corner: Field, cols: number, rows: number): BlockRange {
   return {
     from: blockOf({ col: corner.col - MARGIN, row: corner.row - MARGIN }),
-    // Ein Feld mehr: Beginnt der Plan in einer vorstehenden Reihe, reicht er unten eines weiter.
+    // One field more: if the plan starts in a protruding row, it reaches one further at the bottom.
     to: blockOf({ col: corner.col + cols + MARGIN, row: corner.row + rows - 1 + MARGIN }),
   };
 }
 
-/** Schneidet den Plan aus der Vorschau; `null`, solange dort ein Block fehlt. */
+/** Cuts the plan out of the preview; `null` while a block is missing there. */
 export function planPart(
   lattice: Lattice,
   corner: Field,
@@ -75,13 +75,16 @@ function courseOf(block: Block): ReadonlySet<EdgeKey> {
 }
 
 /**
- * Kartendaten für den fertigen Plan. Höhen fehlen, denn die Hügel stehen schon fest. Wo kaum jemand
- * wohnt, bleibt es bei einer feineren Stufe: Die nächste kostet bei jedem Anhalten über 100 Kacheln.
+ * Map data for the finished plan. Heights are missing, because the hills are already fixed. Where hardly
+ * anybody lives, it stays with a finer level: the next one costs over 100 tiles at every stop.
  */
 export const loadPlanData = (frame: Frame, services: Services, options: LoadOptions = {}): Promise<GeoData> =>
   loadGeoData(frame, services, { ...options, heights: false, finerLevels: 1 });
 
-/** Fertiger Plan zu einem Ausschnitt der Vorschau. `data` gehört zu `part.frame`, `lands` ist mit fester Küste nötig. */
+/**
+ * Finished plan for an excerpt of the preview. `data` belongs to `part.frame`, `lands` is needed with a fixed
+ * coast.
+ */
 export function finishPlan(data: GeoData, options: GenerateOptions, part: PlanPart, lands: Lands | null): Generated {
   const { frame, hills, rivers, coast } = part;
   if (!coast) return generatePlan(data, options, { hills, rivers, riversInland: true });
@@ -91,8 +94,8 @@ export function finishPlan(data: GeoData, options: GenerateOptions, part: PlanPa
 }
 
 /**
- * Orte bleiben auf ihrer Landmasse: Messina rückt nach Sizilien, nicht aufs Festland. Hat die
- * Landmasse nebenan kein eigenes Feld, zählt eines, in dem sie mit vorkommt, sonst entfällt der Ort.
+ * Places stay on their landmass: Messina moves to Sicily, not to the mainland. If the landmass has no field
+ * of its own next to it, one in which it also occurs counts, otherwise the place is dropped.
  */
 function onOwnCoast(settlements: readonly Settlement[], coast: readonly PreviewCoast[], lands: Lands, frame: Frame): Settlement[] {
   const projection = projectionOf(frame);
@@ -101,7 +104,7 @@ function onOwnCoast(settlements: readonly Settlement[], coast: readonly PreviewC
     const own = fieldAt(s.at);
     const here = fields.get(fieldKey(own.col, own.row));
     const near = [own, ...neighbors(own.col, own.row)].map((f) => fields.get(fieldKey(f.col, f.row)));
-    // Nur an der Küste kann der Ort auf die falsche Seite geraten.
+    // Only at the coast can the place end up on the wrong side.
     if (!here || (here.masses.length < 2 && near.every((f) => !f || f.masses[0] === here.masses[0]))) return [s];
     const { x, y } = toWorld(projection, s.at);
     const mass = massAt(lands, x, y);
@@ -112,7 +115,8 @@ function onOwnCoast(settlements: readonly Settlement[], coast: readonly PreviewC
           ? [{ at: fieldCenter(f.col, f.row), shared: f.masses[0] !== mass }]
           : [],
       )
-      // Lieber ein Feld, das für die eigene Landmasse steht, sonst eines, in dem sie mit vorkommt, etwa Attika neben Euböa.
+      // Rather a field that stands for the own landmass, otherwise one in which it also occurs, such as
+      // Attica next to Euboea.
       .sort((a, b) => Number(a.shared) - Number(b.shared) || distance(a.at, s.at) - distance(b.at, s.at));
     return best ? [{ ...s, at: best.at }] : [];
   });

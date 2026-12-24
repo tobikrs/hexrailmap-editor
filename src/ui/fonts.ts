@@ -3,7 +3,7 @@ import italic from '@expo-google-fonts/fira-sans/400Regular_Italic/FiraSans_400R
 import medium from '@expo-google-fonts/fira-sans/500Medium/FiraSans_500Medium.ttf?url';
 import type { FontName } from '../render/shapes.ts';
 
-/** Dieselben Schriftdateien für Bildschirm, PDF, SVG und PNG. */
+/** The same font files for screen, PDF, SVG and PNG. */
 export const FONT_URLS: Record<FontName, string> = { medium, bold, italic };
 
 export const FONT_FACES: Record<FontName, { weight: string; style: string }> = {
@@ -12,7 +12,7 @@ export const FONT_FACES: Record<FontName, { weight: string; style: string }> = {
   italic: { weight: '400', style: 'italic' },
 };
 
-/** `set`: auch die Schriften eines Workers. */
+/** `set`: the fonts of a worker too. */
 export async function registerFonts(set: FontFaceSet = document.fonts): Promise<void> {
   await Promise.all(
     (Object.keys(FONT_URLS) as FontName[]).map(async (name) => {

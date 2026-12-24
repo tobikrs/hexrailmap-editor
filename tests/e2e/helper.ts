@@ -8,8 +8,8 @@ const CHROMIUM = process.env['CHROMIUM_PATH'] ?? '/usr/bin/chromium';
 /** A time limit in milliseconds, stretched by `E2E_SLOWDOWN` on slow machines. Use it for every wait. */
 export const patient = (ms: number): number => ms * Number(process.env['E2E_SLOWDOWN'] ?? 1);
 /**
- * WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. Die Seite selbst rastert die CPU
- * direkt; über SwiftShader dauert die große SVG-Karte ein Vielfaches.
+ * WebGL without a graphics card (SwiftShader), needed for MapLibre. The page itself is rasterised by the CPU
+ * directly; through SwiftShader the large SVG map takes many times as long.
  */
 export const CHROMIUM_ARGS = [
   '--use-angle=swiftshader',
@@ -23,14 +23,14 @@ const screenshotDir = fileURLToPath(new URL('./screenshots/', import.meta.url));
 export interface App {
   page: Page;
   url: string;
-  /** Konsolenfehler und unbehandelte Ausnahmen seit dem Start. */
+  /** Console errors and unhandled exceptions since the start. */
   errors: string[];
-  /** Speichert `tests/e2e/screenshots/<name>.png` und gibt den Pfad zurück. */
+  /** Saves `tests/e2e/screenshots/<name>.png` and returns the path. */
   screenshot(name: string): Promise<string>;
   close(): Promise<void>;
 }
 
-/** Startet Vite auf einem freien Port und öffnet die App in Chromium. */
+/** Starts Vite on a free port and opens the app in Chromium. */
 export async function startApp(viewport = { width: 1280, height: 800 }): Promise<App> {
   const cleanup: (() => Promise<void>)[] = [];
   const close = async () => {
@@ -54,9 +54,9 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
-    // Fehlende Elemente schnell melden, nicht erst am Testende.
+    // Report missing elements quickly, not only at the end of the test.
     page.setDefaultTimeout(patient(6_000));
-    // Das erste Laden übersetzt die ganze App; auf einem ausgelasteten Rechner dauert das länger.
+    // The first load compiles the whole app; on a busy machine that takes longer.
     page.setDefaultNavigationTimeout(patient(30_000));
     const errors: string[] = [];
     page.on('console', (message) => {
@@ -73,7 +73,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
       async screenshot(name) {
         await mkdir(screenshotDir, { recursive: true });
         const path = `${screenshotDir}${name}.png`;
-        await page.screenshot({ path });
+        // Drawing the whole page takes longer than a click, above all without a graphics card.
+        await page.screenshot({ path, timeout: patient(30_000) });
         return path;
       },
     };
@@ -83,7 +84,10 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
   }
 }
 
-/** Alles wie beim ersten Besuch, ohne Sicherung im Browser. Die App ist danach noch nicht geöffnet. */
+/**
+ * Everything as on the first visit, without a saved copy in the browser. The app is not yet opened
+ * afterwards.
+ */
 export async function firstVisit({ page, url }: App): Promise<void> {
   await page.goto('about:blank');
   await page.goto(url);

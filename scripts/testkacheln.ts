@@ -1,7 +1,8 @@
 /**
- * Speichert die Kartendaten der Referenzgegenden als Testdaten: `tests/fixtures/<gegend>.kacheln.gz`
- * und dazu, was die Vorschau braucht: `<gegend>.vorschau.gz`. Behält nur die Kartenschichten und
- * Namen, die der Generator liest. Zusammen sind höchstens 10 MB vereinbart. Aufruf: node scripts/testkacheln.ts, mit `--vorschau` nur deren Dateien, auch einzeln: `--vorschau schaeren`.
+ * Stores the map data of the reference regions as test data: `tests/fixtures/<region>.kacheln.gz` and in
+ * addition what the preview needs: `<region>.vorschau.gz`. Keeps only the map layers and names that the
+ * generator reads. Together at most 10 MB are agreed. Usage: node scripts/testkacheln.ts, with `--vorschau`
+ * only its files, also individually: `--vorschau schaeren`.
  */
 import { statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,12 +20,12 @@ import { countryId, partOf, previewBlocks } from './vorschau-daten.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LAYERS = ['water', 'waterway', 'place', 'transportation', 'boundary'];
-/** Die Vorschau zeigt keine Orte, und die Grenzen kommen aus den Länderflächen. */
+/** The preview shows no places, and the borders come from the country areas. */
 const PREVIEW_LAYERS = ['water', 'waterway'];
-/** Für die Küste des fertigen Plans; bewohnte Inseln bleiben auch winzig erhalten. */
+/** For the coast of the finished plan; inhabited islands are kept even when tiny. */
 const COAST_LAYERS = [...PREVIEW_LAYERS, 'place'];
 
-/** Felder einer Protobuf-Nachricht als [Nummer, Rohbytes mit Kopf, Inhalt]. */
+/** Fields of a protobuf message as [number, raw bytes with header, content]. */
 function* fields(bytes: Uint8Array): Generator<[number, Uint8Array, Uint8Array]> {
   const reader = new PbfReader(bytes);
   while (reader.pos < bytes.length) {
@@ -47,7 +48,7 @@ const varint = (value: number): number[] =>
 const block = (field: number, body: Uint8Array): Uint8Array =>
   Buffer.concat([new Uint8Array([(field << 3) | 2, ...varint(body.length)]), body]);
 
-/** Kachelschicht ohne Namen in Sprachen, die der Generator nicht liest. Alles andere bleibt gleich. */
+/** Tile layer without names in languages the generator does not read. Everything else stays the same. */
 function withoutForeignNames(inner: readonly [number, Uint8Array, Uint8Array][]): Uint8Array {
   const only = (field: number) => inner.filter(([n]) => n === field).map(([, , content]) => content);
   const [keys, values] = [only(3), only(4)];
@@ -83,7 +84,7 @@ function slim(bytes: Uint8Array, wanted: readonly string[]): Uint8Array {
     const inner = [...fields(layer)];
     const name = new TextDecoder().decode(inner.find(([n]) => n === 1)?.[2]);
     if (!wanted.includes(name)) continue;
-    // Von den Verkehrswegen nur die Fähren.
+    // Of the transport routes only the ferries.
     let index = 0;
     const kept = inner.filter(
       ([n]) => n !== 2 || name !== 'transportation' || layers[name]!.feature(index++).properties['class'] === 'ferry',
@@ -95,7 +96,7 @@ function slim(bytes: Uint8Array, wanted: readonly string[]): Uint8Array {
 
 type Files = Map<string, Uint8Array>;
 
-/** Merkt sich alles, was `load` abruft, außer den Dateien in `known`. */
+/** Remembers everything that `load` fetches, except the files in `known`. */
 async function record(
   load: (services: Services) => Promise<unknown>,
   layers: readonly string[] = LAYERS,
@@ -132,21 +133,21 @@ function save(name: string, files: Files): void {
 if (!process.argv.includes('--vorschau')) {
   for (const region of REGIONS) save(`${region.id}.kacheln`, await record((services) => loadGeoData(region, services)));
 }
-// Für die Vorschau nur, was der fertige Plan nicht ohnehin lädt.
+// For the preview only what the finished plan does not load anyway.
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const { id, lattice, corner, cols, rows, frame, homes } of PREVIEWS.filter((p) => wanted.length === 0 || wanted.includes(p.id))) {
   const isRegion = REGIONS.some((r) => r.id === id);
-  // Nah dran formt der fertige Plan die Küste aus eigenen Kacheln, weit draußen genügt die Vorschau.
+  // Close up, the finished plan forms the coast from its own tiles, far out the preview is enough.
   const own: Files = isRegion || needs(lattice).lands ? new Map() : await record((services) => loadPlanData(frame, services), COAST_LAYERS);
   const known = isRegion ? await readBundle(`${root}tests/fixtures/${id}.kacheln.gz`) : own;
   const preview = await record(
     async (services) => {
-      // An Grenzen fragt ein Block auch nach dem Wasser nebenan.
+      // At borders a block also asks for the water next door.
       for (const home of [null, ...homes]) await partOf(lattice, corner, cols, rows, services, { home: home && [countryId(home)] });
-      // Bei anderen Hügeln fragt die Regel manchmal in einem weiteren Umkreis.
+      // With other hills the rule sometimes asks within a wider radius.
       for (const density of [0.5, 2]) await partOf(lattice, corner, cols, rows, services, { hillDensity: density, riverDensity: density });
-      // Bei weniger Flüssen zählt deren Länge auch außerhalb. Welche Kacheln das braucht, hängt davon ab,
-      // welcher Block zuerst kommt, deshalb jeder einmal für sich.
+      // With fewer rivers their length counts outside too. Which tiles that needs depends on which block
+      // comes first, so each once on its own.
       for (const b of blocksOf(planBlocks(corner, cols, rows))) await previewBlocks(lattice, { from: b, to: b }, services, { hillDensity: 0, riverDensity: 0.5 });
     },
     PREVIEW_LAYERS,

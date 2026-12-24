@@ -3,37 +3,37 @@ import { DEFAULT_DICE, type Dice } from '../../core/dice.ts';
 import type { PlanSettings } from '../../core/plan.ts';
 import type { Rect } from '../mercator.ts';
 
-/** Geodaten eines Ausschnitts. Alle Koordinaten in Planmillimetern, auch außerhalb des Plans. */
+/** Geodata of an excerpt. All coordinates in plan millimetres, outside the plan as well. */
 export interface GeoData {
   cols: number;
   rows: number;
-  /** Breite eines Feldes in der Natur. */
+  /** Width of a field in the real world. */
   metersPerField: number;
   water: WaterShape[];
   waterways: Waterway[];
-  /** Große Flüsse aus der mitgelieferten Liste; `null`, wo die Kartenkacheln genauer sind. */
+  /** Large rivers from the bundled list; `null` where the map tiles are more accurate. */
   largeRivers: LargeRivers | null;
   settlements: Settlement[];
-  /** Verlauf echter Fährlinien, an Kachelgrenzen geteilt. */
+  /** Course of real ferry lines, split at tile borders. */
   ferries: Point[][];
   elevation: ElevationGrid | null;
-  /** Flächen der Länder, vereinfacht und stellenweise ein bis zwei Kilometer ungenau. */
+  /** Areas of the countries, simplified and in places off by one to two kilometres. */
   countries: Country[];
-  /** Genauer Verlauf der Staatsgrenzen, an Kachelgrenzen geteilt. */
+  /** Exact course of the national borders, split at tile borders. */
   borders: Point[][];
 }
 
-/** Kleinste Flüsse der mitgelieferten Liste. */
+/** Smallest rivers of the bundled list. */
 export const LAST_RANK = 10;
 
 export interface LargeRivers {
-  /** Bis zu diesem Rang erscheinen Flüsse bei normaler Flussdichte. */
+  /** Up to this rank rivers appear at normal river density. */
   rank: number;
   rivers: LargeRiver[];
 }
 
 export interface LargeRiver {
-  /** 0 = größter Strom, `LAST_RANK` = kleiner Fluss. */
+  /** 0 = largest stream, `LAST_RANK` = small river. */
   rank: number;
   name: string;
   points: Point[];
@@ -44,14 +44,14 @@ export type WaterKind = 'ocean' | 'lake' | 'river';
 export interface WaterShape {
   kind: WaterKind;
   rings: Point[][];
-  /** Nur dieser Bereich (die Kachel) gilt; daneben wiederholt sich der Rand der Nachbarkachel. */
+  /** Only this area (the tile) applies; beside it the margin of the neighbouring tile repeats. */
   clip: Rect;
 }
 
 export interface Waterway {
   name: string;
   kind: 'river' | 'canal' | 'stream';
-  /** Führt nur zeitweise Wasser. */
+  /** Carries water only at times. */
   intermittent: boolean;
   points: Point[];
 }
@@ -69,18 +69,18 @@ export type SettlementKind =
 export interface Settlement {
   name: string;
   kind: SettlementKind;
-  /** Rang aus den Kartendaten, 1 = sehr wichtig. */
+  /** Rank from the map data, 1 = very important. */
   rank: number;
   /**
-   * Ab welcher Detailstufe er erscheint: 0 = Hauptzoomstufe, -3 = drei Stufen gröber. Dazu kommt
-   * 0..1 für die Reihenfolge in der Kachel, denn dort stehen größere Orte vorn.
+   * From which detail level it appears: 0 = main zoom level, -3 = three levels coarser. Added to that is 0..1
+   * for the order within the tile, because larger places come first there.
    */
   detail: number;
   capital: boolean;
   at: Point;
 }
 
-/** Höhen in Metern auf einem regelmäßigen Gitter; `left`/`top` ist die Mitte des ersten Punkts. */
+/** Heights in metres on a regular grid; `left`/`top` is the centre of the first point. */
 export interface ElevationGrid {
   left: number;
   top: number;
@@ -91,35 +91,38 @@ export interface ElevationGrid {
 }
 
 export interface Country {
-  /** ISO-Ziffern oder der Name, wenn das Gebiet keinen Code hat. */
+  /** ISO digits, or the name if the territory has no code. */
   id: string;
   name: string;
-  /** Je Polygon: Außenring und Löcher. Leer, wenn das Land den Ausschnitt nicht berührt. */
+  /** Per polygon: outer ring and holes. Empty if the country does not touch the excerpt. */
   polygons: Point[][][];
-  /** Felder des Plans und des Kartenrands, die zu ihm gehören, sofern sie Land sind; siehe `CountryMap`. */
+  /** Fields of the plan and the map rim that belong to it, provided they are land; see `CountryMap`. */
   fields: FieldKey[];
 }
 
 export interface GenerateOptions {
-  /** 0 = keine Hügel, 1 = üblich, 2 = viele. Wie viele es werden, hängt vom Gelände ab. */
+  /** 0 = no hills, 1 = usual, 2 = many. How many there will be depends on the terrain. */
   hillDensity: number;
-  /** 0 = keine Flüsse, 1 = üblich, 2 = viele. */
+  /** 0 = no rivers, 1 = usual, 2 = many. */
   riverDensity: number;
   /** The dice of the plan. They belong to the plan, not to its settings. */
   dice: Dice;
-  /** Gewünschte Zahl vergebener Nummern, höchstens so viele, wie die Würfel hergeben. Große Städte bekommen mehrere davon. */
+  /** Wanted count of assigned numbers, at most as many as the dice give. Large cities get several of them. */
   numbers: number;
   ferries: boolean;
   specials: boolean;
-  /** Weitere Städte als Punkte ohne Nummer, nur zur Orientierung. */
+  /** Further towns as dots without a number, only for orientation. */
   dots: boolean;
-  /** Heimatländer (`Country.id`). `null`: kein Ausland. */
+  /** Home countries (`Country.id`). `null`: nothing abroad. */
   home: readonly string[] | null;
-  /** Wie Sonderziele an der Grenze heißen: nach einer wichtigen Stadt des Nachbarlands oder dem Land. */
+  /**
+   * How special destinations at the border are named: after an important town of the neighbouring country, or
+   * the country.
+   */
   neighbours: 'cities' | 'countries';
 }
 
-/** Was davon schon Hügel und Flüsse der Vorschau bestimmt. */
+/** Which of this already determines hills and rivers of the preview. */
 export type Density = Pick<GenerateOptions, 'hillDensity' | 'riverDensity'>;
 
 export const DEFAULT_OPTIONS: GenerateOptions = {
@@ -134,7 +137,7 @@ export const DEFAULT_OPTIONS: GenerateOptions = {
   neighbours: 'cities',
 };
 
-/** Was davon in der Plandatei steht. */
+/** Which of this is in the plan file. */
 export const planSettings = ({ hillDensity, riverDensity, numbers, dots, home, neighbours }: GenerateOptions): PlanSettings => ({
   hillDensity,
   riverDensity,

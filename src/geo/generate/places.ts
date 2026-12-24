@@ -1,15 +1,15 @@
-/** Orte und Sonderziele auswählen und auf Felder setzen. */
+/** Select places and special destinations and put them on fields. */
 import { boardSize, distance, fieldDistance, HEX_MM, type Point } from '../../core/hex.ts';
 import type { Place } from '../../core/plan.ts';
 import { indexAt, keyOf, type Board } from './board.ts';
 import type { Settlement, SettlementKind } from './types.ts';
 import type { Coast } from './water.ts';
 
-/** Feldbreite in Metern, unter der Stadtteile als Orte zählen. */
+/** Field width in metres below which city districts count as places. */
 export const CITY_SCALE = 2500;
 /**
- * Mindestabstand in Feldern und Zahl der wichtigsten Orte zur Auswahl (Vielfaches der gewünschten
- * Zahl), nacheinander versucht. Lieber etwas enger als mit unbedeutenden Orten.
+ * Minimum spacing in fields and number of the most important places to choose from (a multiple of the wanted
+ * number), tried in turn. Rather a little tighter than with insignificant places.
  */
 const ATTEMPTS = [
   [4, 2.5],
@@ -22,10 +22,10 @@ const ATTEMPTS = [
   [2, Infinity],
 ] as const;
 
-/** Mindestabstand rund um Inselorte an einer Fähre. */
+/** Minimum spacing around island places on a ferry. */
 const ISLAND_SPACING = 2;
 
-/** Inselgröße in Feldern, bis zu der ein Ort auch auf ein übernächstes Feld rücken darf. */
+/** Island size in fields up to which a place may also move to a field two away. */
 const SMALL_ISLAND = 3;
 
 const REGION_WEIGHT: Record<SettlementKind, number> = {
@@ -50,12 +50,12 @@ const CITY_WEIGHT: Record<SettlementKind, number> = {
 };
 
 /**
- * Abzug für nachgeladene Orte: Sie füllen nur auf. Die Hauptzoomstufe zeigt je Umgebung die
- * wichtigsten Orte, sonst verdrängten Großstädte aus Ballungsräumen etwa Passau.
+ * Deduction for places loaded afterwards: they only fill up. The main zoom level shows the most important
+ * places per area, otherwise large cities from conurbations would crowd out Passau, for instance.
  */
 const ADDED_PENALTY = 32;
 
-/** Bedeutung eines Orts, 0 = kommt nicht in Frage. */
+/** Importance of a place, 0 = out of the question. */
 export function importance(s: Settlement, metersPerField: number): number {
   const weight = (metersPerField < CITY_SCALE ? CITY_WEIGHT : REGION_WEIGHT)[s.kind];
   if (weight === 0) return 0;
@@ -70,9 +70,9 @@ export interface Spot {
 }
 
 /**
- * Ordnet jedem Ort im Plan ein erlaubtes Feld zu. Liegt sein Feld im Wasser oder Ausland, rückt er
- * auf ein benachbartes Feld derselben Landmasse. Kleine Inseln bestehen aus einem einzigen Feld,
- * dort darf der Weg etwas weiter sein.
+ * Assigns each place in the plan an allowed field. If its field lies in water or abroad, it moves to a
+ * neighbouring field of the same landmass. Small islands consist of a single field, there the way may be a
+ * little longer.
  */
 export function findSpots(
   board: Board,
@@ -113,9 +113,9 @@ export interface Special {
 }
 
 /**
- * Wählt nach Bedeutung mit Mindestabstand. `required` (etwa Inselorte an einer Fähre) kommt zuerst
- * und darf enger stehen, `specials` halten ihre Felder und Namen frei. Einen wichtigeren Ort hält ein
- * Inselort nur auf `ISLAND_SPACING` fern, sonst verdrängte ein Inselchen im Hafen etwa Helsinki.
+ * Selects by importance with minimum spacing. `required` (such as island places on a ferry) comes first and
+ * may stand closer, `specials` keep their fields and names free. An island place keeps a more important place
+ * only `ISLAND_SPACING` away, otherwise a tiny island in the harbour would crowd out Helsinki, for instance.
  */
 export function chooseTowns(
   board: Board,
@@ -147,12 +147,12 @@ export function chooseTowns(
   return best;
 }
 
-/** Vorsprung in `stature`, ab dem die erste Stadt klar herausragt und drei Nummern bekommt. */
+/** Lead in `stature` from which the first town clearly stands out and gets three numbers. */
 const TRIPLE_LEAD = 4;
 
 /**
- * Stellung einer Stadt nur nach Rang, Hauptstadt und Art. Anders als `importance` ohne die
- * Detailstufe: Die trennt auch Orte, zwischen denen die Kartendaten keinen Unterschied machen.
+ * Standing of a town by rank, capital and kind only. Unlike `importance` without the detail level: that also
+ * separates places between which the map data make no difference.
  */
 export function stature({ kind, rank, capital }: Settlement): number {
   const base = kind === 'city' ? 0 : kind === 'town' ? -10 : -20;
@@ -160,14 +160,14 @@ export function stature({ kind, rank, capital }: Settlement): number {
 }
 
 export interface NumberedSpot extends Spot {
-  /** Zahl der Nummern, die der Ort bekommt. */
+  /** Count of numbers the place gets. */
   count: number;
 }
 
 /**
- * Verteilt `numbers` Nummern auf die gewählten Orte. Nur Großstädte und Hauptstädte kommen für
- * mehrere in Frage, und nur bis zu der Stelle, an der die Stellung am stärksten sinkt:
- * Gleichrangige Städte werden gleich behandelt. Für die zusätzlichen Nummern entfallen die zuletzt gewählten Orte.
+ * Distributes `numbers` numbers over the selected places. Only large cities and capitals qualify for several,
+ * and only down to the point where the standing drops most: towns of equal rank are treated equally. The
+ * places chosen last are dropped to make room for the additional numbers.
  */
 export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedSpot[] {
   const ranked = [...towns].sort((a, b) => stature(b.settlement) - stature(a.settlement));
@@ -178,7 +178,7 @@ export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedS
   const triple = numbers >= 24 && cities > 0 && ranked.length > 1 && value(0) - value(1) >= TRIPLE_LEAD;
   // Up to one city in nine numbers gets two: 4 with 36, 7 with 64.
   const doubles = Math.floor(numbers / 9);
-  // Schnitt hinter der Stadt mit dem größten Abstand zur nächsten, bei Gleichstand der spätere.
+  // Cut after the town with the largest gap to the next, on a tie the later one.
   const first = triple ? 1 : 0;
   const most = Math.min(cities, first + doubles);
   let several = first;
@@ -201,21 +201,24 @@ export function shareNumbers(towns: readonly Spot[], numbers: number): NumberedS
   return chosen;
 }
 
-/** Mindestabstand der Sonderziele, damit sie sich rund um den Plan verteilen. */
+/** Minimum spacing of the special destinations, so that they spread around the plan. */
 const specialSpacing = (board: Board) => Math.max(3, Math.round((board.cols + board.rows) / 9));
 
-/** Wohin ein Sonderziel an der Grenze führt. `at` ist die Lage der Stadt, ohne sie ist das Land gemeint. */
+/**
+ * Where a special destination at the border leads to. `at` is the position of the town, without it the
+ * country is meant.
+ */
 export interface Goal {
   name: string;
   at: Point | null;
 }
 
 /**
- * Nachbarländer als Sonderziele, je eines an der gemeinsamen Grenze: in ihrer Mitte oder, wenn
- * `goalOf` eine Stadt nennt, möglichst nahe an dieser. Das erste ist das mit der
- * längsten Grenze. Gibt es mehr als `count`, zählt vor allem der Abstand zu den schon gewählten,
- * damit sie sich rund um den Plan verteilen, dazu die Länge der Grenze.
- * `keepClear` sind Felder wichtiger Orte, die möglichst nicht verdrängt werden sollen.
+ * Neighbouring countries as special destinations, one at each shared border: in its middle or, if `goalOf`
+ * names a town, as close to that as possible. The first is the one with the longest border. If there are more
+ * than `count`, what counts above all is the distance to those already chosen, so that they spread around the
+ * plan, plus the length of the border.
+ * `keepClear` are fields of important places that should not be crowded out if possible.
  */
 export function neighbourSpecials(
   board: Board,
@@ -251,15 +254,15 @@ const nearestTo = (board: Board, fields: readonly number[], at: Point): number |
     (a, b) => distance(board.center[a]!, at) - distance(board.center[b]!, at) || a - b,
   )[0] ?? null;
 
-/** Das Feld aus `fields`, das der Mitte der ganzen Grenze am nächsten liegt. */
+/** The field from `fields` that lies closest to the middle of the whole border. */
 function middleOf(board: Board, fields: readonly number[], border: readonly number[]): number | null {
   const spread = (f: number) => border.reduce((sum, b) => sum + fieldsApart(board, b, f), 0);
   return [...fields].sort((a, b) => spread(a) - spread(b) || a - b)[0] ?? null;
 }
 
 /**
- * Große Orte außerhalb des Plans, gesetzt auf das letzte erreichbare Feld in ihrer Richtung.
- * Füllt die schon gewählten Sonderziele `taken` auf.
+ * Large places outside the plan, put on the last reachable field in their direction.
+ * Tops up the special destinations `taken` that are already chosen.
  */
 export function chooseSpecials(
   board: Board,
@@ -283,7 +286,7 @@ export function chooseSpecials(
       const field = beyond < 1 ? lastField(board, middle, s.at, allowed) : null;
       if (field === null) return [];
       const value =
-        // Am Planrand passt das Ziel am besten, an einer Küste oder Grenze im Plan weniger.
+        // At the plan edge the destination fits best, at a coast or border inside the plan less so.
         (importance({ ...s, capital: false }, Infinity) + (s.capital ? 8 : 0) - 70 * beyond) *
         (onEdge(field) ? 1 : 0.5);
       return value > 0 ? [{ name: s.name, field, value }] : [];
@@ -300,7 +303,7 @@ export function chooseSpecials(
   return chosen;
 }
 
-/** Füllt fehlende Sonderziele mit Orten aus dem Plan auf, Hafenorte zuerst. */
+/** Tops up missing special destinations with places from the plan, harbour places first. */
 export function addSpecials(
   board: Board,
   specials: readonly Special[],
@@ -324,8 +327,8 @@ export function addSpecials(
 }
 
 /**
- * Macht aus Orten Sonderziele, wenn immer noch welche fehlen, etwa weil die Heimat nur wenige
- * Nachbarländer hat. `keeps` prüft, ob mit der neuen Auswahl genug Orte übrig bleiben.
+ * Turns places into special destinations if some are still missing, for instance because the home has only
+ * few neighbouring countries. `keeps` checks whether enough places remain with the new selection.
  */
 export function promoteTowns(
   board: Board,
@@ -344,7 +347,9 @@ export function promoteTowns(
   return chosen;
 }
 
-/** Letztes erlaubtes Feld auf der Geraden vom Mittelpunkt zum Ziel, mit etwas Spielraum zur Seite. */
+/**
+ * Last allowed field on the straight line from the centre to the destination, with some leeway to the side.
+ */
 function lastField(
   board: Board,
   from: Point,
@@ -367,13 +372,13 @@ function lastField(
   return last;
 }
 
-/** Je Stadtpunkt so viele Felder, damit die Karte ruhig bleibt. */
+/** This many fields per town dot, so that the map stays calm. */
 const FIELDS_PER_DOT = 48;
 const DOT_KINDS: readonly SettlementKind[] = ['city', 'town', 'suburb', 'quarter', 'village'];
 
 /**
- * Die wichtigsten Städte, die weder Ort noch Sonderziel geworden sind, abwechselnd aus Heimat und
- * Ausland. Sie halten Abstand, damit ihr Name neben den Punkt passt.
+ * The most important towns that have become neither place nor special destination, alternately from home and
+ * abroad. They keep their distance, so that their name fits next to the dot.
  */
 export function chooseDots(
   board: Board,
@@ -386,7 +391,7 @@ export function chooseDots(
   const kinds = metersPerField < CITY_SCALE ? DOT_KINDS : DOT_KINDS.slice(0, 2);
   const names = new Set(taken.map((t) => t.name));
   const chosen: Special[] = [];
-  // Nach Stellung statt `importance`: Nachgeladene heimische Städte kämen sonst nie an die Reihe.
+  // By standing instead of `importance`: domestic towns loaded afterwards would otherwise never get a turn.
   const queues = [domestic, foreign].map((spots) =>
     spots
       .filter((s) => kinds.includes(s.settlement.kind) && isFree(s.field))

@@ -1,4 +1,4 @@
-/** Kartenrand aus echten Daten: Meer, Seen und Ausland auf den angeschnittenen Feldern. */
+/** Map rim from real data: sea, lakes and abroad on the cut-off fields. */
 import { automaticGround, type Ground } from '../../core/abroad.ts';
 import { boardSize, fieldAt, fieldKey, type Field, type FieldKey } from '../../core/hex.ts';
 import { inRim } from '../../core/rim.ts';
@@ -12,8 +12,8 @@ interface Shares {
 }
 
 /**
- * Zählt die Wasserzellen im sichtbaren Teil jedes Randfelds. Hügel folgen den Nachbarfeldern, denn
- * ihre Auswahl hängt vom ganzen Plan ab. `abroad`: Felder im Ausland, sofern sie Land sind.
+ * Counts the water cells in the visible part of each rim field. Hills follow the neighbouring fields, because
+ * their selection depends on the whole plan. `abroad`: fields abroad, provided they are land.
  */
 export function fillRim(
   cols: number,
@@ -42,7 +42,7 @@ export function fillRim(
   function groundFor({ field, cells, ocean, lake }: Shares): Ground {
     const automatic = automaticGround(cols, rows, ground, field.col, field.row);
     if (ocean + lake >= cells / 2) {
-      // Kleine Seen am Meer sind im Plan schon Meer, dabei bleibt es.
+      // Small lakes by the sea are already sea in the plan, it stays that way.
       if (automatic === 'sea' || automatic === 'lake') return automatic;
       return ocean >= lake ? 'sea' : 'lake';
     }

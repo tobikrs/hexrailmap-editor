@@ -1,6 +1,6 @@
 /**
- * Verbindet im Kartenmodus Kamera, Vorschau-Worker, Plan-Worker und Zeichenfläche. Die Oberfläche
- * ruft je Bildschirmbild `frame` auf und liest den Stand.
+ * Connects camera, preview worker, plan worker and drawing area in map mode. The user interface calls `frame`
+ * per screen frame and reads the state.
  */
 import { boardSize, HEX_RADIUS, type Point } from '../core/hex.ts';
 import type { Plan } from '../core/plan.ts';
@@ -18,7 +18,7 @@ import { excerptKey, type Excerpt, type FrameBox, type MapCamera } from './map-c
 import { BlockLayers, FADE_IN } from './map-layers.ts';
 import type { PlanImages } from './plan-worker.ts';
 
-/** Fertiger Plan zu einem Ausschnitt. */
+/** Finished plan for an excerpt. */
 export interface Settled {
   id: number;
   key: string;
@@ -29,7 +29,7 @@ export interface Settled {
   /** The settings it was made with. */
   options: Readonly<GenerateOptions>;
   image: PlanImages;
-  /** Seit wann er zu sehen ist, zum Einblenden. */
+  /** Since when it is visible, for fading in. */
   since: number;
 }
 
@@ -38,32 +38,32 @@ export type MapState = 'moving' | 'loading' | 'computing' | 'ready' | 'error';
 export interface Screen {
   width: number;
   height: number;
-  /** Bildpunkte je CSS-Punkt. */
+  /** Pixels per CSS point. */
   dpr: number;
 }
 
-/** So lange blendet ein neuer Plan ein, in ms. */
+/** This long a new plan fades in, in ms. */
 const FADE = 220;
-/** Rechenzeit je Bild für neue Blockbilder in ms. */
+/** Computing time per frame for new block images in ms. */
 const BUDGET = 7;
-/** Takt des Rahmens und eines Durchlaufs des Schimmerns in ms. */
+/** Beat of the frame and of one pass of the shimmer in ms. */
 const BEAT = 2000;
 const SHIMMER = 1800;
 
 export class MapSession {
   status = $state<MapState>('loading');
-  /** Warum es nicht weitergeht, sonst leer. */
+  /** Why it does not go on, otherwise empty. */
   problem = $state('');
   settled = $state.raw<Settled | null>(null);
 
   readonly camera: MapCamera;
   cols: number;
   rows: number;
-  /** Zeit je Block im Worker in ms, für die Messanzeige. */
+  /** Time per block in the worker in ms, for the measuring display. */
   blockTimes: number[] = [];
-  /** Zeit je gezeichnetem Bildschirmbild in ms; gesammelt wird nur, während der Messlauf fährt. */
+  /** Time per drawn screen frame in ms; only collected while the measuring run is going. */
   drawTimes: number[] | null = null;
-  /** Solange der Finger oder die Maus die Karte hält, pulsiert nichts. */
+  /** While finger or mouse holds the map, nothing pulses. */
   held = false;
 
   readonly #layers = new BlockLayers((lattice) => this.#send({ type: 'forget', lattice }));
@@ -75,7 +75,7 @@ export class MapSession {
   readonly #questions = new Map<number, (countries: CountryChoice[] | null) => void>();
   #questionCount = 0;
   #asked = '';
-  /** Nummer der gültigen Blöcke, siehe `View.version`. */
+  /** Number of the valid blocks, see `View.version`. */
   #version = 0;
   #job: { id: number; key: string; excerpt: Excerpt; options: GenerateOptions } | null = null;
   #jobs = 0;
@@ -83,9 +83,9 @@ export class MapSession {
   #previewError = '';
   #planError: { key: string; message: string } | null = null;
   #missing = 0;
-  /** Letzte Stufe, deren Bilder vollständig waren; liegt unter der neuen, bis diese es ist. */
+  /** Last level whose images were complete; lies under the new one until that one is. */
   #under: Lattice | null = null;
-  /** Jetzige und vorige Zoomstufe und wann gewechselt wurde. */
+  /** Current and previous zoom level and when it was changed. */
   #shown = '';
   #left = '';
   #switched = 0;
@@ -104,15 +104,15 @@ export class MapSession {
   }
 
   /**
-   * Der fertige Plan zu dem, was jetzt unter dem Rahmen liegt, sonst `null`. `status` hinkt dem um
-   * bis zu ein Bild hinterher: Direkt nach einer Eingabe steht dort noch der alte Stand.
+   * The finished plan for what now lies under the frame, otherwise `null`. `status` lags behind this by up to
+   * one frame: right after an input it still holds the old state.
    */
   get current(): Settled | null {
     const fits = !this.camera.moving && this.settled?.key === this.#key();
     return fits ? this.settled : null;
   }
 
-  /** Heimatländer (`CountryChoice.id`), alles andere Land ist Ausland; `null` oder leer: kein Ausland. */
+  /** Home countries (`CountryChoice.id`), all other land is abroad; `null` or empty: nothing abroad. */
   get home(): readonly string[] | null {
     return this.#options.home;
   }
@@ -120,14 +120,14 @@ export class MapSession {
     this.change({ home });
   }
 
-  /** Einstellungen für Vorschau und fertigen Plan; geändert werden sie mit `change`. */
+  /** Settings for preview and finished plan; they are changed with `change`. */
   get options(): Readonly<GenerateOptions> {
     return this.#options;
   }
 
   /**
-   * Ändert einzelne Einstellungen, auch beliebig schnell hintereinander: Gerechnet wird mit dem Stand
-   * beim nächsten Bildschirmbild, was dann noch läuft, verfällt.
+   * Changes single settings, even in arbitrarily quick succession: computation uses the state at the next
+   * screen frame, whatever is still running then lapses.
    */
   change(changes: Partial<GenerateOptions>): void {
     const old = this.#options;
@@ -136,15 +136,15 @@ export class MapSession {
     const differs = (keys: readonly (keyof GenerateOptions)[]) => keys.some((key) => String(next[key]) !== String(old[key]));
     if (!differs(Object.keys(DEFAULT_OPTIONS) as (keyof GenerateOptions)[])) return;
     this.#options = next;
-    // Alles andere wirkt nur auf den fertigen Plan, die Umgebung bleibt stehen.
+    // Everything else only affects the finished plan, the surroundings stay.
     if (differs(['home', 'hillDensity', 'riverDensity'])) this.#discard();
     this.retry();
     this.#dirty = true;
   }
 
   /**
-   * Alle Blöcke für ungültig erklären, sichtbare bleiben bis zum Ersatz stehen. Die neue Nummer sagt
-   * es dem Worker und sortiert aus, was noch unterwegs ist.
+   * Declare all blocks invalid, visible ones stay until replaced. The new number tells the worker and sorts
+   * out what is still on its way.
    */
   #discard(): void {
     if (this.#screen.width > 0) {
@@ -157,8 +157,7 @@ export class MapSession {
   }
 
   /**
-   * Länder unter dem Rahmen oder in `area`, die als Heimat zur Wahl stehen; `null`, wenn sie sich
-   * nicht laden ließen.
+   * Countries under the frame or in `area` that are available as home; `null` if they could not be loaded.
    */
   countries(area: PlanArea = { ...this.camera.excerpt, cols: this.cols, rows: this.rows }): Promise<CountryChoice[] | null> {
     if (!this.#live) return Promise.resolve(null);
@@ -167,17 +166,17 @@ export class MapSession {
     return new Promise((resolve) => this.#questions.set(id, resolve));
   }
 
-  /** Bisher gezeichnete Blockbilder. */
+  /** Block images drawn so far. */
   get blockImages(): number {
     return this.#layers.rendered;
   }
 
-  /** Überall, wo man hinsieht, steht ein Block, wenn auch vielleicht noch der alte. */
+  /** Wherever one looks there is a block, even if it may still be the old one. */
   get covered(): boolean {
     return this.#layers.covers(this.camera.lattice.id, this.camera.visibleBlocks(this.#screen), performance.now());
   }
 
-  /** Die Vorschau hat alles geschickt, was zu sehen ist. */
+  /** The preview has sent everything that is visible. */
   get loaded(): boolean {
     return this.#asked !== '' && this.#missing === 0;
   }
@@ -204,7 +203,7 @@ export class MapSession {
     this.#questions.clear();
   }
 
-  /** Alles verwerfen und neu rechnen, für vergleichbare Messungen. */
+  /** Discard everything and compute anew, for comparable measurements. */
   restart(): void {
     this.stop();
     this.#discard();
@@ -217,14 +216,14 @@ export class MapSession {
     this.start();
   }
 
-  /** Nach einem Fehler noch einmal versuchen. */
+  /** Try again after an error. */
   retry(): void {
     this.#asked = '';
     this.#planError = null;
     this.#previewError = '';
   }
 
-  /** Andere Plangröße; danach `resize` mit dem neuen Rahmen. Die Blöcke bleiben, sie hängen nicht davon ab. */
+  /** Other plan size; afterwards `resize` with the new frame. The blocks stay, they do not depend on it. */
   resizePlan(cols: number, rows: number, box: FrameBox): void {
     this.cols = cols;
     this.rows = rows;
@@ -242,7 +241,7 @@ export class MapSession {
     this.#dirty = true;
   }
 
-  /** Ein Bildschirmbild: Bewegung weiterführen, Rechnungen anstoßen, zeichnen. */
+  /** One screen frame: advance movement, trigger computations, draw. */
   frame(now: number, context: CanvasRenderingContext2D): void {
     if (this.#screen.width === 0) return;
     if (this.camera.update(now)) this.#dirty = true;
@@ -254,7 +253,7 @@ export class MapSession {
     this.#draw(now, context, lattice, range);
   }
 
-  /** Kennung des Plans unter dem Rahmen: Ausschnitt und Einstellungen. */
+  /** Identifier of the plan under the frame: excerpt and settings. */
   #key(): string {
     return `${excerptKey(this.camera.excerpt)}|${this.cols}x${this.rows}|${JSON.stringify(this.#options)}`;
   }
@@ -290,7 +289,7 @@ export class MapSession {
     if (message.version !== this.#version) return;
     if (message.type === 'block') {
       const { lattice } = this.camera;
-      // Die Stärke richtet sich nach dem Maßstab, wie im fertigen Plan.
+      // The strength depends on the scale, as in the finished plan.
       const geo = { lat: 0, lon: 0, metersPerField: metersAt(lattice, Math.round((message.block.y * BLOCK_HEIGHT) / ROW_MM)) };
       const { width, color } = borderPen({ geo }, COLOR_STYLE);
       this.#layers.add(message.lattice, message.block, { width, color });
@@ -303,7 +302,7 @@ export class MapSession {
     this.#previewError = message.error ? serviceProblem(message.tiles, message.error) : '';
   }
 
-  /** Den fertigen Plan verlangen, sobald die Karte steht und die Vorschau dafür da ist. */
+  /** Request the finished plan as soon as the map stands still and the preview for it is there. */
   #compute(): void {
     const excerpt = this.camera.excerpt;
     const key = this.#key();
@@ -336,7 +335,7 @@ export class MapSession {
       this.settled = { ...made, key, excerpt, options, since: performance.now() };
       this.#job = null;
     } else if (this.settled?.id === made.id) {
-      // Neu gezeichnet, etwa nach einer Größenänderung.
+      // Redrawn, for instance after a change of size.
       close(this.settled.image);
       this.settled = { ...this.settled, image: made.image };
     } else {
@@ -355,7 +354,7 @@ export class MapSession {
   }
 
   #draw(now: number, context: CanvasRenderingContext2D, lattice: Lattice, range: BlockRange): void {
-    // Der Rahmen pulsiert vom Loslassen bis zum fertigen Plan.
+    // The frame pulses from release until the finished plan.
     const busy = !this.held && !this.problem && this.settled?.key !== this.#key();
     const dt = Math.min(50, now - this.#glowAt);
     this.#glowAt = now;
@@ -364,9 +363,9 @@ export class MapSession {
       [this.#left, this.#shown] = [this.#shown, lattice.id];
       this.#switched = now;
     }
-    // Es fehlt noch etwas, und es kommt auch: dann lebt das Platzhalterraster.
+    // Something is still missing, and it is coming: then the placeholder grid comes alive.
     const waiting = !this.#calm && this.#missing > 0 && !this.#previewError;
-    // Etwas über das Einblenden hinaus, damit das letzte Bild wirklich deckt.
+    // A bit beyond the fade-in, so that the last image really covers.
     const fading = (this.settled !== null && now - this.settled.since < FADE + 100) || now - this.#switched < FADE_IN + 100;
     if (!this.#dirty && !fading && !waiting && glow === this.#glow && (glow === 0 || this.#calm)) return;
     this.#glow = glow;
@@ -381,7 +380,7 @@ export class MapSession {
     const snap = this.camera.moving ? null : dpr;
     const here = this.camera.placement(lattice);
     const holes = this.#layers.blanks(context, lattice, range, here, now);
-    // Unter den Blöcken: Das Licht sieht man nur, wo noch etwas fehlt.
+    // Under the blocks: the light is only seen where something is still missing.
     if (waiting) this.#light(now, context, holes, WHITE, 0.85);
     if (this.#under && this.#under.id !== lattice.id && !this.#layers.covers(lattice.id, range, now)) {
       const [a, b] = [this.camera.toWorld({ x: 0, y: 0 }), this.camera.toWorld({ x: width, y: height })];
@@ -393,22 +392,21 @@ export class MapSession {
     } else if (this.#layers.covers(lattice.id, range, now)) this.#under = lattice;
     this.#layers.trim(lattice.id, range);
     this.#drawPlan(now, context, lattice, snap);
-    // Über den Feldern im Rahmen, bis dort der neue Plan steht. Weiß sähe man auf Flachland nicht.
+    // Over the fields in the frame until the new plan is there. White would not be seen on flat land.
     if (this.#glow > 0 && !this.#calm) this.#light(now, context, [this.#box], BLUE, 0.11 * this.#glow);
     this.#drawFrame(now, context);
     this.drawTimes?.push(performance.now() - began);
   }
 
   /**
-   * Der letzte Plan bleibt liegen und wandert mit der Karte, bis der nächste fertig ist. Seinen
-   * Kartenrand zeigt er nur, solange er genau im Rahmen liegt: Daneben stünde er als blasser Streifen
-   * auf echten Feldern.
+   * The last plan stays and moves with the map until the next one is finished. It shows its map rim only
+   * while it lies exactly in the frame: beside it, the rim would stand as a pale strip on real fields.
    */
   #drawPlan(now: number, context: CanvasRenderingContext2D, lattice: Lattice, snap: number | null): void {
     const here = this.camera.moving ? '' : `${excerptKey(this.camera.excerpt)}|${this.cols}x${this.rows}`;
     const paint = (plan: Settled, alpha: number) => {
       const at = this.camera.planPlacement(plan.excerpt);
-      // Nach einem Größenwechsel liegt der alte Plan noch in seiner Größe darunter.
+      // After a change of size, the old plan still lies underneath in its size.
       const size = boardSize(plan.plan.cols, plan.plan.rows);
       const round = (value: number) => (snap ? Math.round(value * snap) / snap : value);
       const image = `${excerptKey(plan.excerpt)}|${plan.plan.cols}x${plan.plan.rows}` === here ? plan.image.full : plan.image.bare;
@@ -418,7 +416,7 @@ export class MapSession {
     };
     if (!this.settled) return;
     if (this.settled.excerpt.lattice.id !== lattice.id) {
-      // Beim Wechsel der Zoomstufe geht der alte Plan weich, statt zu verschwinden.
+      // On a change of zoom level the old plan leaves softly instead of vanishing.
       const gone = this.#calm ? 1 : (now - this.#switched) / FADE_IN;
       if (gone < 1 && this.settled.excerpt.lattice.id === this.#left) paint(this.settled, 1 - Math.max(0, gone));
       return;
@@ -429,14 +427,13 @@ export class MapSession {
   }
 
   /**
-   * Ein schräger Lichtstreifen, der einmal je Durchlauf über den Bildschirm wandert, hier auf
-   * `areas`. Alle sehen denselben Streifen. Gefüllt wird nur, wo er gerade ist: Große Verläufe
-   * kosten Bildrate.
+   * A slanted strip of light that travels across the screen once per pass, here over `areas`. All see the
+   * same strip. Only where it currently is gets filled: large gradients cost frame rate.
    */
   #light(now: number, context: CanvasRenderingContext2D, areas: readonly FrameBox[], color: string, strength: number): void {
     const { width, height } = this.#screen;
     const band = width * 0.3;
-    // Von ganz links oben bis ganz rechts unten hinaus.
+    // From the very top left to out past the very bottom right.
     const from = -1.12 * band + ((now / SHIMMER) % 1) * (width + SLANT * height + 1.12 * band);
     context.beginPath();
     for (const area of areas) {
@@ -452,7 +449,7 @@ export class MapSession {
     context.fill();
   }
 
-  /** Außen blass, innen klar, dazu der blaue Rahmen. */
+  /** Pale outside, clear inside, plus the blue frame. */
   #drawFrame(now: number, context: CanvasRenderingContext2D): void {
     const { width, height } = this.#screen;
     const { x, y, width: w, height: h } = this.#box;
@@ -470,7 +467,7 @@ export class MapSession {
     context.lineWidth = 3;
     context.strokeRect(x, y, w, h);
     if (this.#glow === 0) return;
-    // Nur ein leises Atmen; die Linie selbst bleibt, wie sie ist.
+    // Only a quiet breathing; the line itself stays as it is.
     const beat = this.#calm ? 0.6 : 0.5 - 0.5 * Math.cos((now / BEAT) * 2 * Math.PI);
     context.save();
     context.lineJoin = 'round';
@@ -480,7 +477,7 @@ export class MapSession {
       context.strokeRect(x, y, w, h);
     }
     if (!this.#calm) {
-      // Ein heller Streifen läuft um den Rahmen.
+      // A bright strip runs around the frame.
       const around = 2 * (w + h);
       context.globalAlpha = this.#glow;
       context.lineCap = 'round';
@@ -503,13 +500,13 @@ const ROW_MM = 1.5 * HEX_RADIUS;
 const DESK = '#e9e9ee';
 const VEIL = 'rgb(240 240 243 / 0.58)';
 const GLEAM = '#a9dcff';
-/** Neigung des wandernden Lichts. */
+/** Slant of the travelling light. */
 const SLANT = 0.35;
-/** Farbanteile des wandernden Lichts. */
+/** Colour components of the travelling light. */
 const WHITE = '255 255 255';
 const BLUE = '22 104 197';
 
-/** Welcher Dienst ausfällt, in Worten. */
+/** Which service is failing, in words. */
 export function serviceProblem({ failed, failedHeights }: TileStats, fallback: string): string {
   if (failed === 0) return fallback;
   const who =
@@ -521,7 +518,7 @@ export function serviceProblem({ failed, failedHeights }: TileStats, fallback: s
   return `${who} Bitte die Internetverbindung prüfen.`;
 }
 
-/** Punkt auf der Zeichenfläche zu einem Zeigerereignis. */
+/** Point on the drawing area for a pointer event. */
 export const pointIn = (element: Element, event: { clientX: number; clientY: number }): Point => {
   const box = element.getBoundingClientRect();
   return { x: event.clientX - box.left, y: event.clientY - box.top };

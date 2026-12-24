@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { parsePlan } from '../../src/core/file.ts';
+import { startApp, type App } from './helper.ts';
+import { fileMenu, savedPlan } from './map.ts';
+
+let app: App;
+beforeAll(async () => {
+  app = await startApp({ width: 1440, height: 900 });
+});
+afterAll(async () => {
+  expect(app.errors).toEqual([]);
+  await app?.close();
+});
+
+test.each([
+  ['Deutschland', 'deutschland'],
+  ['Nordseeküste', 'nordseekueste'],
+  ['Schweiz', 'schweiz'],
+])('example %s opens without findings', async (title, file) => {
+  const { page } = app;
+  const expected = readFileSync(new URL(`../../beispiele/${file}.dampfross.json`, import.meta.url), 'utf8');
+  await fileMenu(page, 'Beispiel öffnen');
+  await page.locator('dialog').getByRole('button', { name: title }).click();
+  await page.getByText(`Beispiel „${title}“ geöffnet.`).waitFor();
+  await page.getByTestId('pruefung').getByText('alles passt').waitFor();
+  expect(await savedPlan(page)).toEqual(parsePlan(expected));
+  await app.screenshot(`beispiel-${file}`);
+});

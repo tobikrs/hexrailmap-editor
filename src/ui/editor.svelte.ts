@@ -24,7 +24,7 @@ export interface Message {
   kind: 'info' | 'error';
 }
 
-/** Zustand der Oberfläche. Der Plan ändert sich nur über Befehle. */
+/** State of the user interface. The plan changes only via commands. */
 export class Editor {
   readonly #history = new History(createPlan(DEFAULT_COLS, DEFAULT_ROWS));
 
@@ -36,30 +36,30 @@ export class Editor {
   terrain = $state<Terrain>('hill');
   brushSize = $state<1 | 3>(1);
   selection = $state.raw<Selection>(null);
-  /** Aufgeklappte Liste rechts, unabhängig von der Auswahl. */
+  /** Opened list on the right, independent of the selection. */
   panel = $state<'places' | 'check' | null>(null);
-  /** Erstes Ende einer Fähre, die gerade angelegt wird. */
+  /** First end of a ferry that is being created. */
   ferryStart = $state<FieldKey | null>(null);
-  /** Was der laufende Zug mit dem Radierer entfernt, `null` vor dem ersten Treffer. */
+  /** What the current drag with the eraser removes, `null` before the first hit. */
   erasing = $state<Erasing | null>(null);
   message = $state.raw<Message | null>(null);
-  /** Zählt hoch, wenn das Namensfeld den Fokus bekommen soll. */
+  /** Counts up when the name field should get the focus. */
   nameRequest = $state(0);
-  /** Feld, das in den sichtbaren Bereich rücken soll. */
+  /** Field that should move into the visible area. */
   reveal = $state.raw<{ field: FieldKey } | null>(null);
-  /** Zählt hoch, wenn die Karte neu eingepasst werden soll. */
+  /** Counts up when the map should be fitted anew. */
   fitRequest = $state(0);
-  /** Wie stark die echte Karte durchscheint, 0..1. Wirkt nur bei Plänen mit Geo-Bezug. */
+  /** How strongly the real map shows through, 0..1. Only effective for plans with a geo reference. */
   mapOpacity = $state(0);
-  /** Stand der zuletzt gespeicherten oder geladenen Datei. */
+  /** State of the file saved or loaded last. */
   filePlan = $state.raw<Plan | null>(null);
-  /** Seit dem letzten Sichern ersetzte Pläne; die Sicherung hebt sie auf und leert die Liste. */
+  /** Plans replaced since the last save; saving keeps them and empties the list. */
   replaced: Plan[] = [];
-  /** Zuletzt im Kartenmodus besuchte Stelle; dort öffnet er wieder, wenn der Plan keinen Kartenbezug hat. */
+  /** Spot visited last in map mode; it opens there again if the plan has no map reference. */
   mapSpot: GeoReference | null = null;
-  /** Kennung des letzten Plans aus Kartenmodus, Generator oder Beispiel. */
+  /** Fingerprint of the last plan from map mode or an example. */
   #pristine = $state(pristineMark());
-  /** Am Plan wurde von Hand gearbeitet: Ihn zu ersetzen, soll nicht unbemerkt geschehen. */
+  /** The plan has been worked on by hand: replacing it should not happen unnoticed. */
   readonly handWork = $derived.by(() => isHandWork(this.plan, this.#pristine));
 
   readonly selectedPlace = $derived.by((): Place | undefined =>
@@ -102,7 +102,7 @@ export class Editor {
     this.#travel(() => this.#history.redo());
   }
 
-  /** Ganzer Plan als ein Schritt: neuer Plan, geladene Datei, Generator. */
+  /** Whole plan as one step: new plan, loaded file, example, map mode. */
   replace(plan: Plan, label: string): void {
     this.replaced.push(this.plan);
     this.selection = null;
@@ -111,12 +111,12 @@ export class Editor {
     this.fitRequest++;
   }
 
-  /** Der jetzige Plan stammt fertig aus einer Quelle, noch hat niemand daran gearbeitet. */
+  /** The current plan comes finished from a source, nobody has worked on it yet. */
   markPristine(): void {
     this.#pristine = rememberPristine(this.plan);
   }
 
-  /** Wiederhergestellter Stand beim Start, ohne Rückgängig-Schritt. */
+  /** Restored state at start, without an undo step. */
   restore(plan: Plan): void {
     const history = this.#history;
     history.beginStroke('');
@@ -126,7 +126,7 @@ export class Editor {
     this.fitRequest++;
   }
 
-  /** Wählt einen Ort oder eine Fähre aus und rückt die Stelle ins Bild. */
+  /** Selects a place or a ferry and moves the spot into view. */
   jumpTo(target: { type: 'place' | 'ferry'; id: string; field: FieldKey }): void {
     this.setTool('select');
     this.selection = { type: target.type, id: target.id };

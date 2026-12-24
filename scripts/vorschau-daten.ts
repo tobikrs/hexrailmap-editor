@@ -1,4 +1,4 @@
-// Vorschau und fertiger Plan in Node, für Skripte und Tests.
+// Preview and finished plan in Node, for scripts and tests.
 import { readFileSync } from 'node:fs';
 import { boardSize, edgeMidpoint, fieldEdge, inBoard, neighbors, type EdgeKey, type Field } from '../src/core/hex.ts';
 import { inRim } from '../src/core/rim.ts';
@@ -17,12 +17,12 @@ const worldAtlas = JSON.parse(
 let lands: Lands | null = null;
 export const allLands = (): Lands => (lands ??= readLands(worldAtlas));
 
-/** Heimatland und Mengen; ohne Angabe wie im Kartenmodus beim Öffnen. */
+/** Home country and amounts; if omitted, as in map mode on opening. */
 export type Settings = Pick<View, 'home' | 'hillDensity' | 'riverDensity'>;
 
 type State = Extract<LiveMessage, { type: 'state' }>;
 
-/** Rechnet alle Blöcke eines Ausschnitts über denselben Weg wie der Worker. Wirft, wenn Kacheln ausbleiben. */
+/** Computes all blocks of an excerpt the same way as the worker. Throws if tiles are missing. */
 export function previewBlocks(
   lattice: Lattice,
   range: BlockRange,
@@ -44,7 +44,7 @@ export function previewBlocks(
   });
 }
 
-/** Der Teil der Vorschau unter einem Plan. */
+/** The part of the preview under a plan. */
 export async function partOf(
   lattice: Lattice,
   corner: Field,
@@ -58,14 +58,14 @@ export async function partOf(
   return { part: planPart(lattice, corner, cols, rows, blockAt)!, blocks, state };
 }
 
-/** Kennung eines Landes nach seinem deutschen Namen. */
+/** Identifier of a country by its German name. */
 export function countryId(name: string): string {
   const country = allLands().countries.find((c) => countryName(c) === name);
   if (!country) throw new Error(`Unbekanntes Land: ${name}`);
   return country.id;
 }
 
-/** Grenzkanten der Vorschau in Planfeldern, soweit sie im Rahmen liegen, auch am Kartenrand. */
+/** Border edges of the preview in plan fields, as far as they lie in the frame, on the map rim too. */
 export function previewBorders(corner: Field, cols: number, rows: number, blocks: ReadonlyMap<string, Block>): Set<EdgeKey> {
   const { width, height } = boardSize(cols, rows);
   const isShown = (f: Field) => inBoard(cols, rows, f.col, f.row) || inRim(cols, rows, f.col, f.row);

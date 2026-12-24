@@ -1,6 +1,6 @@
 /**
- * Hält die Vorschau für den sichtbaren Ausschnitt aktuell: fordert Kacheln an, rechnet Blöcke von der
- * Mitte nach außen und gibt jeden fertigen Block einmal weiter. Läuft im Worker, braucht ihn aber nicht.
+ * Keeps the preview for the visible excerpt up to date: requests tiles, computes blocks from the centre
+ * outwards and passes on every finished block once. Runs in the worker, but does not need it.
  */
 import type { Field } from '../../core/hex.ts';
 import { countryName } from '../borders.ts';
@@ -13,22 +13,22 @@ import type { Lands } from './lands.ts';
 import { LiveMap, needs, type Block, type Homeland } from './live-map.ts';
 import { TileStore, type TileStats } from './tile-store.ts';
 
-/** So viele Zoomstufen bleiben gerechnet im Speicher. */
+/** This many zoom levels stay computed in memory. */
 const KEEP_LEVELS = 6;
 
-/** Was gerade zu sehen ist. */
+/** What is currently visible. */
 export interface View extends BlockRange, Partial<Density> {
   lattice: Lattice;
-  /** Heimatländer (`Country.id`), alles andere ist Ausland. Ohne Angabe gibt es keines. */
+  /** Home countries (`Country.id`), everything else is abroad. Without them there is none. */
   home?: readonly string[] | null;
   /**
-   * Zählt der Empfänger hoch, sooft er alle Blöcke verwirft, auch die anderer Zoomstufen. Erst damit
-   * gilt nichts mehr als gesendet, selbst wenn die Einstellungen wieder dieselben sind wie vorher.
+   * The receiver counts this up whenever it discards all blocks, those of other zoom levels too. Only with
+   * this does nothing count as sent any more, even if the settings are the same again as before.
    */
   version?: number;
 }
 
-/** Ein Plan auf dem Gitter, sein erstes Feld liegt bei `corner`. */
+/** A plan on the grid, its first field lies at `corner`. */
 export interface PlanArea {
   lattice: Lattice;
   corner: Field;
@@ -36,7 +36,7 @@ export interface PlanArea {
   rows: number;
 }
 
-/** Land, das als Heimat zur Wahl steht. */
+/** Land that is available as home. */
 export interface CountryChoice {
   id: string;
   name: string;
@@ -44,24 +44,24 @@ export interface CountryChoice {
 
 export type LiveMessage =
   /**
-   * `ms`: Rechenzeit des Blocks; `null`, wenn er aus dem Speicher kommt. Trägt `version` nicht die
-   * letzte Nummer des Empfängers, war der Block noch unterwegs und gilt nicht mehr.
+   * `ms`: computing time of the block; `null` if it comes from memory. If `version` does not carry the
+   * receiver's last number, the block was still on its way and no longer counts.
    */
   | { type: 'block'; lattice: string; version: number; block: Block; ms: number | null }
   | {
       type: 'state';
       lattice: string;
       version: number;
-      /** Sichtbare Blöcke, die noch fehlen; bei 0 ist der Ausschnitt fertig. */
+      /** Visible blocks that are still missing; at 0 the excerpt is finished. */
       missing: number;
-      /** Warum es nicht weitergeht; ein neuer Ausschnitt versucht es noch einmal. */
+      /** Why it does not go on; a new excerpt tries again. */
       error: string | null;
       tiles: TileStats;
     };
 
 export interface PreviewInput {
   services: Services;
-  /** Länderflächen, erst weit draußen und mit Heimatland gefragt. */
+  /** Country areas, only asked for far out and with a home country. */
   lands: () => Promise<Lands>;
   rivers?: () => Promise<readonly ListedRiver[]>;
   send: (message: LiveMessage) => void;
@@ -69,11 +69,11 @@ export interface PreviewInput {
 
 interface Level {
   map: LiveMap;
-  /** Erst mit Heimatland gebraucht. */
+  /** Only needed with a home country. */
   countries: CountryMap | null;
-  /** Blöcke, die der Empfänger schon hat, alle mit den Einstellungen von `Preview.#settings`. */
+  /** Blocks the receiver already has, all with the settings of `Preview.#settings`. */
   sent: Set<string>;
-  /** Bisherige Rechenzeit je Block, auch über vergebliche Anläufe; `null`, sobald er fertig war. */
+  /** Computing time per block so far, including futile attempts; `null` once it was finished. */
   spent: Map<string, number | null>;
 }
 
@@ -91,18 +91,18 @@ export class Preview {
     this.tiles = new TileStore(input.services, () => this.#wake());
   }
 
-  /** Neuer Ausschnitt oder andere Einstellungen; der vorige Auftrag gilt nicht mehr. */
+  /** New excerpt or other settings; the previous job no longer counts. */
   show(view: View): void {
     this.#view = view;
     const settings = settingsOf(view);
-    // Gleich hier und für alle Stufen: Der Empfänger hat auch die verdeckten Blöcke nicht mehr.
+    // Right here and for all levels: the receiver no longer has the covered blocks either.
     if (settings !== this.#settings) for (const { sent } of this.#levels.values()) sent.clear();
     this.#settings = settings;
     this.tiles.focus();
     this.#wake();
   }
 
-  /** Der Empfänger hat diese Blöcke verworfen, ohne Angabe alle; sichtbare kommen noch einmal. */
+  /** The receiver has discarded these blocks, without an argument all of them; visible ones come again. */
   forget(lattice: string, blocks?: readonly string[]): void {
     const sent = this.#levels.get(lattice)?.sent;
     if (blocks) for (const key of blocks) sent?.delete(key);
@@ -110,7 +110,7 @@ export class Preview {
     this.#wake();
   }
 
-  /** Länder, zu denen in einem Plan mindestens ein Feld gehört, nach Namen sortiert. */
+  /** Countries to which at least one field in a plan belongs, sorted by name. */
   async countriesIn({ lattice, corner, cols, rows }: PlanArea): Promise<CountryChoice[]> {
     const lands = await this.#input.lands();
     const map = new CountryMap(lattice, lands);
@@ -119,7 +119,7 @@ export class Preview {
       for (let col = 0; col < cols; col++) found.add(map.measured(fieldUnder(corner, col, row)));
     }
     return lands.countries
-      // Teilen sich zwei Gebiete die Kennung, steht sie nur einmal zur Wahl.
+      // If two territories share the identifier, it is offered only once.
       .filter(({ id }) => found.delete(id))
       .map((country) => ({ id: country.id, name: countryName(country) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -177,7 +177,7 @@ export class Preview {
       this.#input.send({ type: 'block', lattice: view.lattice.id, version, block, ms });
       level.sent.add(key);
       missing--;
-      // Zwischen zwei Blöcken neue Nachrichten annehmen.
+      // Accept new messages between two blocks.
       await breathe();
       if (this.#view !== view) return;
     }
@@ -204,7 +204,7 @@ export class Preview {
   }
 }
 
-/** Alles, wovon Blöcke außer vom Ort abhängen. */
+/** Everything that blocks depend on besides the location. */
 const settingsOf = (view: View): string => JSON.stringify([view.version ?? 0, view.home ?? null, densityOf(view)]);
 
 const densityOf = ({ hillDensity = DEFAULT_OPTIONS.hillDensity, riverDensity = DEFAULT_OPTIONS.riverDensity }: View): Density => ({
@@ -212,7 +212,7 @@ const densityOf = ({ hillDensity = DEFAULT_OPTIONS.hillDensity, riverDensity = D
   riverDensity,
 });
 
-/** Kurze Pause ohne die 4 ms Mindestwartezeit von `setTimeout`. */
+/** Short pause without the 4 ms minimum delay of `setTimeout`. */
 const breathe = (): Promise<void> =>
   new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();

@@ -1,4 +1,4 @@
-/** Echte Karte hinter dem Plan, mit MapLibre. Wird erst geladen, wenn sie gebraucht wird. */
+/** Real map behind the plan, with MapLibre. Only loaded when it is needed. */
 import {
   AttributionControl,
   Map as MapLibre,
@@ -13,7 +13,7 @@ import { worldToLonLat } from '../geo/mercator.ts';
 
 setWorkerUrl(workerUrl);
 
-/** MapLibre rechnet Zoomstufen mit 512er-Kacheln. */
+/** MapLibre computes zoom levels with 512 tiles. */
 const WORLD_PX = 512;
 
 const NAME = [
@@ -23,7 +23,10 @@ const NAME = [
   ['get', 'name'],
 ] as const;
 
-/** Schlichter Stil, der zeigt, was der Generator auswertet: Wasser, Höhen, Grenzen, Orte, Bahnen. */
+/**
+ * Plain style that shows what the generator evaluates: water, heights, borders, places, ferries. Roads and
+ * railways only help with orientation.
+ */
 const STYLE: StyleSpecification = {
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -128,7 +131,7 @@ const STYLE: StyleSpecification = {
   ],
 };
 
-/** Die Karte nimmt selbst keine Eingaben an, sie folgt dem Ausschnitt des Editors. */
+/** The map accepts no input itself, it follows the view of the editor. */
 export function createBasemap(container: HTMLElement, onError: () => void): MapLibre {
   const map = new MapLibre({
     container,
@@ -143,7 +146,7 @@ export function createBasemap(container: HTMLElement, onError: () => void): MapL
   return map;
 }
 
-/** Kartenausschnitt aus Weltkoordinaten der Mitte und Weltbreite je Bildpunkt. */
+/** Map view from world coordinates of the centre and world width per pixel. */
 export function setMapView(map: MapLibre, center: Point, worldPerPixel: number): void {
   const { lon, lat } = worldToLonLat(center);
   map.jumpTo({ center: [lon, lat], zoom: Math.log2(1 / (WORLD_PX * worldPerPixel)) });

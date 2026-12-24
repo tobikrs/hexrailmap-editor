@@ -1,4 +1,4 @@
-/** Formen aus `render/` auf eine Zeichenfläche, für den Kartenmodus. Maßstab und Lage setzt der Aufrufer. */
+/** Shapes from `render/` onto a canvas, for map mode. The caller sets scale and position. */
 import type { Path, Shape, TextShape } from '../render/shapes.ts';
 
 export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -14,7 +14,7 @@ export function tracePath(target: Context | Path2D, path: Path): void {
   }
 }
 
-/** Zeichnet wie `svg.ts`: gleiche Strichenden, gleiche Schrift. */
+/** Draws like `svg.ts`: same line caps, same font. */
 export function paintShapes(context: Context, shapes: readonly Shape[]): void {
   for (const shape of shapes) {
     if (shape.type === 'group') {

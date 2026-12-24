@@ -1,78 +1,78 @@
 /**
- * Hügel stehen dort, wo eine Bahnstrecke deutlich mehr Aufwand wäre. Ob ein Feld Hügel ist, hängt nur
- * von seiner Umgebung ab, nie vom Ausschnitt; flache Gegenden dürfen ganz ohne Hügel bleiben.
+ * Hills stand where a railway line would take clearly more effort. Whether a field is a hill depends only on
+ * its surroundings, never on the excerpt; flat regions may stay entirely without hills.
  *
- * 1. In Frage kommt ein Feld mit genug Höhenunterschied oder deutlich über seiner Umgebung.
- * 2. Hügel wird es, wenn selbst der tiefste Weg hindurch weit über den Tälern ringsum liegt oder wenn
- *    es aus seiner direkten Umgebung herausragt. Talböden bleiben als schmale Wege frei.
- * 3. Jedes Feld gehört zu dem Gipfel, zu dem es ansteigt. Wo zwei Gipfel aneinanderstoßen, wird das
- *    niedrigere Feld zum Pass. So bleibt jede Gruppe bei höchstens 15 Feldern.
- * 4. Der höchste Pass zwischen zwei kleinen Gruppen schließt sich wieder: Dort baut niemand.
+ * 1. A field qualifies if it has enough height difference or lies clearly above its surroundings.
+ * 2. It becomes a hill if even the lowest way through it lies far above the valleys around, or if it stands
+ *    out from its direct surroundings. Valley floors stay free as narrow paths.
+ * 3. Every field belongs to the summit it rises towards. Where two summits meet, the lower field becomes a
+ *    pass. So every group stays at 15 fields at most.
+ * 4. The highest pass between two small groups closes again: nobody builds there.
  */
 import { fieldDistance, neighbor } from '../../core/hex.ts';
 import type { Board } from './board.ts';
 import { cellCenter, elevationAt, type Raster } from './raster.ts';
 import type { ElevationGrid } from './types.ts';
 
-/** Größte zusammenhängende Hügelgruppe. */
+/** Largest connected group of hills. */
 export const MAX_HILL_GROUP = 15;
-/** Kleinster Höhenunterschied im Feld in Metern. */
+/** Smallest height difference within a field in metres. */
 const FLOOR = 35;
-/** Bis zu dieser Feldbreite in Metern gilt `FLOOR`, darüber wächst die Schwelle. */
+/** Up to this field width in metres `FLOOR` applies, above it the threshold grows. */
 const FLOOR_FIELD = 2000;
-/** Wachstum mit der Feldbreite: 0,5 = vierfache Breite, doppelte Schwelle. */
+/** Growth with the field width: 0.5 = four times the width, twice the threshold. */
 const GROWTH = 0.5;
-/** Steigung, ab der sich eine Bahn nur noch mit Schleifen und Tunneln bauen lässt. */
+/** Gradient from which a railway can only be built with loops and tunnels. */
 const GRADE = 0.03;
-/** Grenzen in Metern für den Anstieg aus dem Tal, ab dem ein Feld immer Hügel ist. */
+/** Limits in metres for the climb out of the valley from which a field is always a hill. */
 const LEAST_CLIMB = 80;
 const MOST_CLIMB = 300;
-/** So viele Felder zählen als Täler ringsum: die tiefsten im Umkreis von zwei Feldern, das sind 19. */
+/** This many fields count as the valleys around: the lowest within a radius of two fields, which has 19. */
 const VALLEYS = 6 / 19;
-/** Anteil der Schwelle, um den ein Feld seine Umgebung überragen muss, wenn es selbst eben ist. */
+/** Share of the threshold by which a field must rise above its surroundings if it is flat itself. */
 const ABOVE = 0.6;
-/** So weit muss ein Feld herausragen, in Streuungen der Umgebung. Höher = weniger Hügel. */
+/** How far a field must stand out, in standard deviations of the surroundings. Higher = fewer hills. */
 const STAND = 0.25;
-/** Wie stark der Regler für die Hügelmenge `STAND` verschiebt, je Verdopplung. */
+/** How strongly the slider for the amount of hills shifts `STAND`, per doubling. */
 const STAND_SHIFT = 0.4;
-/** Gewicht der Nachbarn dabei; glättet die Umrisse. */
+/** Weight of the neighbours in this; smooths the outlines. */
 const BLEND = 0.4;
-/** Gewicht der Steilheit im Vergleich zur Umgebung. */
+/** Weight of steepness compared with the surroundings. */
 const STEEP = 0.5;
-/** Umkreis in Feldern, mit dem die Höhe verglichen wird. */
+/** Radius in fields against which the height is compared. */
 const SURROUNDINGS = 3;
-/** So viele Felder darf ein Hügelfeld höchstens unter seinem Gipfel liegen. */
+/** A hill field may lie at most this many fields below its summit. */
 const CLIMB = 4;
-/** Gewicht der Nachbarn beim Glätten. Mehr ergibt große Gruppen mit breiten Lücken. */
+/** Weight of the neighbours when smoothing. More gives large groups with wide gaps. */
 const SMOOTH = 0.15;
 
-/** Schwelle für den Höhenunterschied in Metern: Weit draußen zählt nur noch echtes Gebirge. */
+/** Threshold for the height difference in metres: far out, only real mountains still count. */
 export const hillThreshold = (metersPerField: number): number =>
   FLOOR * Math.max(1, metersPerField / FLOOR_FIELD) ** GROWTH;
 
-/** Anstieg aus den Tälern ringsum in Metern, der auf einer Feldbreite nicht mehr zu schaffen ist. */
+/** Climb out of the valleys around, in metres, that can no longer be managed within one field width. */
 export const steepClimb = (metersPerField: number): number =>
   Math.max(LEAST_CLIMB, Math.min(MOST_CLIMB, GRADE * metersPerField));
 
 export interface FieldRelief {
-  /** Mittlere Höhe in Metern, Meerestiefen zählen als 0; `NaN` ohne Daten. */
+  /** Mean height in metres, sea depths count as 0; `NaN` without data. */
   height: number;
-  /** Höhenunterschied im Feld, 10. bis 90. Hundertstel. */
+  /** Height difference within the field, 10th to 90th percentile. */
   range: number;
-  /** Tiefster Weg durch das Feld: 10. Hundertstel der Höhen. */
+  /** Lowest way through the field: 10th percentile of the heights. */
   floor: number;
-  /** Mindestens die Hälfte liegt über dem Meeresspiegel. */
+  /** At least half lies above sea level. */
   land: boolean;
 }
 
 const UNKNOWN: FieldRelief = { height: NaN, range: 0, floor: NaN, land: false };
 
-/** Höhen je Feld des Plans. */
+/** Heights per field of the plan. */
 export function measureRelief(board: Board, raster: Raster, grid: ElevationGrid): FieldRelief[] {
   const samples: number[][] = Array.from({ length: board.size }, () => []);
   for (let i = 0; i < raster.field.length; i++) {
     const field = raster.field[i]!;
-    // Jede zweite Zelle in beiden Richtungen reicht: rund 90 Werte je Feld.
+    // Every second cell in both directions is enough: around 90 values per field.
     if (field < 0 || i % 2 || Math.floor(i / raster.width) % 2) continue;
     const h = elevationAt(grid, cellCenter(raster, i));
     if (!Number.isNaN(h)) samples[field]!.push(Math.max(0, h));
@@ -80,7 +80,7 @@ export function measureRelief(board: Board, raster: Raster, grid: ElevationGrid)
   return samples.map(reliefOf);
 }
 
-/** Kennzahlen eines Felds aus gemessenen Höhen; Meerestiefen müssen schon 0 sein. */
+/** Key figures of a field from measured heights; sea depths must already be 0. */
 export function reliefOf(measured: readonly number[]): FieldRelief {
   if (measured.length === 0) return UNKNOWN;
   const heights = Float64Array.from(measured).sort();
@@ -93,7 +93,7 @@ export function reliefOf(measured: readonly number[]): FieldRelief {
   };
 }
 
-/** `density`: 1 = üblich, 2 = viele Hügel, unter 1 weniger. */
+/** `density`: 1 = usual, 2 = many hills, below 1 fewer. */
 export function hillsOnBoard(
   board: Board,
   relief: readonly FieldRelief[],
@@ -113,7 +113,7 @@ export function hillsOnBoard(
   return hills;
 }
 
-/** Abstände zu allen Feldern im Umkreis, je für gerade und ungerade Reihen. */
+/** Offsets to all fields within the radius, one set each for even and odd rows. */
 const disc = (radius: number) =>
   [0, 1].map((odd) => {
     const list: { dc: number; dr: number; d: number }[] = [];
@@ -129,7 +129,7 @@ const NEAR = disc(SURROUNDINGS);
 const SUMMIT = disc(CLIMB);
 const AROUND = disc(2);
 
-/** Ein Feld mit seinen Zwischenergebnissen; jedes wird erst bei Bedarf und nur einmal berechnet. */
+/** A field with its intermediate results; each is only computed when needed and only once. */
 interface Cell extends FieldRelief {
   col: number;
   row: number;
@@ -141,11 +141,11 @@ interface Cell extends FieldRelief {
   chosen?: boolean;
   smooth?: number;
   up?: Cell | null;
-  /** Gipfel, `null` = zu weit darunter. */
+  /** Summit, `null` = too far below. */
   peak?: Cell | null;
   members?: Set<Cell>;
   open?: boolean;
-  /** Zusammenhängende offene Hügelfelder. */
+  /** Connected open hill fields. */
   group?: Set<Cell>;
   joins?: Set<Cell>[] | null;
   closed?: boolean;
@@ -153,8 +153,8 @@ interface Cell extends FieldRelief {
 }
 
 /**
- * Hügel auf einem beliebig großen Raster. `reliefAt` und `metersAt` (Feldbreite) werden je Feld einmal
- * gefragt. Wirft `reliefAt`, weil Höhen noch fehlen, lässt sich `isHill` später einfach wiederholen.
+ * Hills on a raster of any size. `reliefAt` and `metersAt` (field width) are asked once per field. If
+ * `reliefAt` throws because heights are still missing, `isHill` can simply be repeated later.
  */
 export class HillMap {
   readonly #cells = new Map<number, Cell>();
@@ -177,7 +177,7 @@ export class HillMap {
   isHill(col: number, row: number): boolean {
     const cell = this.#at(col, row);
     if (cell.hill !== undefined) return cell.hill;
-    // Ein freies Feld mitten in Hügeln wäre eine Falle: Das niedrigste Feld ringsum macht auf.
+    // A free field amid hills would be a trap: the lowest field around opens up.
     const trap = () =>
       this.#near(cell).some((hole) => {
         if (this.#stands(hole)) return false;
@@ -205,7 +205,7 @@ export class HillMap {
       return this.#at(n.col, n.row);
     });
 
-  /** Wie hoch der tiefste Weg durch das Feld über den Tälern ringsum liegt. */
+  /** How high the lowest way through the field lies above the valleys around. */
   #climb(c: Cell): number {
     if (c.climb !== undefined) return c.climb;
     if (Number.isNaN(c.floor)) return (c.climb = 0);
@@ -217,7 +217,7 @@ export class HillMap {
     return (c.climb = c.floor - valleys.reduce((a, b) => a + b, 0) / valleys.length);
   }
 
-  /** Höhe über der Umgebung. */
+  /** Height above the surroundings. */
   #rise(c: Cell): number {
     if (c.rise !== undefined) return c.rise;
     let sum = 0;
@@ -231,7 +231,10 @@ export class HillMap {
     return (c.rise = weight && !Number.isNaN(c.height) ? c.height - sum / weight : 0);
   }
 
-  /** Wie weit ein Feld aus seiner Umgebung ragt, gemessen an deren eigener Streuung. Steiles Gelände zählt mit. */
+  /**
+   * How far a field stands out from its surroundings, measured by their own deviation. Steep terrain counts
+   * too.
+   */
   #stand(c: Cell): number {
     if (c.stand !== undefined) return c.stand;
     let [n, sum, squares, range] = [0, 0, 0, 0];
@@ -253,13 +256,13 @@ export class HillMap {
     const eligible = c.land && (c.range >= c.limit || this.#rise(c) >= ABOVE * c.limit);
     if (!eligible) return (c.chosen = false);
     if (this.#climb(c) >= c.steep) return (c.chosen = true);
-    // Berg statt Tal: Das Feld ragt samt seinen Nachbarn aus der Umgebung heraus.
+    // Mountain instead of valley: the field stands out from the surroundings together with its neighbours.
     const near = this.#near(c).filter((n) => n.land);
     const around = near.reduce((s, n) => s + this.#stand(n), 0) / (near.length || 1);
     return (c.chosen = (1 - BLEND) * this.#stand(c) + BLEND * around >= this.#least);
   }
 
-  /** Aufwand für die Bahn, geglättet, damit nicht jede Unebenheit ein eigener Gipfel wird. */
+  /** Effort for the railway, smoothed, so that not every bump becomes a summit of its own. */
   #smooth(c: Cell): number {
     if (c.smooth !== undefined) return c.smooth;
     let sum = 0;
@@ -292,7 +295,7 @@ export class HillMap {
     return (c.peak = this.#up(top) ? null : top);
   }
 
-  /** Die höchsten Felder eines Gipfels. Der Weg nach oben gehört immer dazu, also hängen sie zusammen. */
+  /** The highest fields of a summit. The way up always belongs to it, so they are connected. */
   #members(top: Cell): Set<Cell> {
     if (top.members) return top.members;
     const all = SUMMIT[top.row & 1]!
@@ -307,16 +310,16 @@ export class HillMap {
     return top !== null && this.#members(top).has(c);
   }
 
-  /** Nachbarn, die zu einem anderen Gipfel gehören. */
+  /** Neighbours that belong to another summit. */
   #beyond = (c: Cell): Cell[] =>
     this.#near(c).filter((n) => this.#kept(n) && this.#peak(n) !== this.#peak(c));
 
-  /** Hügel, sofern hier kein Pass zu einem höheren Nachbargipfel liegt. */
+  /** Hill, unless there is a pass to a higher neighbouring summit here. */
   #isOpen(c: Cell): boolean {
     if (c.open !== undefined) return c.open;
     if (!this.#kept(c)) return (c.open = false);
     const first = (x: Cell) => !this.#beyond(x).some((n) => this.#above(n, x));
-    // Ein Pass ist unnötig, wenn alle Felder jenseits selbst frei geworden sind.
+    // A pass is unnecessary if all fields beyond it have become free themselves.
     const spare = (x: Cell) => !this.#beyond(x).some(first);
     return (c.open = first(c) || (spare(c) && !this.#beyond(c).some((n) => spare(n) && this.#above(n, c))));
   }
@@ -325,12 +328,12 @@ export class HillMap {
     if (c.group) return c.group;
     const group = new Set([c]);
     for (const member of group) for (const n of this.#near(member)) if (this.#isOpen(n)) group.add(n);
-    // Erst die vollständige Gruppe merken: Unterwegs können Höhen fehlen.
+    // Remember the complete group first: heights may be missing on the way.
     for (const member of group) member.group = group;
     return group;
   }
 
-  /** Gruppen, die ein freies Feld verbinden dürfte, ohne dass sie zusammen zu groß werden. */
+  /** Groups that a free field may connect without them becoming too large together. */
   #joins(c: Cell): Set<Cell>[] | null {
     if (c.joins !== undefined) return c.joins;
     if (!this.#chosen(c) || this.#isOpen(c)) return (c.joins = null);
@@ -339,7 +342,7 @@ export class HillMap {
     return (c.joins = groups.length > 0 && total <= MAX_HILL_GROUP ? groups : null);
   }
 
-  /** Von allen Pässen seiner Gruppen schließt sich nur der höchste, so wächst jede höchstens einmal. */
+  /** Of all the passes of its groups only the highest closes, so each grows at most once. */
   #isClosed(c: Cell): boolean {
     if (c.closed !== undefined) return c.closed;
     const groups = this.#joins(c);

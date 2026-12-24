@@ -29,7 +29,7 @@ describe('Numbers in the fields', () => {
       expect(size).toBeGreaterThanOrEqual(2.5);
       // Only the digits reach up into the narrowing part, a trailing dash sits at mid height.
       const half = textWidth(text.replace('–', ''), size, 'bold') / 2;
-      // Half height of a hexagon with the point up, at the outer edge of the text.
+      // Half height of a pointy-top hexagon, at the outer edge of the text.
       const room = (2 * inner - half) / Math.sqrt(3);
       expect(half).toBeLessThan(inner);
       expect(Math.max(-(y - size * 0.69), y)).toBeLessThanOrEqual(room);

@@ -1,7 +1,6 @@
 /**
- * Quellenangaben für Oberfläche und Ausdruck. Die Texte verlangen
- * https://openfreemap.org (Abschnitt „Attribution“) und
- * https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
+ * Source credits for user interface and printout. The texts are required by https://openfreemap.org (section
+ * “Attribution”) and https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
  */
 import { frameCorners, type Frame } from './mercator.ts';
 
@@ -9,7 +8,7 @@ export const MAP_SOURCE = 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
 export const BORDER_SOURCE = 'Ländergrenzen: Natural Earth';
 export const SEARCH_SOURCE = 'Suche: Photon, Daten © OpenStreetMap-Mitwirkende';
 
-/** [Text, West, Süd, Ost, Nord]: Angabe, wenn der Ausschnitt das Gebiet berührt. */
+/** [text, west, south, east, north]: credit if the excerpt touches the area. */
 const REGIONAL: readonly (readonly [string, number, number, number, number])[] = [
   ['ArcticDEM: DigitalGlobe, Inc., NSF awards 1043681, 1559691, 1542736', -180, 60, 180, 90],
   ['© Commonwealth of Australia (Geoscience Australia) 2017', 112, -44, 154, -10],

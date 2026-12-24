@@ -1,4 +1,4 @@
-/** Worker für den fertigen Plan im Kartenmodus: rechnet in `geo/live/` und zeichnet hier. */
+/** Worker for the finished plan in map mode: computes in `geo/live/` and draws here. */
 import { readLands, type Lands } from '../geo/live/lands.ts';
 import { servePlans, type PlanPort } from '../geo/live/plan-worker.ts';
 import { inGame, planSize, type Plan } from '../core/plan.ts';
@@ -10,16 +10,16 @@ import { browserServices, loadAtlas } from './browser-services.ts';
 import { registerFonts } from './fonts.ts';
 import { paintShapes, tracePath } from './paint.ts';
 
-/** Der fertige Plan als Bild, mit und ohne den blassen Kartenrand. */
+/** The finished plan as an image, with and without the pale map rim. */
 export interface PlanImages {
   full: ImageBitmap;
   bare: ImageBitmap;
 }
 
 /**
- * Nur die Spielfelder. Der Zuschnitt entsteht hier einmal: Beim Schieben in jedem Bild entlang der
- * Feldkanten zu beschneiden, kostet auf der Grafikkarte viel. Namen dürfen über die Felder
- * hinausragen und kommen dort noch einmal darauf, sonst wären sie abgeschnitten.
+ * Only the playing fields. The clipping is made here once: clipping along the field edges in every frame
+ * while panning costs a lot on the graphics card. Names may reach beyond the fields and are put on top there
+ * once more, otherwise they would be cut off.
  */
 function withoutRim(plan: Plan, full: ImageBitmap, pxPerMm: number, shapes: readonly Shape[]): ImageBitmap {
   const fields = new Path2D();
@@ -42,7 +42,7 @@ function withoutRim(plan: Plan, full: ImageBitmap, pxPerMm: number, shapes: read
 let lands: Promise<Lands> | null = null;
 let fonts: Promise<void> | null = null;
 
-/** Orte ohne Nummern: Die wechseln beim Verschieben meist und lenken nur ab. */
+/** Places without numbers: those mostly change while panning and only distract. */
 async function draw(plan: Plan, pxPerMm: number): Promise<PlanImages> {
   fonts ??= registerFonts((self as unknown as { fonts: FontFaceSet }).fonts).catch((error: unknown) => {
     fonts = null;

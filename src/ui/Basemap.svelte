@@ -5,7 +5,7 @@
 
   interface Props {
     frame: Frame;
-    /** Ausschnitt des Editors: linke obere Ecke in mm und Bildpunkte je mm. */
+    /** View of the editor: top left corner in mm and pixels per mm. */
     view: { x: number; y: number; scale: number };
     width: number;
     height: number;

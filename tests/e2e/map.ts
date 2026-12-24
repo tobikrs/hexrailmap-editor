@@ -6,7 +6,7 @@ import type { Plan } from '../../src/core/plan.ts';
 
 export const FIXTURE = new URL('../fixtures/beispiel.dampfross.json', import.meta.url).pathname;
 
-/** Bildschirmpunkt zu einem Punkt des Plans in Millimetern. */
+/** Screen point for a point of the plan in millimetres. */
 export const toScreen = (page: Page, point: Point): Promise<Point> =>
   page.getByTestId('karte').evaluate((svg, p) => {
     const at = new DOMPoint(p.x, p.y).matrixTransform((svg as SVGSVGElement).getScreenCTM()!);
@@ -29,7 +29,7 @@ export async function dragMap(page: Page, points: Point[]): Promise<void> {
   await page.mouse.up();
 }
 
-/** Der aktuelle Plan, gelesen aus der gespeicherten Datei. */
+/** The current plan, read from the saved file. */
 export async function savedPlan(page: Page): Promise<Plan> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -38,19 +38,19 @@ export async function savedPlan(page: Page): Promise<Plan> {
   return parsePlan(await readFile(await download.path(), 'utf8'));
 }
 
-/** Eintrag aus dem Menü „Datei“ wählen. */
+/** Choose an entry from the “Datei” (file) menu. */
 export async function fileMenu(page: Page, entry: string): Promise<void> {
   await page.getByRole('button', { name: 'Datei', exact: true }).click();
   await page.getByRole('menuitem', { name: entry }).click();
 }
 
-/** Ortsliste rechts aufklappen, falls sie zu ist. */
+/** Open the list of places on the right if it is closed. */
 export async function showPlaces(page: Page): Promise<void> {
   const button = page.getByRole('button', { name: 'Ortsliste', exact: true });
   if ((await button.getAttribute('aria-pressed')) === 'false') await button.click();
 }
 
-/** Leerer kleiner Plan, 12 × 9 Felder. */
+/** Empty small plan, 12 × 9 fields. */
 export async function newPlan(page: Page): Promise<void> {
   await fileMenu(page, 'Neuer leerer Plan');
   await page.getByRole('radio', { name: 'Eigene' }).check();

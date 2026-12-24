@@ -25,13 +25,13 @@ import { borderPen, buildScene, hexagon, placeSymbol, ship, townDot } from './sc
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE, type MapStyle } from './style.ts';
 
-/** Außenmaß des blauen Rahmens um den Plan. */
+/** Outer measure of the blue frame around the plan. */
 export const FRAME_MM = 0.8;
 export const CONTROL_LENGTH = 100;
 const GAP = 2;
-/** Schmaler darf der Streifen nicht werden, sonst passt die Kontrollstrecke nicht hinein. */
+/** The strip must not become narrower, otherwise the control bar does not fit in. */
 const MIN_WIDTH = 110;
-/** Ab dieser Breite stehen Titel, Legende und Kontrollstrecke nebeneinander. */
+/** From this width on, title, legend and control bar stand side by side. */
 const ONE_ROW_WIDTH = 330;
 /** From this width on, the control bar stands beside the title, which saves a strip of height. */
 const BAR_BESIDE_WIDTH = 230;
@@ -40,12 +40,12 @@ const LEGEND_COLUMN = 37.5;
 
 export interface CanvasOptions {
   inkSaving?: boolean;
-  /** 1 = Originalgröße. Nur die Karte wird verkleinert, nie der Streifen darunter. */
+  /** 1 = original size. Only the map is scaled down, never the strip below it. */
   scale?: number;
   coordinateSize?: number;
 }
 
-/** Karte mit Rahmen und dem Streifen darunter, ohne Papierrand. */
+/** Map with frame and the strip below it, without paper margin. */
 export function buildCanvas(plan: Plan, options: CanvasOptions = {}): Sheet {
   const scale = options.scale ?? 1;
   const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
@@ -88,7 +88,7 @@ function strip(plan: Plan, width: number, scale: number, style: MapStyle): Block
     const barX = width - CONTROL_LENGTH - 1;
     const title = titleBlock(plan, titleWidth, style);
     let sources = sourceBlock(plan, titleWidth, style);
-    // Lange Quellenangaben laufen quer unter dem ganzen Streifen, statt die Titelspalte hoch zu machen.
+    // Long source credits run across below the whole strip instead of making the title column tall.
     const wide = sources.size < 2;
     if (wide) sources = sourceBlock(plan, width, style, 2);
     const legend = legendBlock(plan, barX - legendX - 3, style);
@@ -146,7 +146,7 @@ function titleBlock(plan: Plan, width: number, style: MapStyle): Block {
   return { height: 11.5, shapes };
 }
 
-/** Quellenangaben: lange werden kleiner gesetzt, aber nie weggelassen. */
+/** Source credits: long ones are set smaller, but never left out. */
 function sourceBlock(plan: Plan, width: number, style: MapStyle, largest = 2.3): Block & { size: number } {
   if (!plan.sources?.length) return { height: 0, shapes: [], size: largest };
   const text = `Quellen: ${plan.sources.join(', ')}`;
@@ -177,7 +177,7 @@ export function wrap(text: string, width: number, size: number, font: FontName):
 interface LegendItem {
   name: string;
   detail: string;
-  /** Die Erläuterung nennt nur Kosten; auf dem Beiblatt stehen diese in eigener Tabelle. */
+  /** The explanation only names costs; on the supplement sheet these are in a table of their own. */
   costOnly?: boolean;
   symbol: Shape[];
 }
@@ -292,7 +292,7 @@ function legendBlock(plan: Plan, width: number, style: MapStyle, costs = true): 
   };
 }
 
-/** Strecke zum Nachmessen; ihre Länge hängt nicht von der Verkleinerung ab. */
+/** Bar for measuring; its length does not depend on the scaling down. */
 function controlBar(scale: number, style: MapStyle): Block {
   const top = 7;
   const shapes: Shape[] = [
@@ -389,7 +389,7 @@ function supplementPage(plan: Plan, style: MapStyle, pageName = '') {
     y += 1;
   };
 
-  /** Eine Zeile der Ortsliste: Nummer, Name, Feld. Lange Namen werden kleiner gesetzt. */
+  /** One line of the list of towns: number, name, field. Long names are set smaller. */
   const entry = (x: number, baseline: number, width: number, kind: PlaceKind, number: number, place?: Place) => {
     text(x + 9, baseline, numberLabel(diceOf(plan), kind, number), ENTRY_SIZE, 'bold', 'end');
     if (!place) {
@@ -477,8 +477,8 @@ function supplementPage(plan: Plan, style: MapStyle, pageName = '') {
 }
 
 /**
- * Beiblatt auf A4 hoch: Orte nach Würfelnummern, Sonderziele, Legende, Baukosten, Quellen. Up to
- * 36 numbers on one page, above that the towns on pages of their own and everything else last.
+ * Supplement sheet on A4 portrait: places by dice numbers, special destinations, legend, building costs,
+ * sources. Up to 36 numbers on one page, above that the towns on pages of their own and everything else last.
  */
 export function buildSupplements(plan: Plan, options: { inkSaving?: boolean } = {}): Sheet[] {
   const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
@@ -505,7 +505,7 @@ export function buildSupplements(plan: Plan, options: { inkSaving?: boolean } = 
   return [...pages, last.sheet];
 }
 
-/** Zeichenfläche mit weißem Rand, für PNG und SVG. */
+/** Drawing area with white margin, for PNG and SVG. */
 export function buildImage(plan: Plan, options: CanvasOptions = {}, margin = 5): Sheet {
   const canvas = buildCanvas(plan, options);
   const [width, height] = [canvas.width + 2 * margin, canvas.height + 2 * margin];

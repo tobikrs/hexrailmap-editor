@@ -1,4 +1,4 @@
-/** Spielbarkeits-Check: Was steht dem Spielen auf diesem Plan im Weg? */
+/** Playability check: what stands in the way of playing on this plan? */
 import { isFerryIntact, landAreas } from './ferries.ts';
 import { fieldDistance, parseField, type FieldKey } from './hex.ts';
 import {
@@ -19,7 +19,7 @@ import { numberLabel, placeLabel, type Dice } from './dice.ts';
 
 export type Severity = 'error' | 'warning';
 
-/** Stelle auf der Karte: das Feld und was dort ausgewählt wird. */
+/** Spot on the map: the field and what gets selected there. */
 export interface Target {
   type: 'place' | 'ferry';
   id: string;
@@ -29,11 +29,11 @@ export interface Target {
 export interface Finding {
   severity: Severity;
   text: string;
-  /** Fehlt bei Befunden, die den ganzen Plan betreffen. */
+  /** Absent for findings that concern the whole plan. */
   target?: Target;
 }
 
-/** Orte mit weniger Abstand (in Feldern) liegen zu dicht; der Generator hält ihn immer ein. */
+/** Places closer than this (in fields) are too crowded; the generator always keeps to it. */
 export const MIN_PLACE_DISTANCE = 2;
 
 const atPlace = (place: Place): Target => ({ type: 'place', id: place.id, field: place.field });
@@ -46,7 +46,7 @@ const nameOf = (dice: Dice, place: Place): string => {
   return label ? `${name} (${label})` : name;
 };
 
-/** Befunde, Fehler zuerst. Eine leere Liste heißt: Der Plan ist spielbar. */
+/** Findings, errors first. An empty list means: the plan is playable. */
 export function checkPlan(plan: Plan): Finding[] {
   const findings: Finding[] = [];
   const error = (text: string, target?: Target) =>
@@ -67,7 +67,7 @@ type Report = (text: string, target?: Target) => void;
 function checkNumbers(plan: Plan, kind: PlaceKind, error: Report, warn: Report): void {
   const places = plan.places.filter((p) => p.kind === kind);
   const dice = diceOf(plan);
-  // Nicht über `numberOwners`: Das würde doppelte Nummern verdecken.
+  // Not via `numberOwners`: that would hide duplicate numbers.
   const owners = new Map<number, Place[]>();
   for (const place of places) {
     for (const n of place.numbers) owners.set(n, [...(owners.get(n) ?? []), place]);
@@ -109,7 +109,7 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
     else error(`${nameOf(dice, place)} liegt im Wasser.`, atPlace(place));
   }
 
-  // Hauptnetz ist der Verbund mit den meisten Orten, bei Gleichstand der größere.
+  // The main network is the group with the most places, on a tie the larger one.
   const { masses, joined } = landAreas(plan);
   const group = groupsOf(plan, masses, joined);
   const weight = new Map<number, number>();
@@ -120,7 +120,7 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
   const main = [...weight].sort(([, a], [, b]) => b - a)[0]?.[0];
   const cut = reachable.filter((place) => group(place) !== main);
   if (cut.length) {
-    // Was ohne Grenzen verbunden wäre, trennt die Grenze ab, nicht das Wasser.
+    // What would be connected without borders is cut off by the border, not by water.
     const open = landAreas({ ...plan, borders: new Set() });
     const openGroup = groupsOf(plan, open.masses, open.joined);
     const home = new Set(reachable.filter((place) => group(place) === main).map(openGroup));
@@ -142,7 +142,7 @@ function checkPositions(plan: Plan, error: Report, warn: Report): void {
   });
 }
 
-/** Der Verbund, zu dem ein Ort gehört. */
+/** The group a place belongs to. */
 function groupsOf(plan: Plan, masses: number[][], joined: number[]): (place: Place) => number {
   const groupOf = new Map<number, number>();
   masses.forEach((mass, m) => mass.forEach((f) => groupOf.set(f, joined[m]!)));

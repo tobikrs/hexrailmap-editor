@@ -27,7 +27,7 @@
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
   let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'print' | 'help' | 'dice' | null>(null);
-  /** Womit der Kartenmodus beim Öffnen beginnt. */
+  /** What map mode starts with when it opens. */
   let mapStart = $state.raw<MapStart>({});
   let hoverField = $state<string | null>(null);
   let preview = $state.raw<Preview | null>(null);
@@ -37,7 +37,7 @@
   let autosave = $state<'saved' | 'pending' | 'failed'>('saved');
   let dropping = $state(false);
 
-  /** Auswahl des Anfangs statt der Karte; nur ohne Sicherung im Browser. */
+  /** Choice of the start instead of the map; only without a saved copy in the browser. */
   let starting = $state(false);
   $effect(() => {
     if (starting && editor.plan !== firstPlan) starting = false;
@@ -62,7 +62,7 @@
   });
   const fileChanged = $derived(editor.filePlan !== editor.plan);
 
-  /** Erst nach einer Pause prüfen, damit das Malen nicht bei jedem Feld rechnet. */
+  /** Check only after a pause, so that painting does not compute for every field. */
   const CHECK_DELAY = 250;
   let findings = $state.raw(checkPlan(editor.plan));
   $effect(() => {
@@ -99,10 +99,10 @@
   });
 
   const storage = new Autosave();
-  // Kein $state: Nur `flush` und `leave` lesen es.
+  // Not a $state: only `flush` and `leave` read it.
   let savedPlan = editor.plan;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** Nie zwei Sicherungen zugleich, sonst hielte die zweite die erste für ein anderes Fenster. */
+  /** Never two saves at once, otherwise the second would take the first for another window. */
   let writing = Promise.resolve();
 
   function flush(): Promise<void> {
@@ -110,7 +110,7 @@
     return (writing = writing.then(store));
   }
 
-  /** Beim Verlassen der Seite bleibt keine Zeit mehr für `flush`. */
+  /** When leaving the page there is no time left for `flush`. */
   function leave(): void {
     if (restored && editor.plan !== savedPlan) storage.writeNow(editor.plan, editor.replaced);
   }
@@ -147,7 +147,7 @@
   });
 
   function save(): void {
-    // Übernimmt ein Namensfeld, in dem noch getippt wird.
+    // Takes over a name field that is still being typed in.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const name = fileName(editor.plan, FILE_EXTENSION);
     download(serializePlan(editor.plan), name, 'application/json');
@@ -155,7 +155,7 @@
     editor.notify(`Gespeichert als „${name}“ im Download-Ordner.`);
   }
 
-  /** Format preselected in „Neuer Plan“. */
+  /** Format preselected in “Neuer Plan” (new plan). */
   let newFormat = $state.raw<Format | undefined>(undefined);
   function openNew(format?: Format): void {
     newFormat = format;
@@ -163,9 +163,9 @@
   }
 
   function openMap(start: MapStart = {}): void {
-    // Vorher ist der gesicherte Plan noch nicht da, und der Kartenmodus ginge vom leeren aus.
+    // Before that the saved plan is not there yet, and map mode would start from the empty one.
     if (!restored) return;
-    // Übernimmt ein Namensfeld, in dem noch getippt wird.
+    // Takes over a name field that is still being typed in.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     editor.dismissMessage();
     mapStart = start;
@@ -244,7 +244,7 @@
 
   const isTyping = (target: EventTarget | null): boolean =>
     target instanceof Element && target.matches('input:not([type=range]), select, textarea');
-  /** Diese Tasten braucht der Regler „Echte Karte“ selbst. */
+  /** The “Echte Karte” (real map) slider needs these keys itself. */
   const movesSlider = (event: KeyboardEvent): boolean =>
     event.key.startsWith('Arrow') && event.target instanceof Element && event.target.matches('[type=range]');
 
@@ -353,7 +353,7 @@
     showExamples: () => (dialog = 'example'),
     openMap,
     openFile: () => fileInput.click(),
-    // No blur here: the focus returns to „Ändern“ when the panel closes.
+    // No blur here: the focus returns to “Ändern” (change) when the panel closes.
     openDice: () => (dialog = 'dice'),
     zoomBy: (factor) => canvas?.zoomBy(factor),
     fit: () => canvas?.fit(),

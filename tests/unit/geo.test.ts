@@ -1,4 +1,4 @@
-/** Bausteine des Generators an kleinen, von Hand gebauten Daten. */
+/** Building blocks of the generator on small, hand-built data. */
 import { describe, expect, test } from 'vitest';
 import { allLands } from '../../scripts/vorschau-daten.ts';
 import { boardSize, edgeMidpoint, edgeVertices, fieldCenter, vertexFields, vertexPoint, type Point } from '../../src/core/hex.ts';
@@ -38,8 +38,8 @@ const box = (x1: number, y1: number, x2: number, y2: number): Point[] => [
   { x: x1, y: y2 },
 ];
 
-describe('Projektion', () => {
-  test('Hin- und Rückweg, Mittelpunkt und Maßstab', () => {
+describe('projection', () => {
+  test('there and back, centre and scale', () => {
     const { lon, lat } = worldToLonLat(lonLatToWorld(13.4, 52.5));
     expect(lon).toBeCloseTo(13.4, 9);
     expect(lat).toBeCloseTo(52.5, 9);
@@ -49,12 +49,12 @@ describe('Projektion', () => {
     expect(center.x).toBeCloseTo(width / 2, 6);
     expect(center.y).toBeCloseTo(height / 2, 6);
     expect(toMm(p, toWorld(p, { x: 12, y: 34 })).y).toBeCloseTo(34, 6);
-    // 0,1 Grad Länge auf 47 Grad Breite sind rund 7,59 km.
+    // 0.1 degrees of longitude at 47 degrees of latitude are around 7.59 km.
     const east = toMm(p, lonLatToWorld(8.1, 47));
     expect(((east.x - center.x) / 12) * 10).toBeCloseTo(7.59, 1);
   });
 
-  test('Rahmen und Kacheln', () => {
+  test('frame and tiles', () => {
     const { west, east, south, north } = frameCorners(frame);
     expect((west + east) / 2).toBeCloseTo(8, 6);
     expect(south).toBeLessThan(47);
@@ -64,13 +64,13 @@ describe('Projektion', () => {
       expect(x / 2 ** z).toBeLessThan(rect.right);
       expect((y + 1) / 2 ** z).toBeGreaterThan(rect.top);
     }
-    // Über die Datumsgrenze hinweg bleibt der Bereich zusammenhängend.
+    // Across the date line the area stays connected.
     const pacific = tilesIn(frameRect({ ...frame, lon: 179.9, lat: 0 }), 8);
     expect(Math.max(...pacific.map((t) => t.x))).toBeGreaterThanOrEqual(256);
   });
 });
 
-test('Namen: deutsch vor lateinisch, keine fremden Schriften', () => {
+test('names: German before Latin, no foreign scripts', () => {
   expect(placeName({ name: 'Praha', 'name:de': 'Prag' })).toBe('Prag');
   expect(placeName({ name: 'חיפה', 'name:latin': 'Haifa' })).toBe('Haifa');
   expect(placeName({ name: 'חיפה' })).toBeNull();
@@ -81,7 +81,7 @@ test('Namen: deutsch vor lateinisch, keine fremden Schriften', () => {
   expect(placeName({ name: 'Ma‘an', 'name:latin': 'Ḥamāh' })).toBe('Hamāh');
 });
 
-test('Linien werden an der Kachel abgeschnitten', () => {
+test('lines are cut off at the tile', () => {
   const rect = { left: 0, top: 0, right: 10, bottom: 10 };
   const line = [{ x: -5, y: 5 }, { x: 15, y: 5 }, { x: 15, y: 8 }, { x: 5, y: 8 }];
   expect(clipLine(line, rect)).toEqual([
@@ -90,7 +90,7 @@ test('Linien werden an der Kachel abgeschnitten', () => {
   ]);
 });
 
-test('derselbe Ort aus mehreren Kacheln zählt einmal', () => {
+test('the same place from several tiles counts once', () => {
   const place = { name: 'Aa', kind: 'town', capital: false, at: { x: 11.9, y: 5 } } as const;
   const merged = mergeSettlements(
     [{ ...place, rank: 12, detail: 0.5 }],
@@ -100,21 +100,21 @@ test('derselbe Ort aus mehreren Kacheln zählt einmal', () => {
   expect(merged[0]).toMatchObject({ rank: 7, detail: -2 });
 });
 
-describe('Küste', () => {
+describe('coast', () => {
   const board = createBoard(12, 10);
   const coastOf = (rings: Point[][], kind: 'ocean' | 'lake' = 'ocean', settled: number[] = []) =>
     shapeCoast(board, buildRaster(12, 10, [{ kind, rings, clip: everywhere }]), settled);
   const count = (terrain: readonly Terrain[], t: Terrain) => terrain.filter((x) => x === t).length;
 
-  test('Felder ab der Hälfte Wasser werden Meer', () => {
+  test('fields half water or more become sea', () => {
     const { terrain } = coastOf([box(-50, -50, 72, 300)]);
     expect(terrain[0]).toBe('sea');
     expect(terrain[11]).toBe('land');
     expect(Math.abs(count(terrain, 'sea') - 57)).toBeLessThanOrEqual(5);
   });
 
-  test('eine kleine Insel behält ein Feld und bleibt vom Festland getrennt', () => {
-    // Insel von 6 × 8 mm, kleiner als ein halbes Feld, mitten im Wasser.
+  test('a small island keeps a field and stays separate from the mainland', () => {
+    // Island of 6 × 8 mm, smaller than half a field, in the middle of the water.
     const { terrain, landOf } = coastOf([box(-50, -50, 100, 300), box(44, 50, 50, 58)]);
     const masses = groupFields(board, (f) => terrain[f] === 'land').groups;
     expect(masses).toHaveLength(2);
@@ -122,13 +122,13 @@ describe('Küste', () => {
     expect(new Set(landOf).size).toBe(3);
   });
 
-  test('ein schmaler See bekommt mindestens ein Feld', () => {
+  test('a narrow lake gets at least one field', () => {
     const { terrain } = coastOf([box(30, 60, 90, 63)], 'lake');
     expect(count(terrain, 'lake')).toBeGreaterThanOrEqual(1);
     expect(count(terrain, 'sea')).toBe(0);
   });
 
-  test('ein breiter Fluss am Meer folgt ihm oder bleibt auf Wunsch Binnenwasser', () => {
+  test('a wide river by the sea follows it or stays inland water on request', () => {
     const raster = buildRaster(12, 10, [
       { kind: 'ocean', rings: [box(-50, -50, 40, 300)], clip: everywhere },
       { kind: 'river', rings: [box(40, 40, 110, 65)], clip: everywhere },
@@ -139,15 +139,15 @@ describe('Küste', () => {
     expect(terrain[4 * 12]).toBe('sea');
   });
 
-  test('eine schmale Landbrücke bleibt begehbar', () => {
-    // Zwei Landhälften, verbunden durch einen 5 mm breiten Damm.
+  test('a narrow land bridge stays passable', () => {
+    // Two halves of land, connected by a 5 mm wide causeway.
     const { terrain } = coastOf([box(60, -50, 84, 50), box(60, 55, 84, 300)]);
     expect(groupFields(board, (f) => terrain[f] === 'land').groups).toHaveLength(1);
   });
 });
 
-describe('Große Flüsse aus der Liste', () => {
-  test('Rang nach Maßstab, nah dran gelten die Kacheln', () => {
+describe('large rivers from the list', () => {
+  test('rank by scale, close up the tiles apply', () => {
     expect([200, 106, 38, 19, 12, 9].map(rankFor)).toEqual([5, 6, 7, 8, 10, 10]);
     expect(rankFor(8.9)).toBeNull();
   });
@@ -156,7 +156,7 @@ describe('Große Flüsse aus der Liste', () => {
     const { rank, rivers } = (await largeRiversIn({ ...frame, ...part }))!;
     return new Set(rivers.filter((r) => r.rank <= rank).map((r) => r.name));
   };
-  test('Europa zeigt nur die großen, Deutschland auch Weser und Mosel', async () => {
+  test('Europe shows only the large ones, Germany also Weser and Moselle', async () => {
     const europe = await names({ lat: 50.5, lon: 12, metersPerField: 106_000 });
     for (const river of ['Rhine', 'Elbe', 'Danube']) expect(europe).toContain(river);
     expect(europe).not.toContain('Weser');
@@ -164,7 +164,7 @@ describe('Große Flüsse aus der Liste', () => {
     expect(await largeRiversIn({ ...frame, metersPerField: 1300 })).toBeNull();
   });
 
-  test('ein Fluss, der kurz vor dem Meer endet, geht bis ans Wasser weiter', () => {
+  test('a river that ends just short of the sea continues to the water', () => {
     const board = createBoard(16, 12);
     const terrain = board.center.map((c): Terrain => (c.y > 100 ? 'sea' : 'land'));
     const reaches = (end: number) => {
@@ -183,11 +183,11 @@ describe('Große Flüsse aus der Liste', () => {
       return [...edges].flatMap(edgeVertices).some(atSea);
     };
     expect(reaches(75)).toBe(true);
-    // Weit im Landesinneren versickert er.
+    // Far inland it seeps away.
     expect(reaches(40)).toBe(false);
   });
 
-  test('beim Verschieben um ganze Felder bleiben die Kanten gleich', () => {
+  test('when panning by whole fields the edges stay the same', () => {
     const board = createBoard(20, 16);
     const terrain = board.center.map((): Terrain => 'land');
     const line = (dx: number, dy: number) =>
@@ -204,7 +204,7 @@ describe('Große Flüsse aus der Liste', () => {
         nearWater: () => false,
         ...extra,
       }).edges;
-    // Zwei Reihen und drei Felder weiter.
+    // Two rows and three fields further.
     const down = fieldCenter(0, 2).y - fieldCenter(0, 0).y;
     const middles = (edges: ReadonlySet<string>, dx: number, dy: number) =>
       new Set(
@@ -217,14 +217,14 @@ describe('Große Flüsse aus der Liste', () => {
     const here = middles(lay(0, 0), 0, 0);
     expect(here.size).toBeGreaterThan(20);
     expect(middles(lay(36, down), 36, down)).toEqual(here);
-    // Doppelte Dichte nimmt zwei Ränge mehr dazu, halbe zwei weniger.
+    // Double density takes two ranks more, half two fewer.
     expect(lay(0, 0, { density: 2 }).size).toBeGreaterThan(lay(0, 0).size);
     expect(lay(0, 0, { density: 0.5 }).size).toBe(0);
   });
 });
 
-describe('Hügel nach echter Höhe', () => {
-  /** Welliges Gebirge: Täler und Rücken in zwei Richtungen, `scale` staucht alle Höhen. */
+describe('hills by real height', () => {
+  /** Undulating mountains: valleys and ridges in two directions, `scale` squashes all heights. */
   const mountains = (scale: number) => (col: number, row: number): FieldRelief => {
     const { x, y } = fieldCenter(col, row);
     const wave = Math.sin(x / 23) + Math.cos(y / 31) + 0.5 * Math.sin((x + y) / 11);
@@ -240,23 +240,23 @@ describe('Hügel nach echter Höhe', () => {
     );
   const board = createBoard(32, 24);
 
-  test('Gebirge bekommt Gruppen mit Pässen, keine über der Höchstgröße', () => {
+  test('mountains get groups with passes, none above the maximum size', () => {
     const hills = onBoard(board, mountains(1));
     expect(hills.size / board.size).toBeGreaterThan(0.12);
-    // Reines Gebirge ohne Ebene: Knapp die Hälfte darf Hügel sein, der Rest sind Täler und Pässe.
+    // Pure mountains without a plain: just under half may be hill, the rest are valleys and passes.
     expect(hills.size / board.size).toBeLessThan(0.5);
     const { groups } = groupFields(board, (f) => hills.has(f));
     expect(groups.length).toBeGreaterThan(5);
     expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
   });
 
-  test('Flachland bleibt ganz ohne Hügel, auch wenn es Unterschiede gibt', () => {
+  test('flat land stays entirely without hills, even if there are differences', () => {
     expect(onBoard(board, mountains(0.05)).size).toBe(0);
     expect(onBoard(board, () => ({ height: 0, range: 0, floor: 0, land: false })).size).toBe(0);
   });
 
-  test('Täler zwischen Graten bleiben als schmale Wege frei', () => {
-    // Alle vier Reihen ein Tal, dazwischen steigen drei Reihen steil an. Jedes Feld ist für sich schroff.
+  test('valleys between ridges stay free as narrow paths', () => {
+    // A valley every four rows, three rows rise steeply in between. Every field is rugged by itself.
     const ridges = (climb: number) => (col: number, row: number): FieldRelief => {
       const summit = 1 + 0.2 * Math.sin(col / 1.3);
       const floor = 500 + [0, climb, 1.5 * climb, climb][row % 4]! * summit;
@@ -270,17 +270,17 @@ describe('Hügel nach echter Höhe', () => {
     expect(Math.max(...groups.map((g) => g.length))).toBeLessThanOrEqual(MAX_HILL_GROUP);
   });
 
-  test('zu viel Anstieg heißt: mehr als 3 % auf einer Feldbreite, mit Grenzen', () => {
+  test('too much climb means: more than 3 % over one field width, with limits', () => {
     expect([1000, 2000, 6000, 20_000].map(steepClimb)).toEqual([80, 80, 180, 300]);
   });
 
-  test('der Regler verschiebt die Menge', () => {
+  test('the slider shifts the amount', () => {
     const [few, usual, many] = [0.5, 1, 2].map((density) => onBoard(board, mountains(1), density).size);
     expect(few).toBeLessThan(usual!);
     expect(many).toBeGreaterThan(usual!);
   });
 
-  test('ein Feld bleibt Hügel, egal in welcher Reihenfolge und von welchem Ausschnitt aus gefragt wird', () => {
+  test('a field stays a hill, no matter in which order and from which excerpt it is asked', () => {
     const map = () => new HillMap(mountains(1), () => 2000);
     const [a, b] = [map(), map()];
     const fields = Array.from({ length: 400 }, (_, i) => [i % 20, Math.floor(i / 20)] as const);
@@ -289,21 +289,21 @@ describe('Hügel nach echter Höhe', () => {
     expect(fields.toReversed().map(([c, r]) => b.isHill(c, r)).toReversed()).toEqual(first);
   });
 
-  test('die Schwelle wächst mit dem Maßstab', () => {
+  test('the threshold grows with the scale', () => {
     expect(hillThreshold(1000)).toBe(35);
     expect(hillThreshold(8000)).toBe(70);
     expect(hillThreshold(200_000)).toBe(350);
   });
 });
 
-test('Wege über eine Fähre', () => {
+test('ways via a ferry', () => {
   const board = createBoard(5, 1);
   const land = new Set([0, 1, 3, 4]);
   expect(fieldDistances(board, [0], (f) => land.has(f))[4]).toBe(Infinity);
   expect(fieldDistances(board, [0], (f) => land.has(f), [{ from: 1, to: 3, cost: 2 }])[4]).toBe(4);
 });
 
-describe('Flüsse', () => {
+describe('rivers', () => {
   const river = (name: string, ...points: [number, number][]): Waterway => ({
     name,
     kind: 'river',
@@ -311,7 +311,7 @@ describe('Flüsse', () => {
     points: points.map(([x, y]) => ({ x, y })),
   });
 
-  test('Stücke werden verbunden, auch wenn der Name wechselt', () => {
+  test('pieces are connected even if the name changes', () => {
     const courses = buildCourses([
       river('Labe', [60, 0], [60, 40]),
       river('Elbe', [60, 80], [60, 120]),
@@ -323,7 +323,7 @@ describe('Flüsse', () => {
     expect(courses[0]!.points.at(-1)).toEqual({ x: 60, y: 120 });
   });
 
-  test('Nebenfluss trifft den Hauptfluss, die Mündung liegt am Wasser', () => {
+  test('a tributary meets the main river, the mouth lies on water', () => {
     const board = createBoard(16, 12);
     const terrain = board.center.map((c): Terrain => (c.y > 100 ? 'sea' : 'land'));
     const { edges, names, mouths } = layRivers({
@@ -344,7 +344,7 @@ describe('Flüsse', () => {
 
     const degree = new Map<string, number>();
     for (const edge of edges) for (const v of edge.split('|')) degree.set(v, (degree.get(v) ?? 0) + 1);
-    // Ein Netz mit einer Einmündung und drei Enden: Planrand, Quelle, Meer.
+    // A network with one confluence and three ends: plan edge, source, sea.
     expect([...degree.values()].filter((d) => d === 3)).toHaveLength(1);
     const ends = [...degree].filter(([, d]) => d === 1).map(([v]) => v);
     expect(ends).toHaveLength(3);
@@ -353,7 +353,7 @@ describe('Flüsse', () => {
   });
 });
 
-test('Zahl der Nummern richtet sich nach Rang und Abstand zur nächsten Stadt', () => {
+test('the count of numbers depends on rank and the gap to the next town', () => {
   const share = (cities: [name: string, rank: number, capital?: boolean][], numbers = 36) => {
     const spot = (name: string, kind: 'city' | 'town', rank: number, capital = false): Spot => ({
       settlement: { name, kind, rank, detail: 0, capital, at: { x: 0, y: 0 } },
@@ -369,15 +369,15 @@ test('Zahl der Nummern richtet sich nach Rang und Abstand zur nächsten Stadt', 
     ['Berlin', 2, true], ['Hamburg', 3], ['München', 3], ['Frankfurt', 3], ['Dresden', 5], ['Köln', 6],
   ];
   expect(share(german)).toEqual(['Berlin 3', 'Hamburg 2', 'München 2', 'Frankfurt 2']);
-  // Wenige Nummern: Gleichrangige gehen nur gemeinsam.
+  // Few numbers: those of equal rank only go together.
   expect(share(german, 18)).toEqual(['Berlin 2']);
-  // Kein klarer Vorsprung, zu viele Gleichrangige, gar keine Großstadt.
+  // No clear lead, too many of equal rank, no large city at all.
   expect(share([['A', 4], ['B', 5], ['C', 8]])).toEqual(['A 2', 'B 2', 'C 2']);
   expect(share(['A', 'B', 'C', 'D', 'E'].map((name) => [name, 7]))).toEqual([]);
   expect(share([])).toEqual([]);
 });
 
-test('Ein Inselort an einer Fähre verdrängt keinen wichtigeren Ort', () => {
+test('an island place on a ferry crowds out no more important place', () => {
   const board = createBoard(20, 20);
   const spot = (name: string, col: number, row: number, value: number): Spot => ({
     settlement: { name, kind: 'town', rank: 5, detail: 0, capital: false, at: { x: 0, y: 0 } },
@@ -397,7 +397,7 @@ test('Ein Inselort an einer Fähre verdrängt keinen wichtigeren Ort', () => {
   expect(names).toEqual(['Insel', 'Hauptstadt', 'Fern', 'Auch fern']);
 });
 
-test('andere Plangrößen und leere Gegenden brechen nicht', () => {
+test('other plan sizes and empty regions do not break', () => {
   const empty: GeoData = {
     cols: 3,
     rows: 3,
@@ -420,7 +420,7 @@ test('andere Plangrößen und leere Gegenden brechen nicht', () => {
   expect(sea.plan.ferries).toEqual([]);
 });
 
-test('Länder im Ausschnitt mit deutschen Namen, auch an der Datumsgrenze', () => {
+test('countries in the excerpt with German names, at the date line too', () => {
   const names = (f: Partial<Frame>) =>
     countriesIn(allLands(), { ...frame, ...f }).filter((c) => c.polygons.length > 0).map((c) => c.name);
   expect(names({})).toEqual(expect.arrayContaining(['Deutschland', 'Frankreich', 'Italien', 'Schweiz']));
@@ -428,7 +428,7 @@ test('Länder im Ausschnitt mit deutschen Namen, auch an der Datumsgrenze', () =
   expect(names({ lat: -17.7, lon: 179.5 })).toEqual(['Fidschi']);
 });
 
-test('Quellenangaben richten sich nach Gegend und genutzten Daten', () => {
+test('source credits depend on region and data used', () => {
   const alps = planSources(frame, { elevation: true, borders: true }).join('\n');
   expect(alps).toContain('OpenStreetMap');
   expect(alps).toContain('OpenMapTiles');

@@ -31,31 +31,31 @@ import { canCarryBorder, inRim } from './rim.ts';
 
 export const FILE_FORMAT = 'dampfross-plan';
 /**
- * 1: anderes Raster, wird abgelehnt. 2: Felder mit der Spitze nach oben, je Ort eine Nummer
- * (`number`). 3: je Ort eine Liste (`numbers`). 4: Grenzen als Kanten (`borders`); bis 3 war
- * Ausland ein Gelände. 5: other dice than two six sided ones (`dice`).
+ * 1: different grid, is rejected. 2: pointy-top hexagons, one number per place (`number`). 3: a list per
+ * place (`numbers`). 4: borders as edges (`borders`); up to 3, abroad was a terrain. 5: other dice than two
+ * six sided ones (`dice`).
  */
 export const FILE_VERSION = 5;
 /** Plans with two six sided dice are still written as this, so that older versions open them. */
 const PLAIN_VERSION = 4;
-/** Ab hier gibt es `dice`. */
+/** From here on there is `dice`. */
 const DICE_VERSION = 5;
-/** Ab hier gibt es `borders` statt Auslandsfeldern. */
+/** From here on there are `borders` instead of fields abroad. */
 const BORDERS_VERSION = 4;
 const OLDEST_VERSION = 2;
 export const FILE_EXTENSION = '.dampfross.json';
 
-/** Meldung ist für den Nutzer bestimmt. */
+/** The message is meant for the user. */
 export class PlanFileError extends Error {
   override name = 'PlanFileError';
 }
 
 const LETTERS: Record<Terrain, string> = { land: 'F', hill: 'H', sea: 'M', lake: 'S' };
 const TERRAIN_OF = new Map<string, Ground>(TERRAINS.map((t) => [LETTERS[t], t]));
-/** Ältere Formate kennen dazu `A` für Ausland. */
+/** Older formats additionally know `A` for abroad. */
 const GROUND_OF = new Map<string, Ground>([...TERRAIN_OF, ['A', 'abroad']]);
 
-/** Lesbares JSON; Gelände als eine Buchstabenzeile je Feldreihe. */
+/** Readable JSON; terrain as one string of letters per row of fields. */
 export function serializePlan(plan: Plan): string {
   const terrain = Array.from({ length: plan.rows }, (_, row) =>
     plan.terrain
@@ -76,7 +76,7 @@ export function serializePlan(plan: Plan): string {
   };
   const lists = {
     terrain,
-    // Nur der von Hand oder vom Generator gesetzte Kartenrand; der übrige folgt den Nachbarfeldern.
+    // Only the map rim set by hand or by the generator; the rest follows the neighbouring fields.
     ...(plan.rim.size > 0 && { rim: [...plan.rim].map(([k, t]) => [k, LETTERS[t]]).sort() }),
     rivers: [...plan.rivers].sort(),
     borders: [...plan.borders].sort(),
@@ -84,7 +84,7 @@ export function serializePlan(plan: Plan): string {
     harbours: plan.harbours,
     ferries: plan.ferries,
   };
-  // Eine Zeile je Eintrag: gut lesbar und gut vergleichbar.
+  // One line per entry: easy to read and easy to compare.
   const headLines = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`);
   const listLines = Object.entries(lists).map(([k, items]) =>
     items.length === 0
@@ -101,7 +101,7 @@ function fail(message: string): never {
 }
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Liest und prüft eine Plandatei. Wirft `PlanFileError` mit deutscher Meldung. */
+/** Reads and checks a plan file. Throws `PlanFileError` with a German message. */
 export function parsePlan(text: string): Plan {
   let data: unknown;
   try {
@@ -147,7 +147,7 @@ export function parsePlan(text: string): Plan {
     title: optionalText(data['title'], 'Der Titel'),
     cols,
     rows,
-    // Ausland wird erst unten aufgelöst, in neuen Dateien gibt es keines.
+    // Abroad is only resolved below, new files have none.
     terrain: ground as Terrain[],
     rim: rim as Map<FieldKey, Terrain>,
     rivers: new Set(),
@@ -264,7 +264,7 @@ function readPlaces(
 }
 
 function readNumbers(place: Json, kind: PlaceKind, what: string, version: number, dice: Dice): number[] {
-  // Format 2 kannte nur eine Nummer je Ort, `null` hieß ohne Nummer.
+  // Format 2 knew only one number per place, `null` meant without a number.
   const single = place['number'] ?? null;
   const value = version === 2 ? (single === null ? [] : [single]) : place['numbers'];
   if (!Array.isArray(value)) fail(`${what}: Der Eintrag „numbers“ muss eine Liste sein.`);
@@ -284,7 +284,7 @@ function readNumbers(place: Json, kind: PlaceKind, what: string, version: number
   return numbers.sort((a, b) => a - b);
 }
 
-/** Die Kante in Normalform, `null`, wenn die Angabe keine Feldkante ist. */
+/** The edge in normal form, `null` if the value is not a field edge. */
 function readEdge(value: unknown): EdgeKey | null {
   if (typeof value !== 'string' || !/^-?\d+,-?\d+\|-?\d+,-?\d+$/.test(value)) return null;
   const [a, b] = edgeVertices(value);
@@ -340,7 +340,7 @@ function readDice(value: unknown): { dice?: Dice } {
   return isDefaultDice(value) ? {} : { dice: value };
 }
 
-/** Fehlt der Eintrag, war der Plan gezeichnet oder ist älter; er lässt sich trotzdem öffnen. */
+/** If the entry is absent, the plan was drawn or is older; it can still be opened. */
 function readSettings(value: unknown, dice: Dice): { settings?: PlanSettings } {
   if (value === undefined) return {};
   if (isObject(value)) {
@@ -363,7 +363,7 @@ function readSettings(value: unknown, dice: Dice): { settings?: PlanSettings } {
   return fail('Die Einstellungen der Datei sind ungültig.');
 }
 
-/** Dateiname ohne Zeichen, die Windows ablehnt. */
+/** File name without characters that Windows rejects. */
 export function fileName(plan: Plan, extension: string): string {
   const name = plan.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ');
   return `${name.trim().replace(/\.+$/, '') || 'Spielplan'}${extension}`;

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
-import { mockServices } from './kartenmodus-helfer.ts';
+import { mockServices } from './map-mode-helper.ts';
 import { clickField, FIXTURE, savedPlan, toScreen } from './map.ts';
 
 let app: App;
@@ -13,7 +13,7 @@ afterAll(async () => {
   expect(app.errors).toEqual([]);
   await app?.close();
 });
-/** Jeder Test beginnt wie beim ersten Besuch, ohne Sicherung im Browser. */
+/** Every test starts as on the first visit, without a saved copy in the browser. */
 beforeEach(async () => {
   await app.page.goto('about:blank');
   await app.page.goto(app.url);
@@ -32,7 +32,7 @@ beforeEach(async () => {
 
 const start = () => app.page.getByRole('heading', { name: 'Welche Landschaft wird dein Spielplan?' });
 
-test('Startseite lädt auf Deutsch und ohne Konsolenfehler', async () => {
+test('the start page loads in German and without console errors', async () => {
   await app.page.getByRole('heading', { name: 'Dampfross Map-Editor' }).waitFor();
   expect(await app.page.title()).toBe('Dampfross Map-Editor');
   expect(await app.page.locator('html').getAttribute('lang')).toBe('de');
@@ -40,16 +40,16 @@ test('Startseite lädt auf Deutsch und ohne Konsolenfehler', async () => {
   expect(app.errors).toEqual([]);
 });
 
-test('Chromium stellt WebGL bereit', async () => {
+test('Chromium provides WebGL', async () => {
   const webgl = await app.page.evaluate(() =>
     Boolean(document.createElement('canvas').getContext('webgl2')),
   );
   expect(webgl).toBe(true);
 });
 
-test('Leerer Plan führt zur Karte, danach ist die Startansicht vorbei', async () => {
+test('an empty plan leads to the map, after that the start view is over', async () => {
   const { page } = app;
-  // Ohne Plan gibt es nichts zu speichern.
+  // Without a plan there is nothing to save.
   expect(await page.getByRole('button', { name: 'Speichern' }).count()).toBe(0);
   await page.getByRole('button', { name: /^Leerer Plan/ }).click();
   await start().waitFor({ state: 'detached' });
@@ -64,7 +64,7 @@ test('Leerer Plan führt zur Karte, danach ist die Startansicht vorbei', async (
   expect(await start().count()).toBe(0);
 });
 
-test('Landschaft, Beispiel und Datei sind von der Startansicht aus erreichbar', async () => {
+test('landscape, example and file are reachable from the start view', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await page.getByRole('heading', { name: 'Aus echter Landschaft' }).waitFor();
@@ -76,11 +76,11 @@ test('Landschaft, Beispiel und Datei sind von der Startansicht aus erreichbar', 
   await page.getByTestId('datei').setInputFiles(FIXTURE);
   await start().waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  // Zurück am leeren Plan bleibt die Karte offen.
+  // Back at the empty plan, the map stays open.
   expect(await start().count()).toBe(0);
 });
 
-test('eingepasst: Der Eigenschaftenbereich verdeckt die Auswahl nicht und die Karte springt nicht', async () => {
+test('fitted: the properties area does not cover the selection and the map does not jump', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles(FIXTURE);
   await start().waitFor({ state: 'detached' });

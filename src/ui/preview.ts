@@ -21,21 +21,21 @@ import { ferryPoints } from '../render/scene.ts';
 import { eraseTarget, type Erasing, ferryNear, LINE_REACH, LINES, placeNear, RIM_HINT, whereAllowed } from './pointer.ts';
 import { TOOLS, type ToolId } from './tools.ts';
 
-/** Was ein Klick an dieser Stelle treffen würde. */
+/** What a click at this spot would hit. */
 export interface Preview {
   /**
-   * `paint` färbt um, `add` legt an, `pick` wählt Vorhandenes, `remove` löscht,
-   * `blocked` geht hier nicht.
+   * `paint` recolours, `add` creates, `pick` selects something existing, `remove` deletes, `blocked` is not
+   * possible here.
    */
   kind: 'paint' | 'add' | 'pick' | 'remove' | 'blocked';
-  /** Umrandete Felder. */
+  /** Outlined fields. */
   fields: FieldKey[];
-  /** Felder, die mitgefärbt werden, ohne eigenen Umriss. */
+  /** Fields that are coloured along, without an outline of their own. */
   area?: FieldKey[];
   edge?: EdgeKey;
-  /** Verlauf einer Fähre in Planmillimetern. */
+  /** Course of a ferry in plan millimetres. */
   route?: Point[];
-  /** Warum es hier nicht geht, für die Statuszeile. */
+  /** Why it is not possible here, for the status line. */
   reason?: string;
 }
 
@@ -48,7 +48,7 @@ interface State {
   erasing: Erasing | null;
 }
 
-/** Werkzeuge, die einen Punkt treffen und nicht nur ein Feld. */
+/** Tools that hit a point and not only a field. */
 export const aimsAtPoint = (tool: ToolId): boolean =>
   tool === 'select' || tool === 'river' || tool === 'border' || tool === 'eraser';
 
@@ -119,7 +119,7 @@ function ferryPreview({ plan, ferryStart }: State, field: FieldKey): Preview {
   return { kind: 'add', fields: [field], route };
 }
 
-/** Der nächste Schritt für die Statuszeile. */
+/** The next step for the status line. */
 export function nextStep(state: State, selected: 'place' | 'ferry' | null): string {
   const { tool, ferryStart, terrain, plan } = state;
   if (tool === 'ferry') {

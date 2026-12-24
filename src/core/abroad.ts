@@ -1,6 +1,6 @@
 /**
- * Ausland als Fläche, wie in Plandateien bis Format 3 und intern im Generator. Im Plan selbst gibt
- * es nur die Grenze als Linie; hier wird das eine in das andere umgewandelt.
+ * Abroad as an area, as in plan files up to format 3 and internally in the generator. The plan itself holds
+ * only the border as a line; this converts the one into the other.
  */
 import { fieldEdge, fieldKey, neighbors, parseField, type EdgeKey, type FieldKey } from './hex.ts';
 import { allFields, type Plan, type Terrain } from './plan.ts';
@@ -8,7 +8,7 @@ import { canCarryBorder, rimFields, rimVote, withRim } from './rim.ts';
 
 export type Ground = Terrain | 'abroad';
 
-/** Wie bei `automaticRim`, mit dem Ausland vor dem Flachland. */
+/** As with `automaticRim`, with abroad ranking before flat land. */
 const PRIORITY: readonly Ground[] = ['sea', 'lake', 'hill', 'abroad', 'land'];
 
 export const automaticGround = (
@@ -28,8 +28,8 @@ export const automaticGround = (
 const asTerrain = (ground: Ground): Terrain => (ground === 'abroad' ? 'land' : ground);
 
 /**
- * Setzt Gelände und Kartenrand in den Plan ein: Auslandsfelder werden Flachland, und wo Ausland an
- * anderes Land stößt, entsteht eine Grenze. Zum Wasser hin entsteht keine.
+ * Puts terrain and map rim into the plan: fields abroad become flat land, and where abroad meets other land,
+ * a border appears. Towards water none appears.
  */
 export function withAbroadAsBorders(
   plan: Plan,
@@ -57,7 +57,7 @@ export function withAbroadAsBorders(
     if (own !== 'abroad') continue;
     const { col, row } = parseField(key);
     neighbors(col, row).forEach((n, d) => {
-      // Wasser und alles hinter dem Rahmen weist `canCarryBorder` ab.
+      // `canCarryBorder` rejects water and everything beyond the frame.
       const edge = fieldEdge(col, row, d);
       if (surface.get(fieldKey(n.col, n.row)) !== 'abroad' && canCarryBorder(next, edge)) borders.add(edge);
     });

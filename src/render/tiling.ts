@@ -16,21 +16,21 @@ export const MARGIN = 10;
 export const paperMargin = (paper: Paper): number =>
   paper === 'A4' ? MARGIN : formatFor(paper, false).margin;
 export const OVERLAP = 10;
-/** Seitenzahl der verkleinerten Fassung. */
+/** Page count of the scaled-down version. */
 const FIT_PAGES: Record<Paper, number> = { A4: 2, A3: 1, A2: 1, A1: 1 };
 const EPSILON = 1e-6;
 
 export interface PrintOptions {
   paper: Paper;
-  /** Karte so weit verkleinern, dass sie auf 1 × A3 bzw. 2 × A4 passt. */
+  /** Scale the map down far enough that it fits on 1 × A3 or 2 × A4. */
   fit: boolean;
   inkSaving?: boolean;
-  /** Beiblatt als letzte Seiten (A4 hoch), unabhängig vom Papier der Karte. */
+  /** Supplement sheet as the last pages (A4 portrait), independent of the paper of the map. */
   supplement?: boolean;
   coordinateSize?: number;
 }
 
-/** Aufteilung der Zeichenfläche auf Blätter. */
+/** Division of the drawing area into sheets. */
 export interface PageLayout {
   paper: Paper;
   pageWidth: number;
@@ -38,13 +38,13 @@ export interface PageLayout {
   columns: number;
   rows: number;
   scale: number;
-  /** Zeichenfläche: Karte und Streifen zusammen. */
+  /** Drawing area: map and strip together. */
   width: number;
   height: number;
 }
 
 export interface Tile {
-  /** Ausschnitt der Zeichenfläche. */
+  /** Excerpt of the drawing area. */
   x: number;
   y: number;
   width: number;
@@ -53,13 +53,13 @@ export interface Tile {
 
 export const pageCount = (layout: PageLayout): number => layout.columns * layout.rows;
 
-/** Bevorzugte Ausrichtung zuerst: A3 quer, A4 hochkant. */
+/** Preferred orientation first: A3 landscape, A4 portrait. */
 function orientations(paper: Paper): [number, number][] {
   const [short, long] = PAPER_SIZES[paper];
   return paper === 'A4' ? [[short, long], [long, short]] : [[long, short], [short, long]];
 }
 
-/** Bedruckbare Länge von `count` überlappenden Blättern. */
+/** Printable length of `count` overlapping sheets. */
 const reach = (page: number, count: number, margin: number): number =>
   count * (page - 2 * margin) - (count - 1) * OVERLAP;
 
@@ -111,7 +111,7 @@ export function singleSheetBeyondA3(plan: Plan): 'A2' | 'A1' | null {
   return paper === 'A3' ? null : paper;
 }
 
-/** Größter Maßstab, bei dem Karte und Streifen in die Fläche passen (Bisektion). */
+/** Largest scale at which map and strip fit into the area (bisection). */
 function largestScale(plan: Plan, width: number, height: number): number {
   let [low, high] = [0, 1];
   for (let i = 0; i < 40; i++) {
@@ -123,7 +123,7 @@ function largestScale(plan: Plan, width: number, height: number): number {
   return low;
 }
 
-/** Gleich große Ausschnitte, zeilenweise; Nachbarn überlappen sich um `OVERLAP`. */
+/** Excerpts of equal size, row by row; neighbours overlap by `OVERLAP`. */
 export function tiles(layout: PageLayout): Tile[] {
   const width = (layout.width + (layout.columns - 1) * OVERLAP) / layout.columns;
   const height = (layout.height + (layout.rows - 1) * OVERLAP) / layout.rows;
@@ -135,7 +135,7 @@ export function tiles(layout: PageLayout): Tile[] {
   }));
 }
 
-/** Fertige Druckseiten in Millimetern. */
+/** Finished print pages in millimetres. */
 export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
   const layout = layoutPages(plan, options);
   const canvas = buildCanvas(plan, {
@@ -206,7 +206,7 @@ function marks(plan: Plan, layout: PageLayout, index: number, x: number, y: numb
   const [x2, y2] = [x + tile.width, y + tile.height];
   const shapes: Shape[] = [];
 
-  // Schnittmarken: kurze Striche außerhalb der vier Ecken.
+  // Cut marks: short strokes outside the four corners.
   const cuts = [x, x2].flatMap((cx) => [
     ...line({ x: cx, y: y - 1 }, { x: cx, y: y - 5 }),
     ...line({ x: cx, y: y2 + 1 }, { x: cx, y: y2 + 5 }),
@@ -217,7 +217,7 @@ function marks(plan: Plan, layout: PageLayout, index: number, x: number, y: numb
   }
   shapes.push({ type: 'path', path: cuts, stroke: INK, width: 0.2, butt: true });
 
-  // Klebekante: Bis hierher reicht das Blatt, das darüber geklebt wird.
+  // Glue edge: the sheet that is glued on top reaches up to here.
   const pointer = (tipX: number, tipY: number, dx: number, dy: number): Shape => ({
     type: 'path',
     path: polygon([
@@ -268,7 +268,7 @@ function instruction(plan: Plan, layout: PageLayout, column: number, row: number
   return `${plan.title ? `${plan.title}: ` : ''}${text}`;
 }
 
-/** Lageskizze: alle Blätter klein, dieses ausgefüllt. */
+/** Position sketch: all sheets small, this one filled. */
 function sketch(layout: PageLayout, index: number, x: number, y: number): Shape[] {
   const height = 4.2 / layout.rows;
   const width = Math.min(height * (layout.pageWidth / layout.pageHeight), 24 / layout.columns);

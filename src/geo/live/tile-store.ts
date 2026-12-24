@@ -1,6 +1,6 @@
 /**
- * Kachelspeicher der Vorschau. Er lädt nur, wonach gefragt wird, höchstens sechs Kacheln zugleich.
- * Bei einem neuen Ausschnitt verfallen Anfragen, die noch warten. Netz und Bilder kommen von außen.
+ * Tile store of the preview. It loads only what is asked for, at most six tiles at a time. With a new
+ * excerpt, requests that are still waiting lapse. Network and images come from outside.
  */
 import { ELEVATION_TILE } from '../elevation.ts';
 import { ELEVATION_URL, tileTemplate, tileUrl, type Services } from '../load.ts';
@@ -9,26 +9,26 @@ import type { LiveTiles } from './live-map.ts';
 import { readMapTile, type MapTile } from './map-tile.ts';
 
 const PARALLEL_REQUESTS = 6;
-/** Ein zweiter Versuch hilft bei kurzen Aussetzern. */
+/** A second attempt helps with short outages. */
 const ATTEMPTS = 2;
-/** So viele Einträge bleiben im Speicher: rohe Dateien, gelesene Kartenkacheln, gelesene Höhenkacheln. */
+/** This many entries stay in memory: raw files, read map tiles, read elevation tiles. */
 const KEEP = { files: 300, maps: 250, heights: 120 };
 
 interface Task {
-  /** Kacheln der Vorschau zuerst, der fertige Plan darf warten. */
+  /** Preview tiles first, the finished plan may wait. */
   live: boolean;
   run(): Promise<void>;
 }
 
 export interface TileStats {
-  /** Geladene Dateien und ihre Größe in Bytes. */
+  /** Loaded files and their size in bytes. */
   files: number;
   bytes: number;
-  /** Kacheln der Vorschau, die auch beim zweiten Versuch nicht kamen; nach `focus` geht es neu los. */
+  /** Preview tiles that did not arrive on the second attempt either; after `focus` it starts anew. */
   failed: number;
-  /** Davon Höhenkacheln. */
+  /** Of these, elevation tiles. */
   failedHeights: number;
-  /** Laufende und wartende Anfragen. */
+  /** Running and waiting requests. */
   open: number;
 }
 
@@ -38,7 +38,7 @@ export class TileStore implements LiveTiles {
   readonly #files = new Recent<Uint8Array | null>(KEEP.files);
   readonly #maps = new Recent<MapTile>(KEEP.maps);
   readonly #heights = new Recent<Float32Array | null>(KEEP.heights);
-  /** Wartende Anfragen; der Schlüssel verhindert doppelte. */
+  /** Waiting requests; the key prevents duplicates. */
   readonly #waiting = new Map<string, Task>();
   readonly #reading = new Set<string>();
   readonly #downloads = new Map<string, { round: number; bytes: Promise<Uint8Array | null> }>();
@@ -49,7 +49,7 @@ export class TileStore implements LiveTiles {
   #loaded = { files: 0, bytes: 0 };
   #template: string | null = null;
 
-  /** `onChange` meldet jede Kachel, die gekommen oder endgültig ausgeblieben ist. */
+  /** `onChange` reports every tile that has arrived or finally failed to. */
   constructor(services: Services, onChange: () => void = () => {}) {
     this.#services = services;
     this.#onChange = onChange;
@@ -76,14 +76,14 @@ export class TileStore implements LiveTiles {
     });
   }
 
-  /** Neuer Ausschnitt: Was noch wartet, verfällt, was gescheitert ist, darf es noch einmal versuchen. */
+  /** New excerpt: what is still waiting lapses, what has failed may try again. */
   focus(): void {
     for (const [key, task] of this.#waiting) if (task.live) this.#waiting.delete(key);
     this.#failed.clear();
     this.#round++;
   }
 
-  /** Eine Datei für den fertigen Plan, passend zu `Services.get`. Sie teilt sich den Speicher mit der Vorschau. */
+  /** A file for the finished plan, matching `Services.get`. It shares the store with the preview. */
   get = (url: string, signal?: AbortSignal): Promise<Uint8Array | null> =>
     new Promise((resolve, reject) => {
       signal?.throwIfAborted();
@@ -117,7 +117,7 @@ export class TileStore implements LiveTiles {
         }
       },
     });
-    // Erst sammeln, dann laden: Bis dahin kann sich der Ausschnitt noch ändern.
+    // Collect first, then load: until then the excerpt may still change.
     queueMicrotask(this.#next);
     return undefined;
   }
@@ -167,11 +167,11 @@ export class TileStore implements LiveTiles {
 
 let count = 0;
 
-/** Jenseits der Datumsgrenze liegt dieselbe Kachel wie auf der anderen Seite. */
+/** Beyond the date line lies the same tile as on the other side. */
 const wrapped = ({ z, x, y }: TileId): TileId => ({ z, x: ((x % 2 ** z) + 2 ** z) % 2 ** z, y });
 const nameOf = ({ z, x, y }: TileId): string => `${z}/${x}/${y}`;
 
-/** Meter aus den Farben einer Terrarium-Kachel. */
+/** Metres from the colours of a Terrarium tile. */
 function readHeights(pixels: Uint8Array | Uint8ClampedArray): Float32Array {
   const heights = new Float32Array(ELEVATION_TILE ** 2);
   for (let i = 0; i < heights.length; i++) {
@@ -180,7 +180,7 @@ function readHeights(pixels: Uint8Array | Uint8ClampedArray): Float32Array {
   return heights;
 }
 
-/** Behält die zuletzt benutzten Einträge. */
+/** Keeps the most recently used entries. */
 class Recent<T> {
   readonly #entries = new Map<string, T>();
   readonly #size: number;
