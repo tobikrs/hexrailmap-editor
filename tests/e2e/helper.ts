@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 
-const CHROMIUM = '/usr/bin/chromium';
+/** Another browser of the same family via `CHROMIUM_PATH`, for example on GitHub. */
+const CHROMIUM = process.env['CHROMIUM_PATH'] ?? '/usr/bin/chromium';
 /**
  * WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. Die Seite selbst rastert die CPU
  * direkt; über SwiftShader dauert die große SVG-Karte ein Vielfaches.
