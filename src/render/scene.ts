@@ -41,7 +41,7 @@ import {
   visibleOutline,
 } from '../core/rim.ts';
 import { nominalKm, worldPerMmOf } from '../geo/mercator.ts';
-import { DEFAULT_DICE, placeLabel, type Dice } from '../core/dice.ts';
+import { DEFAULT_DICE, numberLabel, type Dice } from '../core/dice.ts';
 import { DOT_RADIUS, overlap, placeLabels, RING, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
@@ -505,13 +505,26 @@ export const hexagon = ({ x, y }: Point, r: number): Path =>
     })),
   );
 
-/** Nummern als Zeilen: eine oder zwei nebeneinander, drei auf zwei Zeilen („11/“, „12/13“). */
+/**
+ * Nummern als Zeilen: eine oder zwei nebeneinander, drei auf zwei Zeilen („11/“, „12/13“).
+ * Three digit numbers are too wide for that: they go one above the other, three in a row as
+ * „222–“ over „224“.
+ */
 function numberLines(place: Pick<Place, 'kind' | 'numbers'>, dice: Dice): string[] {
-  if (place.numbers.length < 3) return [placeLabel(dice, place)];
-  const first = { ...place, numbers: place.numbers.slice(0, 1) };
-  const rest = { ...place, numbers: place.numbers.slice(1) };
-  return [`${placeLabel(dice, first)}/`, placeLabel(dice, rest)];
+  const texts = place.numbers.map((n) => numberLabel(dice, place.kind, n));
+  if (texts.length < 2) return [texts.join()];
+  if (dice.length === 3 && place.kind === 'town') {
+    const inARow = texts.length === 3 && place.numbers[2]! - place.numbers[0]! === 2;
+    return inARow ? [`${texts[0]}–`, texts[2]!] : texts;
+  }
+  if (texts.length === 2) return [texts.join('/')];
+  return [`${texts[0]}/`, texts.slice(1).join('/')];
 }
+
+/** Largest size at which stacked three digit numbers stay inside the ring, by number of lines. */
+const STACKED_MM: Readonly<Record<number, number>> = { 2: 3.4, 3: 2.5 };
+/** The dash makes the upper line of „222–224“ wider, so its corners need a little more room. */
+const DASHED_MM = 3.1;
 
 /** Dicker roter Rand innen am ganzen Feld; Sonderziele sind ganz gefüllt. */
 function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle, sides = EVEN_RING): Shape[] {
@@ -549,7 +562,8 @@ function placeNumbers(
   // Mehrere Nummern füllen die Breite innerhalb des Rands bis auf einen schmalen Abstand.
   const room = left + right - 2 * RING.width - 0.8;
   const fitting = Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')));
-  const size = place.numbers.length > 1 ? fitting : Math.min(special ? 4.8 : 5.2, fitting);
+  const stacked = dice.length !== 3 ? undefined : lines[0]!.endsWith('–') ? DASHED_MM : STACKED_MM[lines.length];
+  const size = place.numbers.length > 1 ? Math.min(fitting, stacked ?? fitting) : Math.min(special ? 4.8 : 5.2, fitting);
   const pitch = size * 1.05;
   return lines.map((text, i) => {
     const y = at.y + middle(size) + (i - (lines.length - 1) / 2) * pitch;
