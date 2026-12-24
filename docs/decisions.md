@@ -1,6 +1,6 @@
 # Entscheidungen
 
-Während der Umsetzung getroffen, gegliedert nach Arbeitsabschnitten. Die Vorgaben stehen in [`anforderungen.md`](anforderungen.md), der heutige Aufbau in [`architektur.md`](architektur.md).
+Während der Umsetzung getroffen, gegliedert nach Arbeitsabschnitten. Die Vorgaben stehen in [`requirements.md`](requirements.md), der heutige Aufbau in [`architecture.md`](architecture.md).
 
 ## Etappe 0
 

@@ -1,6 +1,6 @@
 # Architektur
 
-Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so ist, steht in [`entscheidungen.md`](entscheidungen.md), was das Tool können soll, in [`anforderungen.md`](anforderungen.md).
+Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so ist, steht in [`decisions.md`](decisions.md), was das Tool können soll, in [`requirements.md`](requirements.md).
 
 ## Grundsätze
 

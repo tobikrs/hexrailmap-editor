@@ -10,7 +10,7 @@ Dokumentation wird auf Deutsch geschrieben.
 
 ## Stand
 
-Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus mit Reglern, Heimatland und Plangröße sind fertig. Der Kartenmodus ist der einzige Weg zu Plänen aus echter Landschaft. Schnittstellen und bekannte Schwächen: [`docs/architektur.md`](docs/architektur.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
+Editor, Druck, Generator, Spielbarkeits-Check, Beiblatt, Beispiele und Kartenmodus mit Reglern, Heimatland und Plangröße sind fertig. Der Kartenmodus ist der einzige Weg zu Plänen aus echter Landschaft. Schnittstellen und bekannte Schwächen: [`docs/architecture.md`](docs/architecture.md), Anleitung für den Nutzer: [`README.md`](README.md). Was als Nächstes ansteht, steht außerhalb des Repositorys, siehe [„Planungsdokumente“](#planungsdokumente).
 
 ## Aufbau
 
@@ -62,16 +62,16 @@ Gespart wird zuerst am Kontext und Denkaufwand, dann am Modell; die Abnahme blei
 
 ## Dokumente
 
-- [`docs/anforderungen.md`](docs/anforderungen.md): was das Tool können soll. Vor jeder Planung oder Umsetzung lesen.
-- [`docs/architektur.md`](docs/architektur.md): Schnittstellen, Regeln im Modell, Skripte, bekannte Schwächen. Bei Änderungen am Code mitpflegen.
-- [`docs/entscheidungen.md`](docs/entscheidungen.md): getroffene Entscheidungen mit Begründung.
+- [`docs/requirements.md`](docs/requirements.md): was das Tool können soll. Vor jeder Planung oder Umsetzung lesen.
+- [`docs/architecture.md`](docs/architecture.md): Schnittstellen, Regeln im Modell, Skripte, bekannte Schwächen. Bei Änderungen am Code mitpflegen.
+- [`docs/decisions.md`](docs/decisions.md): getroffene Entscheidungen mit Begründung.
 
 ## Planungsdokumente
 
 **Pläne, Fortschritt, offene Fragen und Notizen werden nie eingecheckt.** Sie liegen außerhalb dieses Repositorys in `~/dev/games/dampfross/planung/`, Einstieg ist die `README.md` dort.
 
 - Vor der Arbeit an einer Etappe den zugehörigen Plan lesen, danach dort den Fortschritt nachtragen. Der Ordner gilt für alle Worktrees gemeinsam.
-- Was dauerhaft gilt, kommt hierher: Schnittstellen und Schwächen nach `docs/architektur.md`, Entscheidungen nach `docs/entscheidungen.md`.
+- Was dauerhaft gilt, kommt hierher: Schnittstellen und Schwächen nach `docs/architecture.md`, Entscheidungen nach `docs/decisions.md`.
 - Offene Punkte nicht stillschweigend selbst festlegen, sondern in `offene-fragen.md` nachtragen.
 - In eingecheckten Dateien und Commit-Texten stehen keine Namen, wörtlichen Zitate oder Angaben zu Konten, Tarifen und Kosten. Statt eines Namens „Nutzer“ schreiben.
 
