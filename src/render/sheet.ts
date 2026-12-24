@@ -24,6 +24,8 @@ const GAP = 2;
 const MIN_WIDTH = 110;
 /** Ab dieser Breite stehen Titel, Legende und Kontrollstrecke nebeneinander. */
 const ONE_ROW_WIDTH = 330;
+/** From this width on, the control bar stands beside the title, which saves a strip of height. */
+const BAR_BESIDE_WIDTH = 230;
 const LEGEND_ROW = 6.6;
 const LEGEND_COLUMN = 37.5;
 
@@ -88,11 +90,25 @@ function strip(plan: Plan, width: number, scale: number, style: MapStyle): Block
       ],
     };
   }
-  const title = titleBlock(plan, width, style);
-  const sources = sourceBlock(plan, width, style);
+  const beside = width >= BAR_BESIDE_WIDTH;
+  const barX = width - CONTROL_LENGTH - 1;
+  const headWidth = beside ? barX - 5 : width;
+  const title = titleBlock(plan, headWidth, style);
+  const sources = sourceBlock(plan, headWidth, style);
   title.shapes.push({ type: 'group', y: title.height, children: sources.shapes });
   title.height += sources.height;
   const legend = legendBlock(plan, width, style);
+  if (beside) {
+    const head = Math.max(title.height, bar.height);
+    return {
+      height: head + legend.height,
+      shapes: [
+        ...title.shapes,
+        { type: 'group', x: barX, children: bar.shapes },
+        { type: 'group', y: head, children: legend.shapes },
+      ],
+    };
+  }
   return {
     height: title.height + legend.height + 1 + bar.height,
     shapes: [

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { turnedFor } from '../core/formats.ts';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
   import { cornerFor, fieldUnder, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
   import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
@@ -16,6 +17,7 @@
   import { excerptKey, excerptOfFrame, fitFrame, MapCamera, type Excerpt } from './map-camera.ts';
   import { blockSummary, frameSummary, measureRun } from './map-measure.ts';
   import MapSettings from './MapSettings.svelte';
+  import Overview from './Overview.svelte';
   import type { MapStart } from './shell.ts';
   import { MapSession, pointIn } from './map-session.svelte.ts';
 
@@ -30,6 +32,8 @@
   /** Links die Spalte mit den Einstellungen (272 Punkte samt Rand), rechts die Zoomknöpfe; wie im CSS. */
   const SIDE_LEFT = 296;
   const SIDE_RIGHT = 64;
+  /** From this scale on, coasts and countries are recognisable on the map itself. */
+  const OVERVIEW_BELOW = 15_000;
 
   // Der Rahmen beginnt mit der Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
   let cols = $state(untrack(() => editor.plan.cols));
@@ -71,6 +75,8 @@
   let taking = $state(false);
   /** Ob die vollständige Liste der Quellen offen ist. */
   let showSources = $state(false);
+  /** The overview starts folded in low windows, where the column needs the height. */
+  let showOverview = $state(innerHeight >= 800);
 
   let query = $state('');
   let hits = $state.raw<SearchHit[] | null>(null);
@@ -78,6 +84,8 @@
   let searchError = $state('');
   /** Zuletzt gesuchter Ort, als Titel für den Plan. */
   let found: { name: string; lat: number; lon: number } | null = null;
+  /** The search hit flown to; its extent may call for the other orientation. */
+  let area = $state.raw<SearchHit | null>(null);
 
   const status = $derived(session?.status ?? 'loading');
 
@@ -361,12 +369,36 @@
     }
   }
 
+  const holds = (frame: Frame, { lat, lon }: { lat: number; lon: number }): boolean => {
+    const { x, y } = toMm(projectionOf(frame), lonLatToWorld(lon, lat));
+    return x >= 0 && y >= 0 && x <= board.width && y <= board.height;
+  };
+
+  /** Offered only, never applied by itself; gone once the area has been left behind. */
+  const offer = $derived.by(() => {
+    if (!area?.size) return null;
+    if (status !== 'moving' && here && !holds(here.frame, area)) return null;
+    const format = turnedFor(cols, rows, area.size);
+    return format && { format, name: area.name };
+  });
+
+  /** Unlike the size buttons, this also fits the zoom to the area again. */
+  async function takeOffer(): Promise<void> {
+    if (!offer || !area) return;
+    const hit = area;
+    setSize(offer.format.cols, offer.format.rows);
+    // The camera takes the new frame first.
+    await tick();
+    goTo(hit);
+  }
+
   function goTo(hit: SearchHit): void {
     // Der Ort füllt den Rahmen mit etwas Umland.
     const metersPerField = hit.size
       ? Math.max(hit.size.width / board.width, hit.size.height / board.height) * HEX_MM * 1.15
       : 1000;
     found = { name: hit.name, lat: hit.lat, lon: hit.lon };
+    area = hit;
     hits = null;
     surface.focus();
     steer((camera, now) => camera.show({ lat: hit.lat, lon: hit.lon, metersPerField }, now));
@@ -376,14 +408,9 @@
 
   /** Titel: der gesuchte Ort, wenn er im Rahmen liegt, sonst der bisherige, solange die Gegend dieselbe ist. */
   function titleFor(frame: Frame): string {
-    const projection = projectionOf(frame);
-    const inside = ({ lat, lon }: { lat: number; lon: number }) => {
-      const { x, y } = toMm(projection, lonLatToWorld(lon, lat));
-      return x >= 0 && y >= 0 && x <= board.width && y <= board.height;
-    };
-    if (found && inside(found)) return found.name;
+    if (found && holds(frame, found)) return found.name;
     const old = editor.plan;
-    return old.geo && inside(old.geo) ? old.title : '';
+    return old.geo && holds(frame, old.geo) ? old.title : '';
   }
 
   /** Gleicher Ausschnitt und gleiche Einstellungen wie beim Öffnen: Dann bleibt der Plan samt Handarbeit. */
@@ -560,11 +587,18 @@
         {cols}
         {rows}
         onsize={setSize}
+        {offer}
+        onoffer={takeOffer}
         onchange={change}
         oncommit={commit}
         onabroad={setAbroad}
       />
     </div>
+    {#if here && here.frame.metersPerField < OVERVIEW_BELOW}
+      <div class="overview">
+        <Overview frame={here.frame} bind:open={showOverview} />
+      </div>
+    {/if}
   </div>
 
   <div class="card zoom" role="group" aria-label="Zoom">
@@ -730,6 +764,13 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    pointer-events: auto;
+  }
+  .overview {
+    flex: none;
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: var(--s2);
     pointer-events: auto;
   }
   form {

@@ -149,6 +149,7 @@ test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusamme
   await open();
   const before = await shown();
   const box = await frame();
+  await page.getByRole('radio', { name: 'Eigene' }).check();
   const columns = page.getByLabel('Spalten');
   await columns.fill('200');
   await columns.press('Enter');
@@ -167,7 +168,7 @@ test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusamme
   expect(after.lattice).toBe(before.lattice);
   expect(after.geo.lat).toBeCloseTo(before.geo.lat, 0);
   expect(after.geo.lon).toBeCloseTo(before.geo.lon, 0);
-  expect(await page.getByText('füllt ein A3-Blatt').count()).toBe(0);
+  expect(await page.getByTestId('formathinweis').textContent()).toMatch(/^Gedruckt auf \d+ × A3/);
   const size = (await frame())!.split(',').map(Number);
   expect(size[2]! / size[3]!).toBeLessThan(1);
   // Ohne Grafikkarte und neben den anderen Browsern kommt die Seite hier nur langsam zum Klick.

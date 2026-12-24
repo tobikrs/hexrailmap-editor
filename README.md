@@ -21,13 +21,15 @@ Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echt
 
 ### Ansehen
 
-„Datei“ > „Beispiel öffnen“ lädt Deutschland, die Nordseeküste oder die Schweiz. Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
+„Datei“ > „Beispiel öffnen“ lädt Deutschland (A3 hoch), die Nordseeküste oder die Schweiz (beide A3 quer). Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
 
 ### Aus echter Landschaft
 
 „Echte Landschaft“ (Taste K) zeigt die Welt im Vollbild: Der blaue Rahmen steht fest, darunter liegt die Landschaft. Liegt der Plan schon auf der Karte, heißt der Knopf „Ausschnitt ändern“ und öffnet genau an seiner Stelle mit seinen Einstellungen. Im Menü „Datei“ führt „Neuer Plan aus Landschaft“ gleich in die Ortssuche.
 
 - Oben einen Ort suchen, mit der Maus ziehen, mit dem Mausrad oder den Knöpfen zoomen.
+- Unter „Größe“ wählst du A3, A2, A1 oder „Eigene“, jeweils quer oder hoch; A3 quer ist die Vorgabe. Mitte und Zoomstufe bleiben beim Wechsel. Ist ein gesuchtes Gebiet deutlich höher oder breiter als der Rahmen, bietet die App das andere Format an.
+- Nah dran (unter 15 km je Feld) zeigt eine Übersichtskarte unten links, wo der Rahmen liegt. Sie lässt sich ausblenden.
 - Links stehen Größe, Regler für Hügel, Flüsse und Ortsnummern und „Weitere Städte als rote Punkte“. 100 % ist die übliche Menge; wie viele Hügel es werden, bestimmt das Gelände.
 - „Ausland abgrenzen“ und ein oder mehrere Heimatländer wählen: Um sie liegt eine rote Grenze. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
 - Gelände und Flüsse erscheinen sofort. Orte, Fähren und Sonderziele kommen dazu, sobald die Karte ruht.
@@ -58,7 +60,7 @@ Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan im Editor ohne Rü
 
 ### Drucken
 
-1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2. Die Vorschau zeigt die fertigen Seiten.
+1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2. Passt der Plan nicht auf A3, steht zuerst A2 oder A1 als ein Bogen für die Druckerei. Die Vorschau zeigt die fertigen Seiten.
 2. „Mit Beiblatt“ hängt eine A4-Seite mit Ortsliste, Baukosten und Legende an.
 3. „PDF speichern“ und die Datei öffnen.
 4. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.

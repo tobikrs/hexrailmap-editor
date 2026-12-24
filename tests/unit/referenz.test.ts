@@ -385,6 +385,19 @@ test('Beispiel Deutschland: alle Nummern, grenznahe Städte nach ihrem Land', ()
   expect(checkPlan(plan)).toEqual([]);
 });
 
+test('the Germany example is A3 portrait with at least 400 home fields', () => {
+  const file = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url);
+  const plan = parsePlan(readFileSync(file, 'utf8'));
+  expect([plan.cols, plan.rows]).toEqual([22, 34]);
+  const home = countriesIn(allLands(), { ...plan.geo!, cols: plan.cols, rows: plan.rows }).find((c) => c.id === '276')!;
+  const play = [...home.fields].filter((key) => {
+    const [col, row] = key.split(',').map(Number) as [number, number];
+    const inside = col >= 0 && row >= 0 && col < plan.cols && row < plan.rows;
+    return inside && ['land', 'hill'].includes(plan.terrain[row * plan.cols + col]!);
+  });
+  expect(play.length).toBeGreaterThanOrEqual(400);
+});
+
 test('mit allen Quellen passt der Plan in voller Größe auf ein A3-Blatt', async () => {
   const { plan } = await generate('nordsee');
   const all = { elevation: true, borders: true };

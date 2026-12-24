@@ -16,6 +16,7 @@ function textMarkup(shape: TextShape): string {
     `font-weight="${WEIGHT[font]}"`,
     font === 'italic' ? 'font-style="italic"' : '',
     anchor === 'start' ? '' : `text-anchor="${anchor}"`,
+    shape.turned ? `transform="rotate(-90 ${n(shape.x)} ${n(shape.y)})"` : '',
     halo
       ? `stroke="${halo.color}" stroke-width="${n(halo.width * 2)}" stroke-linejoin="round" paint-order="stroke"`
       : '',

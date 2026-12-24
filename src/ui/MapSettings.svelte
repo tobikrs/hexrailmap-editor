@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import type { Format } from '../core/formats.ts';
   import { numbersFor } from '../core/plan.ts';
   import type { GenerateOptions } from '../geo/generate/types.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
   import Icon from './Icon.svelte';
   import SizeChoice from './SizeChoice.svelte';
-  import { fillsSheet } from '../render/tiling.ts';
 
   let {
     heading,
@@ -17,6 +16,8 @@
     cols,
     rows,
     onsize,
+    offer,
+    onoffer,
     onchange,
     oncommit,
     onabroad,
@@ -36,6 +37,9 @@
     cols: number;
     rows: number;
     onsize: (cols: number, rows: number) => void;
+    /** A turned format that suits the searched area better. */
+    offer: { format: Format; name: string } | null;
+    onoffer: () => void;
     /** Ändert Einstellungen nach kurzer Ruhe. */
     onchange: (changes: Partial<GenerateOptions>) => void;
     /** Die Bedienung ist losgelassen: nicht länger warten. */
@@ -45,8 +49,8 @@
 
   const most = numbersFor('town').length;
   // Was in den Feldern steht, auch halb Getipptes; die Größe ändert sich erst mit gültigen Zahlen.
-  let wide = $state<number | null>(untrack(() => cols));
-  let tall = $state<number | null>(untrack(() => rows));
+  let wide = $derived<number | null>(cols);
+  let tall = $derived<number | null>(rows);
   const percent = (value: number) => (value === 0 ? 'keine' : `${Math.round(value * 100)} %`);
   const home = $derived(options.home ?? []);
   const present = $derived(new Set(inFrame?.map((country) => country.id)));
@@ -72,11 +76,14 @@
 <section class="settings" aria-labelledby="einstellungen" data-testid="einstellungen">
   <h2 id="einstellungen">{heading}</h2>
   <div class="group">
-    <p class="heading">
-      <b>Größe</b>
-      {#if fillsSheet(cols, rows)}<span class="note">füllt ein A3-Blatt</span>{/if}
-    </p>
+    <p><b>Größe</b></p>
     <SizeChoice bind:cols={wide} bind:rows={tall} onchange={onsize} />
+    {#if offer}
+      <div class="offer" data-testid="formatvorschlag">
+        <p>{offer.name} ist {offer.format.portrait ? 'höher als breit' : 'breiter als hoch'}.</p>
+        <button type="button" onclick={onoffer}>{offer.format.portrait ? 'Hochformat' : 'Querformat'} nehmen</button>
+      </div>
+    {/if}
   </div>
 
   <div class="group">
@@ -206,9 +213,14 @@
     padding-bottom: 0;
     border: 0;
   }
-  .heading {
-    display: flex;
-    justify-content: space-between;
+  .offer {
+    display: grid;
+    justify-items: start;
+    gap: var(--s1);
+    font-size: var(--text-s);
+  }
+  .offer button {
+    min-height: 1.875rem;
   }
   .slider {
     display: grid;

@@ -31,6 +31,8 @@ export interface TextShape {
   font: FontName;
   fill: string;
   anchor?: 'start' | 'middle' | 'end';
+  /** Turned by a quarter: the text reads from bottom to top. */
+  turned?: boolean;
   /** Umrandung, damit Schrift auf der Karte lesbar bleibt. */
   halo?: { color: string; width: number };
 }

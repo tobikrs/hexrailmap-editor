@@ -275,12 +275,12 @@ export function chooseSpecials(
   const targets = settlements
     .filter((s) => (s.kind === 'city' || s.kind === 'town') && indexAt(board, s.at) < 0)
     .flatMap((s) => {
-      // 0 = am Planrand, 1 = eine Planbreite davor.
+      // 0 = at the edge of the plan, 1 = one longer side of the plan beyond it.
       const beyond =
         Math.hypot(
           Math.max(0, -s.at.x, s.at.x - size.width),
           Math.max(0, -s.at.y, s.at.y - size.height),
-        ) / size.width;
+        ) / Math.max(size.width, size.height);
       const field = beyond < 1 ? lastField(board, middle, s.at, allowed) : null;
       if (field === null) return [];
       const value =

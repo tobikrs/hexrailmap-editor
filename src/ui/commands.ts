@@ -1,3 +1,4 @@
+import { FORMATS, formatName } from '../core/formats.ts';
 import { describeField, PLACE_NAMES, placeLabel, TERRAIN_NAMES } from '../core/plan.ts';
 import type { IconName } from './Icon.svelte';
 import { BRUSH_SIZES, pickBrushSize, pickTerrain, type Shell } from './shell.ts';
@@ -85,6 +86,17 @@ export function allCommands(shell: Shell): Command[] {
   for (const { label, run } of fileEntries) {
     list.push({ id: `datei-${label}`, label, words: 'Datei', icon: 'file', group: 'Plan', run });
   }
+  for (const format of FORMATS) {
+    list.push({
+      id: `format-${formatName(format)}`,
+      label: `Neuer Plan ${formatName(format)}`,
+      words: 'Format Größe Datei leer',
+      note: `${format.cols} × ${format.rows}`,
+      icon: 'file',
+      group: 'Plan',
+      run: () => shell.openNew(format),
+    });
+  }
   if (shell.starting) return list;
   list.push(
     { id: 'zoom-in', label: 'Vergrößern', words: 'Zoom', note: '+', icon: 'plus', group: 'Ansicht', run: () => shell.zoomBy(1.25) },
@@ -113,7 +125,8 @@ export function findCommands(shell: Shell, query: string): Command[] {
     const next = shell.starting ? [] : suggest(shell);
     return [
       ...next.map((idea, i): Command => ({ ...idea, id: `naechstes-${i}`, group: 'Als Nächstes' })),
-      ...list.filter((c) => c.group !== 'Orte auf dem Plan'),
+      // Places and single formats only show up when searched for.
+      ...list.filter((c) => c.group !== 'Orte auf dem Plan' && !c.id.startsWith('format-')),
     ];
   }
   const terms = wanted.split(/\s+/);
