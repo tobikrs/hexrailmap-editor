@@ -1,354 +1,354 @@
-# Entscheidungen
-
-Während der Umsetzung getroffen, gegliedert nach Arbeitsabschnitten. Die Vorgaben stehen in [`requirements.md`](requirements.md), der heutige Aufbau in [`architecture.md`](architecture.md).
-
-## Etappe 0
-
-- **`@sveltejs/ts-content-mapper` zusätzlich installiert:** ohne ihn prüft TypeScript 7 keine `.svelte`-Dateien. Offizielles Svelte-Paket.
-- **Browsertests mit Vitest** statt eines zweiten Testläufers, eigene Konfiguration `vitest.e2e.config.ts`.
-- **e2e gegen den Entwicklungsserver**, nicht gegen `dist/`. Den Build deckt `verify` separat ab; er wird nicht im Browser getestet.
-- **Zusätzliche strenge TypeScript-Optionen**, u. a. `noUncheckedIndexedAccess` und `exactOptionalPropertyTypes`.
-
-## Etappe 1
+# Decisions
+
+Made during implementation, grouped by work stage. The requirements are in [`requirements.md`](requirements.md), the current structure in [`architecture.md`](architecture.md).
+
+## Stage 0
+
+- **`@sveltejs/ts-content-mapper` installed in addition:** without it, TypeScript 7 does not check any `.svelte` files. An official Svelte package.
+- **Browser tests with Vitest** instead of a second test runner, with their own configuration `vitest.e2e.config.ts`.
+- **e2e against the development server**, not against `dist/`. `verify` covers the build separately; it is not tested in the browser.
+- **Additional strict TypeScript options**, including `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+
+## Stage 1
 
-### Vom Nutzer am 23.12.2026 geändert
-
-- **Kartenstil:** geradlinig und feldgenau wie der Original-Spielplan statt „weich gezeichnet“. Flachland und Ausland weiß, Hügel orangebraun mit Kontur und Schraffen, Wasser blau mit Wellenlinien, Flüsse und rote Grenze gerade auf den Feldkanten, Orte als rote Sechseckringe mit Namen in Großbuchstaben, Schiffssymbol statt Anker, Feldkoordinaten, blauer Rahmen.
-- **Ausrichtung:** Sechsecke mit der Spitze nach oben statt flacher Oberseite. Standardplan 32 × 24 Felder (390 × 252,9 mm) statt 38 × 21. Pläne im alten Raster (Format 1) werden abgelehnt, nicht umgerechnet.
-
-### Selbst entschieden
+### Changed by the user on 23.12.2026
+
+- **Map style:** straight lines and exact to the field like the original board instead of “softly drawn”. Flat land and abroad white, hills orange-brown with outline and hatching, water blue with wavy lines, rivers and red border straight on the field edges, places as red hexagon rings with names in capitals, ship symbol instead of anchor, field coordinates, blue frame.
+- **Orientation:** hexagons pointy side up instead of flat top. Standard plan 32 × 24 fields (390 × 252,9 mm) instead of 38 × 21. Plans in the old grid (format 1) are rejected, not converted.
+
+### Decided independently
 
-- **Seen heller als das Meer**, weiße Fährlinien mit dunklem Saum, damit sie auch über Land zu sehen sind.
-- **ß wird auf der Karte zu ẞ**, nicht zu SS.
-- **Sonderziele heißen S1–S6** und sind gefüllte rote Sechsecke. So sind sie nicht mit Würfelnummern zu verwechseln.
-- **Feldkoordinaten:** Buchstabe für die Reihe, Zahl für die Spalte (C5).
-- **Vergebene Nummer wählen entzieht sie dem anderen Ort** (vom Nutzer geändert, 23.12.2026). Ein Tausch risse Nummern einer Gegend auseinander. Die frühere Nummer wird frei: Eine Meldung nennt sie, Eigenschaften und Ortsliste zeigen bis zu zwölf freie Nummern, Orte ohne Nummer sind in der Liste markiert. „Neu nummerieren“ ordnet auf Wunsch alles.
-- **Neuer Plan und Datei öffnen sind rückgängig zu machen**, deshalb gibt es keine Warnabfrage.
-- **Der Radierer macht auch Gelände zu Flachland** (vom Nutzer geändert, 23.12.2026). Setzt der Zug auf einem Ort, einem Fluss, einer Grenze oder einer Fähre an, verschont er das Gelände; sonst verschwänden mit dem Fluss auch die Hügel daneben. Im Gelände angesetzt, radiert er alles auf seinem Weg.
-- **Mausrad zoomt, Trackpad verschiebt**, Spreizen zoomt.
-- **Schrift Fira Sans** (OFL) aus `@expo-google-fonts/fira-sans`, weil das Paket TTF-Dateien enthält.
-
-## Etappe 2
+- **Lakes lighter than the sea**, white ferry lines with a dark edge so that they are visible over land, too.
+- **ß becomes ẞ on the map**, not SS.
+- **Special destinations are called S1–S6** and are filled red hexagons. This way they cannot be confused with dice numbers.
+- **Field coordinates:** a letter for the row, a number for the column (C5).
+- **Choosing a taken number removes it from the other place** (changed by the user, 23.12.2026). A swap would tear apart the numbers of a region. The former number becomes free: a message names it, properties and list of places show up to twelve free numbers, places without a number are marked in the list. “Neu nummerieren” (renumber) sorts out everything on request.
+- **A new plan and opening a file can be undone**, so there is no confirmation prompt.
+- **The eraser also turns terrain into flat land** (changed by the user, 23.12.2026). If the stroke starts on a place, a river, a border or a ferry, it spares the terrain; otherwise the hills next to a river would vanish with it. Started on terrain, it erases everything in its path.
+- **Mouse wheel zooms, trackpad pans**, pinching zooms.
+- **Fira Sans font** (OFL) from `@expo-google-fonts/fira-sans`, because the package contains TTF files.
+
+## Stage 2
 
-- **A4 zerschneidet den ganzen A3-Bogen** samt Streifen in gleich breite Teile. Titel, Legende und Kontrollstrecke verteilen sich dadurch auf die Blätter.
-- **Verkleinert wird nur die Karte**, nie der Streifen. Die Kontrollstrecke misst deshalb immer 100 mm.
-- **Kleinere Pläne werden nicht vergrößert**, größere auf mehrere Blätter verteilt oder auf Wunsch auf 1 × A3 bzw. 2 × A4 verkleinert. Die Ausrichtung wählt das Programm nach der kleinsten Blattzahl.
-- **Schriften ganz eingebettet** (rund 0,5 MB je PDF). Mit Teileinbettung verlor `pdf-lib` bei Fira Sans einzelne Buchstaben.
-- **Klebekante nur im Blattrand markiert**, nicht auf der Karte.
-- **PNG mit 300 dpi**; bei sehr großen Plänen weniger, weil Browser die Bildgröße begrenzen.
-- **Unterbrochene Fähren werden nicht gedruckt**, der Druckdialog weist darauf hin. Eine Fähre ist unterbrochen, wenn nach dem Umbau des Geländes kein Weg über Wasser mehr zwischen ihren Häfen liegt. Es gibt dann keinen Verlauf zum Zeichnen, und im Spiel wäre sie nicht nutzbar. Im Editor bleibt sie rot gestrichelt stehen, damit man sie reparieren oder löschen kann.
+- **A4 cuts up the whole A3 sheet** including the strip into parts of equal width. Title, legend and control bar are thereby spread over the sheets.
+- **Only the map is scaled down**, never the strip. So the control bar always measures 100 mm.
+- **Smaller plans are not scaled up**, larger ones are spread over several sheets or, on request, scaled down to 1 × A3 or 2 × A4. The program chooses the orientation that needs the fewest sheets.
+- **Fonts embedded in full** (about 0,5 MB per PDF). With subset embedding, `pdf-lib` lost individual letters of Fira Sans.
+- **Glue edge marked only in the sheet margin**, not on the map.
+- **PNG at 300 dpi**; less for very large plans, because browsers limit the image size.
+- **Broken ferries are not printed**, and the print dialog points this out. A ferry is broken if, after the terrain has been changed, there is no longer a way over water between its harbours. There is then no course to draw, and it could not be used in the game. In the editor it remains, dashed in red, so that you can repair or delete it.
 
-## Etappe 3
+## Stage 3
 
-- **Hügel in Gruppen bis 15 Felder** mit Durchlässen, auch einzeln, wie im Original. Ausgewählt nach echter Höhe, siehe [„Hügel, große Flüsse und Grenzen nach Maßstab“](#hügel-große-flüsse-und-grenzen-nach-maßstab).
-- **Kein Zufall im Generator**, deshalb gibt es keinen Startwert.
-- **Schmale Seen und Inseln werden übertrieben**, damit man die Gegend erkennt, auch wenn ein Feld nur teilweise Wasser oder Land ist.
-- **Seen bis 2 Felder direkt am Meer werden Meer.**
-- **Sonderziele ohne Heimatland** sind wichtige Städte am Rand oder knapp außerhalb des Ausschnitts; sie stehen dann auf dem nächsten Randfeld.
-- **Sonderziele mit Heimatland** führen in die Nachbarländer, je eines an der gemeinsamen Grenze. Im Generator wählbar (vom Nutzer entschieden, 23.12.2026): eine wichtige Stadt des Nachbarlands (Vorgabe) oder das Land selbst.
-  - Als Stadt gilt die wichtigste, die die Kartendaten für das Land nennen, meist die Hauptstadt. Das Ziel steht auf dem Grenzfeld, das ihr am nächsten liegt. Kennen die Daten keine Stadt, steht dort das Land.
-  - Bei mehr als sechs Nachbarn zählen Abstand und Länge der Grenze: Deutschland bekommt Dänemark, Polen, Tschechien, Österreich, Frankreich und die Niederlande, nicht Belgien, Luxemburg und die Schweiz.
-  - Ein Land zählt auch, wenn die Grenze knapp außerhalb des Plans verläuft. Es muss aber mit einem Teil im Ausschnitt liegen.
-  - Bei weniger als sechs füllen Städte der Heimat auf, solange dadurch keine Würfelnummer wegfällt. Kleine Länder haben deshalb manchmal weniger als sechs Sonderziele.
-- **Fähren folgen echten Linien:** zuerst Inseln mit Ort, dann Strecken, die an Land mindestens 12 Felder Umweg sparen. Eine Fahrt endet im ersten fremden Hafen.
-- **Ausland:** Grenzen nach Natural Earth (faktischer Stand), mit Hinweis im Dialog. Kein Land ist vorausgewählt.
-- **Quellenangaben** wörtlich nach den Vorgaben der Anbieter, bei den Höhen je nach Region. Sind sie lang, laufen sie im Druck quer unter dem ganzen Streifen.
-- **Eigener schlichter Kartenstil** statt eines fertigen: Er zeigt nur, was der Generator auswertet.
-- **Der Ausschnitt ist nach dem Laden fest.** Regler wirken sofort, ein anderer Ausschnitt lädt neu.
+- **Hills in groups of up to 15 fields** with passages, also single ones, as in the original. Selected by real elevation, see [“Hills, major rivers and borders by scale”](#hills-major-rivers-and-borders-by-scale).
+- **No randomness in the generator**, so there is no seed.
+- **Narrow lakes and islands are exaggerated** so that the area is recognisable, even if a field is only partly water or land.
+- **Lakes of up to 2 fields right next to the sea become sea.**
+- **Special destinations without a home country** are major cities at the edge of the excerpt or just outside it; they then sit on the nearest edge field.
+- **Special destinations with a home country** lead into the neighbouring countries, one each at the shared border. Selectable in the generator (decided by the user, 23.12.2026): a major city of the neighbouring country (default) or the country itself.
+  - The city is the most important one that the map data name for the country, usually the capital. The destination sits on the border field closest to it. If the data know no city, the country stands there.
+  - With more than six neighbours, distance and length of the border count: Germany gets Denmark, Poland, the Czech Republic, Austria, France and the Netherlands, not Belgium, Luxembourg and Switzerland.
+  - A country also counts if the border runs just outside the plan. However, part of it must lie within the excerpt.
+  - With fewer than six, cities of the home country fill up, as long as no dice number is lost as a result. Small countries therefore sometimes have fewer than six special destinations.
+- **Ferries follow real lines:** first islands with a place, then routes that save a detour of at least 12 fields on land. A trip ends in the first foreign harbour.
+- **Abroad:** borders according to Natural Earth (de facto status), with a note in the dialog. No country is preselected.
+- **Source credits** verbatim as the providers require, for elevations depending on the region. If they are long, in print they run across below the whole strip.
+- **A plain map style of our own** instead of a ready-made one: it shows only what the generator evaluates.
+- **The excerpt is fixed after loading.** Sliders take effect at once, a different excerpt loads anew.
 
-## Mehrfachnummern
+## Multiple numbers
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Große Städte haben mehrere Nummern**, wie im Original. Es bleiben 36 Nummern, ein Plan hat entsprechend weniger Orte. Die Nummern einer Stadt liegen nebeneinander in derselben Zehnergruppe. Von Hand ist alles änderbar.
+- **Large cities have several numbers**, as in the original. There are still 36 numbers, so a plan has correspondingly fewer places. A city's numbers lie next to each other in the same group of ten. Everything can be changed by hand.
 
-### Selbst entschieden
+### Decided independently
 
-- **Höchstens drei Nummern je Ort**, auch von Hand. So viele hat Berlin im Original; mehr passen nicht lesbar in den Ring.
-- **Wer mehrere bekommt:** Nur Großstädte und Hauptstädte. Verglichen wird nach Rang in den Kartendaten, Hauptstädte zählen 3 Ränge besser. Drei Nummern gibt es ab 4 Rängen Vorsprung vor der nächsten Stadt. Zwei bekommen höchstens vier Städte, geschnitten wird beim größten Abstand; gleichrangige Städte werden nie getrennt. Stadtteile bekommen nur eine.
-- **Zusätzliche Nummern verdrängen die zuletzt gewählten**, also unwichtigsten Orte. Auswahl und Abstände sind sonst unverändert.
-- **Gegenden mit genau sechs Nummern:** Kein Ort wird auf zwei Zehnergruppen verteilt, auch wenn eine Gegend dadurch weniger geschlossen liegt.
-- **„Neu nummerieren“ behält die Anzahl je Ort**, legt aber von Hand verstreute Nummern wieder nebeneinander. Orte ohne Nummer bekommen eine, solange welche frei sind.
-- **Vergebene Nummern:** Ändern und Hinzufügen nehmen die Nummer dem anderen Ort weg; eine Meldung nennt ihn und was ihm bleibt.
-- **Drei Nummern stehen als „34/“ über „35/36“**, sonst wären sie auf dem verkleinerten A4 kaum lesbar.
-- **Der Regler im Dialog zählt Nummern**, nicht Orte.
+- **At most three numbers per place**, also by hand. That is how many Berlin has in the original; more do not fit legibly into the ring.
+- **Who gets several:** only big cities and capitals. They are compared by rank in the map data, capitals count 3 ranks better. Three numbers are given from a lead of 4 ranks over the next city. At most four cities get two, cut at the largest gap; cities of equal rank are never separated. City districts get only one.
+- **Additional numbers displace the places chosen last**, that is, the least important ones. Selection and spacing are otherwise unchanged.
+- **Regions with exactly six numbers:** no place is split across two groups of ten, even if a region is less compact as a result.
+- **“Neu nummerieren” keeps the count per place**, but puts numbers scattered by hand next to each other again. Places without a number get one as long as some are free.
+- **Taken numbers:** changing and adding take the number away from the other place; a message names it and what it has left.
+- **Three numbers are written as “34/” above “35/36”**, otherwise they would hardly be legible on scaled-down A4.
+- **The slider in the dialog counts numbers**, not places.
 
-## Etappe 4
+## Stage 4
 
-- **Schwere der Befunde:** Fehler ist, was das Spiel verhindert (fehlende oder doppelte Nummern, unbebaubarer oder unerreichbarer Ort, fehlerhafte Fähre). Fehlende Sonderziele, leere Namen, Orte ohne Nummer und dichte Orte sind Warnungen.
-- **„Zu dicht“ heißt direkt benachbart.** Der Generator hält immer mindestens zwei Felder Abstand, strenger wäre bei erzeugten Plänen falsch.
-- **Hauptnetz** ist der Verbund mit den meisten Orten. Meer, See und Ausland sind wie beim Generator nicht bebaubar, verbinden also nicht; Fähren schon.
-- **Die Prüfung ist zugeklappt**, die Zahl der Befunde immer sichtbar. Seit dem Design-Durchgang steht sie als Schaltfläche in der Kopfleiste.
-- **Beiblatt immer A4 hoch**, auch zur A3-Karte, im Druckdialog anfangs abgewählt. Es entsteht nur im PDF, nicht als PNG oder SVG.
-- **Beiblatt mit Feldkoordinate je Ort**, damit man ihn auf dem Plan findet. Städte mit mehreren Nummern stehen bei jeder.
-- **Kosten stehen auf dem Beiblatt in einer eigenen Tabelle**, die Legende darunter wiederholt sie nicht.
-- **Beispiele:** Deutschland (38 km je Feld, nur Deutschland als Heimat), Nordseeküste und Schweiz mit den Ausschnitten der Referenzpläne.
+- **Severity of findings:** an error is what prevents the game (missing or duplicate numbers, a place that cannot be built on or reached, a faulty ferry). Missing special destinations, empty names, places without a number and crowded places are warnings.
+- **“Too crowded” means directly adjacent.** The generator always keeps at least two fields of distance; being stricter would be wrong for generated plans.
+- **The main network** is the connected group with the most places. As in the generator, sea, lake and abroad cannot be built on, so they do not connect; ferries do.
+- **The check is collapsed**, the number of findings always visible. Since the design pass, it has been a button in the top bar.
+- **Supplement sheet always A4 portrait**, also with the A3 map, unticked at first in the print dialog. It is produced only in the PDF, not as PNG or SVG.
+- **Supplement sheet with a field coordinate per place**, so that you can find it on the plan. Cities with several numbers appear at each.
+- **Costs have their own table on the supplement sheet**, and the legend below does not repeat them.
+- **Examples:** Germany (38 km per field, Germany as the only home), North Sea coast and Switzerland with the excerpts of the reference plans.
 
-## Design-Durchgang
+## Design pass
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Schlicht und modern, der Plan als Hauptsache:** hellgraue Arbeitsfläche, weißer Plan, Signalrot nur für Auswahl und Hauptaktion, feine Linien statt Schatten, drei Schriftgrößen, Startansicht nur ohne Sicherung.
+- **Plain and modern, with the plan as the main thing:** light grey workspace, white plan, signal red only for selection and main action, fine lines instead of shadows, three font sizes, start view only without a saved copy.
 
-### Selbst entschieden
+### Decided independently
 
-- **Akzentrot `#d4370f`**, etwas gelber als das Rot der Karte (`#d8232a`). Auf der Karte trägt die Auswahl zusätzlich weiße Anfasser an den Ecken, damit sie keinem Ortsring und keiner Grenze gleicht.
-- **Fehler sind dunkelrot und haben immer ein Zeichen**, Warnungen ein ockerfarbenes. Löschen-Knöpfe sind neutral, weil Rückgängig genügt.
-- **Vorschau unter dem Zeiger in Schwarz**, nicht in Rot: durchgezogen für Anlegen und Auswählen, gestrichelt für Löschen und Gesperrtes. Pinsel und Füllen zeigen die künftige Farbe.
-- **Werkzeuge mit kurzem Namen unter dem Zeichen** statt nur Zeichen, damit man sie ohne Tooltip findet.
-- **Neu, Öffnen und Beispiel im Menü „Datei“**, Speichern und Prüfung bleiben direkt in der Kopfleiste.
-- **„Erzeugen“ heißt jetzt „Generieren“**, wie vom Nutzer für die Kopfleiste genannt.
-- **Eigenschaften liegen über der Karte.** Beim Einpassen bleibt rechts dafür Platz frei, so springt nichts und nichts wird verdeckt.
-- **„Leerer Plan“ in der Startansicht legt sofort den Standardplan an.** Andere Größen gibt es über „Datei“ > „Neuer Plan“.
-- **Regler, Kästchen und Auswahlpunkte sind schwarz**, damit das Rot selten bleibt.
-- **Nach einer Fensteränderung wird neu eingepasst**, solange niemand gezoomt oder verschoben hat.
+- **Accent red `#d4370f`**, slightly more yellow than the red of the map (`#d8232a`). On the map, the selection also has white handles at the corners so that it does not resemble a place ring or a border.
+- **Errors are dark red and always have a symbol**, warnings an ochre one. Delete buttons are neutral, because undo is enough.
+- **Preview under the pointer in black**, not in red: solid for creating and selecting, dashed for deleting and locked. Brush and fill show the future colour.
+- **Tools with a short name below the symbol** instead of symbols only, so that you can find them without a tooltip.
+- **New, open and example in the “Datei” (file) menu**, saving and check stay directly in the top bar.
+- **“Erzeugen” (create) is now called “Generieren” (generate)**, as the user named it for the top bar.
+- **Properties lie over the map.** When fitting, space is left free on the right for them, so nothing jumps and nothing is covered.
+- **“Leerer Plan” (empty plan) in the start view creates the standard plan immediately.** Other sizes are available via “Datei” > “Neuer Plan” (new plan).
+- **Sliders, checkboxes and radio buttons are black**, so that the red stays rare.
+- **After a window resize, the view is fitted again** as long as nobody has zoomed or panned.
 
-### Oberfläche „Lotse“, vom Nutzer am 23.12.2026 gewünscht
+### “Lotse” interface, requested by the user on 23.12.2026
 
-- **Stil von Variante D, Anordnung nach Variante A:** keine Seitenleiste, schlanke Elemente am Rand, die Karte im Vordergrund. Die vier anderen Oberflächen sind nach der Bestätigung des Nutzers entfernt. Dieser Abschnitt geht vor, wo er dem Zeichentisch oben widerspricht.
-- **Fraunces statt Instrument Serif** für Überschriften, Titel und den nächsten Schritt, nach einem Schriftvergleich.
+- **Style of variant D, layout of variant A:** no sidebar, slim elements at the edge, the map in the foreground. The four other interfaces were removed after the user's confirmation. This section takes precedence where it contradicts the drawing table above.
+- **Fraunces instead of Instrument Serif** for headings, titles and the next step, after comparing fonts.
 
-### Oberfläche „Lotse“, selbst entschieden
+### “Lotse” interface, decided independently
 
-- **Senkrechte Leisten links und rechts, oben nur eine flache Zeile, unten nichts.** Auf breiten Fenstern begrenzt die Höhe die Karte. Auf niedrigen Fenstern (bis 740 Punkte) stehen die Werkzeugnamen neben statt unter den Zeichen, die Leiste wird breiter statt höher.
-- **Nächster Schritt und Suche teilen sich ein Feld.** Unbenutzt zeigt es den Schritt, beim Anklicken oder mit `/` wird es zur Eingabe. Die früheren Vorschläge stehen dort als „Als Nächstes“ an erster Stelle.
-- **Eigenschaften und Listen liegen über der Karte, nur solange man sie braucht.** Die Karte bekommt dafür keinen Platz reserviert, anders als beim Zeichentisch. Liegt der gewählte Ort am rechten Rand, erscheinen sie links. Neben einer offenen Liste rückt bei einem Sprung stattdessen die Karte.
-- **Hauptknopf ist „Drucken“**, schwarz wie in Variante D.
+- **Vertical bars on the left and right, only a shallow row at the top, nothing at the bottom.** On wide windows, the height limits the map. On low windows (up to 740 pixels), the tool names are beside the symbols instead of below them, so the bar gets wider instead of taller.
+- **Next step and search share one box.** Unused, it shows the step; on click or with `/` it becomes an input. The earlier suggestions appear there first as “Als Nächstes” (next).
+- **Properties and lists lie over the map only as long as you need them.** Unlike in the drawing table, the map reserves no space for them. If the selected place is at the right edge, they appear on the left. Next to an open list, the map moves instead on a jump.
+- **The main button is “Drucken” (print)**, black as in variant D.
 
-## Abnahme
+## Acceptance
 
-- **In welchem Land ein Ort liegt**, entscheiden die Länderflächen in seiner Umgebung, aber nur diesseits der genauen Grenzlinien aus den Kartenkacheln. Die Flächen allein sind an Grenzen 1–2 km ungenau und schlügen etwa Passau Österreich zu.
-- **Mit Heimatland wird nachgeladen**, bis 60 inländische Orte zur Wahl stehen, sonst blieben Nummern unvergeben. Nachgeladene Orte bekommen einen Abzug und füllen deshalb vor allem auf, statt etwa Passau zu verdrängen.
-- **Ein Inselort an einer Fähre** hält einen wichtigeren Ort nur zwei Felder auf Abstand, unwichtigere wie bisher bis zu vier.
-- **„Frühere Pläne“ statt Warnabfrage:** Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan weiter ohne Rückfrage. Der bisherige bleibt aber auch nach dem Neuladen erhalten, höchstens zehn, ohne leere Pläne.
-- **Zwei Fenster:** Gesichert wird der letzte Stand, mit Meldung. Der verdrängte kommt zu den früheren Plänen, je Fenster nur einmal. Ein Abgleich beider Pläne wäre für einen einzelnen Nutzer zu viel Aufwand.
-- **Beim Schließen der Seite** schreibt die App in den `localStorage`, weil IndexedDB dann nicht mehr fertig wird. Beim nächsten Start wandert der Stand in die übliche Sicherung.
+- **Which country a place is in** is decided by the country areas around it, but only on this side of the exact border lines from the map tiles. The areas alone are 1–2 km inaccurate at borders and would, for example, assign Passau to Austria.
+- **With a home country, more places are loaded** until 60 domestic ones are available, otherwise numbers would remain unassigned. The additionally loaded places get a penalty and therefore mainly fill up instead of, say, displacing Passau.
+- **An island place on a ferry** keeps a more important place only two fields away, less important ones up to four as before.
+- **“Frühere Pläne” (earlier plans) instead of a confirmation prompt:** a new plan, a file or an example still replaces the plan without asking. The previous one, however, is kept even after reloading, at most ten, without empty plans.
+- **Two windows:** the latest state is saved, with a message. The displaced one goes to the earlier plans, only once per window. Reconciling both plans would be too much effort for a single user.
+- **When the page is closed**, the app writes to `localStorage`, because IndexedDB no longer finishes then. On the next start, the state moves into the usual saved copy.
 
-## Kartenrand
+## Map rim
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Die angeschnittenen Felder zwischen Plan und blauem Rahmen zeigen Gelände**, blasser als im Spiel. Meer, Gebirge, Ländergrenzen und Flüsse gehen bis zum Rahmen weiter; die Felder gehören erkennbar nicht zum Spiel.
+- **The cut-off fields between the plan and the blue frame show terrain**, paler than in the game. Sea, mountains, national borders and rivers continue up to the frame; the fields are recognisably not part of the game.
 
-### Selbst entschieden
+### Decided independently
 
-- **Der Rand füllt sich von allein:** Ein Randfeld zeigt, was die meisten Nachbarfelder im Plan haben. So stimmen auch ältere Pläne ohne neues Dateiformat. Gespeichert wird nur, was davon abweicht (`rim` in der Plandatei).
-- **Malen, Füllen und Radieren gehen auch am Rand.** Was dem automatischen Zustand entspricht, folgt wieder den Nachbarfeldern. Orte, Flüsse und Fähren lassen sich dort nicht setzen.
-- **Deutlich kein Spielfeld:** kein Raster, keine Wellen, keine Koordinaten, Flachland hellgrau statt weiß, dazu eine graue Linie um die Spielfelder.
-- **Flüsse verlängern sich selbst** um eine Kante bis zum Rahmen, wenn sie an der Plankante enden. Am Randwasser enden sie, dort münden sie.
-- **Der Generator nimmt Meer, Seen und Ausland am Rand aus den Kartendaten.** Hügel folgen den Nachbarfeldern, weil ihre Auswahl vom ganzen Plan abhängt.
+- **The rim fills itself:** a rim field shows what most of its neighbouring fields in the plan have. This way, older plans are right, too, without a new file format. Only deviations from this are stored (`rim` in the plan file).
+- **Painting, filling and erasing also work on the rim.** What matches the automatic state follows the neighbouring fields again. Places, rivers and ferries cannot be set there.
+- **Clearly not a playing field:** no grid, no waves, no coordinates, flat land light grey instead of white, plus a grey line around the playing fields.
+- **Rivers extend themselves** by one edge to the frame if they end at the plan edge. At rim water they end; that is where they flow into it.
+- **The generator takes sea, lakes and abroad at the rim from the map data.** Hills follow the neighbouring fields, because their selection depends on the whole plan.
 
-## Ortszeichen und Stadtpunkte
+## Place symbols and town dots
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Orte wie im Original:** ein dicker roter Rand, der innen am ganzen Feld umläuft, darin die Nummer. Das kleine Sechseck in der Feldmitte entfällt.
-- **Städte, die nicht mitspielen, als rote Punkte** in der Feldmitte mit dem Namen daneben; von Hand setzbar, beim Generieren an- und abwählbar.
+- **Places as in the original:** a thick red border that runs around the inside of the whole field, with the number in it. The small hexagon in the middle of the field is gone.
+- **Cities that do not take part in the game as red dots** in the middle of the field with the name beside them; can be set by hand, switched on and off when generating.
 
-### Selbst entschieden
+### Decided independently
 
-- **Im Rand ist das Feld weiß**, auch auf Hügeln: Das Bauen in einen Ort kostet immer dasselbe. Das Gelände schaut nur als schmaler Streifen an der Feldkante hervor, die Statuszeile nennt es.
-- **Sonderziele füllen das ganze Feld rot**, tintensparend als doppelter Rand.
-- **Neben Flüssen und Grenzen rückt der Rand nach innen,** auch neben den blassen am Kartenrand, und bleibt rundum gleich stark, mit einem schmalen Abstand; sonst verschmölze die rote Grenze mit ihm. Die Nummer steht in der Mitte des Rands. Fähren enden am Rand.
-- **Ein Stadtpunkt ist eine dritte Ortsart** (`dot`) ohne Nummer. Prüfung, Nummerierung und Beiblatt übergehen ihn. Er darf auch im Ausland liegen, nur nicht im Wasser. In der Ortsliste steht er in einer eigenen Gruppe.
-- **Generator, Vorgabe an:** höchstens ein Punkt je 48 Felder (16 auf dem Standardplan), mindestens zwei Felder neben Orten und drei neben anderen Punkten. Mit Heimatland abwechselnd heimische und fremde Städte, sonst lägen auf der Deutschlandkarte alle im Ausland. Orte und Nummern bleiben mit und ohne Punkte gleich.
-
-## Grenze als Linie
-
-### Vom Nutzer am 23.12.2026 gewünscht
-
-- **Die Grenze zum Ausland wird wie ein Fluss behandelt und dargestellt.** Das Gelände „Ausland“ sah in der Auswahl aus wie ein Ort, dabei ist es eine Linie, die gezogen wird.
+- **Inside the border, the field is white**, also on hills: building into a place always costs the same. The terrain only shows as a narrow strip at the field edge, and the status line names it.
+- **Special destinations fill the whole field red**, in ink saving mode as a double border.
+- **Next to rivers and borders, the border of a place moves inwards,** also next to the pale ones at the map rim, and stays equally thick all round, with a narrow gap; otherwise the red national border would merge with it. The number is in the middle of the top of the border. Ferries end at the border.
+- **A town dot is a third kind of place** (`dot`) without a number. Check, numbering and supplement sheet skip it. It may also lie abroad, only not in water. In the list of places, it has its own group.
+- **Generator, on by default:** at most one dot per 48 fields (16 on the standard plan), at least two fields away from places and three from other dots. With a home country, domestic and foreign cities alternate, otherwise all of them would be abroad on the map of Germany. Places and numbers stay the same with and without dots.
+
+## Border as a line
+
+### Requested by the user on 23.12.2026
+
+- **The border to abroad is treated and displayed like a river.** The terrain “Ausland” (abroad) looked like a place in the selection, although it is a line that is drawn.
 
-### Selbst entschieden
+### Decided independently
 
-Diese Abschnitte ersetzen, was weiter oben über Ausland als Gelände steht.
+These sections replace what is said further up about abroad as a terrain.
 
-- **Werkzeug „Grenze“, Taste L,** gleich nach „Fluss“ und genauso bedient. „Ausland“ entfällt als Gelände samt Taste 5.
-- **Keine Bedingungen beim Zeichnen:** Jedes Stück ist erlaubt, auch ein offenes. Nur am Wasser liegt wie bisher keine rote Linie; wird ein Nachbarfeld zu Wasser, verschwindet sie dort, wie ein Fluss.
-- **Bedeutung:** Eine Grenze lässt sich nicht überbauen, das Netz führt nicht über sie. Eine eigene Flächenlogik gibt es nicht: Abgeschnitten ist nur, was Grenze, Wasser und Kartenrand zusammen einschließen. Die Prüfung sagt dann „liegt hinter einer Grenze“, wenn der Ort ohne Grenzen erreichbar wäre. Eine Fähre führt an ihr vorbei.
-- **Stadtpunkte** dürfen überall an Land liegen.
-- **Am Kartenrand** lässt sich die Grenze zeichnen und radieren, anders als ein Fluss: Die Linien aus dem Generator und aus alten Plänen laufen dort weiter und müssen sich ändern lassen. Von Hand bis an die Plankante gezogen, verlängert sie sich wie ein Fluss selbst bis zum Rahmen, sofern dort noch keine Fortsetzung gezeichnet ist.
-- **Fluss und Grenze auf derselben Kante:** Der Fluss bleibt auf der Kante, die Grenze säumt ihn auf der Seite, die sie abschneidet: zur Fläche mit weniger Orten hin, sonst zur kleineren.
-- **Der Radierer** nimmt auf einer solchen Kante je Zug nur eine Linie, zuerst den Fluss.
-- **Füllen** hält an einer Grenze nicht an, wie auch nicht an einem Fluss. Wer das Ausland anders färben will, malt es.
-- **Dateiformat 4** mit `borders`. Ältere Pläne werden beim Öffnen umgewandelt, auch die Sicherung im Browser und „Frühere Pläne“: Auslandsfelder werden Flachland, die sichtbaren roten Kanten werden Grenzen. Zeigte ein Randfeld sonst etwas anderes als vorher, wird sein Gelände gespeichert.
-- **Legende:** Linie „Grenze“, „nicht überbaubar“.
+- **“Grenze” (border) tool, key L,** right after “Fluss” (river) and operated in the same way. “Ausland” is dropped as a terrain, along with key 5.
+- **No conditions when drawing:** every piece is allowed, including an open one. Only on water is there still no red line; if a neighbouring field becomes water, the line disappears there, like a river.
+- **Meaning:** you cannot build across a border, the network does not cross it. There is no separate area logic: only what border, water and map rim enclose together is cut off. The check then says “liegt hinter einer Grenze” (lies behind a border) if the place would be reachable without borders. A ferry goes past it.
+- **Town dots** may lie anywhere on land.
+- **At the map rim,** the border can be drawn and erased, unlike a river: the lines from the generator and from old plans continue there and must be changeable. Drawn by hand up to the plan edge, it extends itself to the frame like a river, unless a continuation is already drawn there.
+- **River and border on the same edge:** the river stays on the edge, the border lines it on the side that it cuts off: towards the area with fewer places, otherwise towards the smaller one.
+- **The eraser** takes only one line per stroke on such an edge, the river first.
+- **Filling** does not stop at a border, just as it does not stop at a river. If you want abroad in a different colour, paint it.
+- **File format 4** with `borders`. Older plans are converted on opening, including the saved copy in the browser and “Frühere Pläne”: abroad fields become flat land, the visible red edges become borders. If a rim field would otherwise show something different than before, its terrain is stored.
+- **Legend:** a “Grenze” line, “nicht überbaubar” (cannot be built across).
 
-## Hügel, große Flüsse und Grenzen nach Maßstab
+## Hills, major rivers and borders by scale
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Hügel nach echter Höhe** statt nach festem Anteil: Mindesthöhe in Metern, Schwelle wächst mit dem Maßstab, flache Gegenden dürfen ganz ohne Hügel sein. Rund ein Drittel gilt als Richtwert nach oben, nicht als harte Grenze.
-- **Hügel nach Aufwand für die Bahn:** Hügel stehen dort, wo eine Strecke erheblich mehr Aufwand wäre. In Gebirgen wie der Schweiz bleiben die Täler schmale freie Wege, die Grate dazwischen sind geschlossen. Anlass: Mit der reinen Höhenregel war die Schweiz zu leicht zu spielen.
-- **Große Flüsse nach Rang:** weit draußen nur Ströme wie Rhein, Donau und Elbe, näher dran mehr.
-- **Grenzen weniger wichtig:** mit wachsendem Maßstab dünner und blasser. Der Fluss hat Vorrang. Die Spielregeln zu Ausland und Sonderzielen bleiben.
+- **Hills by real elevation** instead of a fixed share: a minimum height in metres, the threshold grows with the scale, flat areas may have no hills at all. About a third is a guideline for the upper end, not a hard limit.
+- **Hills by effort for the railway:** hills stand where a line would take considerably more effort. In mountain ranges such as Switzerland, the valleys remain narrow free paths and the ridges between them are closed. Reason: with the pure elevation rule, Switzerland was too easy to play.
+- **Major rivers by rank:** zoomed far out only great rivers such as the Rhine, Danube and Elbe, more when closer.
+- **Borders less prominent:** thinner and paler as the scale grows. The river takes precedence. The game rules on abroad and special destinations remain.
 
-### Selbst entschieden
+### Decided independently
 
-- **Auf Flusskanten bleibt die Grenze als schmaler Saum sichtbar** und verschwindet auch weit draußen nie ganz. Über sie darf nicht gebaut werden; unsichtbar wäre die Regel nicht zu befolgen, und das Werkzeug „Grenze“ schiene am Fluss nichts zu tun.
-- **Was „erheblich mehr Aufwand“ heißt:** Gemessen wird der tiefste Weg durch ein Feld. Liegt er weiter über den Tälern ringsum (Umkreis 2 Felder), als eine Bahn auf einer Feldbreite mit 3 % Steigung schafft, ist das Feld Hügel, frühestens ab 80 m und spätestens ab 300 m. Felder, die wie bisher aus ihrer Umgebung herausragen, zählen weiter.
-- **Pässe liegen, wo der Aufwand am kleinsten ist.** Der höchste Pass zwischen zwei kleinen Gruppen schließt sich wieder, solange sie zusammen höchstens 15 Felder haben.
-- **In reinem Hochgebirge ist bis zur Hälfte des Landes Hügel,** etwa in Tirol bei 6 km je Feld 49 %. Das liegt über dem Richtwert von einem Drittel; darunter wären die Grate zwischen den Tälern wieder offen.
-- **Der Regler „Hügel“ läuft jetzt von „keine“ bis 200 %** wie der für Flüsse. Ein Anteil in Prozent der Felder passt nicht mehr, weil das Gelände ihn bestimmt. 100 % ist die vereinbarte Regel.
-- **Ab 9 km je Feld kommen Flüsse aus der Liste, darunter wie bisher aus den Kacheln.** Der Regler verschiebt den Rang um zwei Stufen je Verdopplung; reicht die Liste nicht, kommen Flüsse aus den Kacheln dazu.
-- **Ein Fluss der Liste, der bis zu drei Felder vor dem Meer endet, geht dorthin weiter.** Die Liste hört in breiten Mündungstrichtern auf, etwa bei Elbe und Weser.
-- **Zeitweilige Flüsse fehlen in der Liste**, sonst stünden trockene Wüstentäler auf der Karte.
-- **Die Hügelschwelle gilt für den ganzen Plan**, berechnet aus der Feldbreite in der Mitte. Bei Deutschland weicht sie am oberen und unteren Rand um rund 4 % ab.
+- **On river edges, the border remains visible as a narrow edging** and never disappears completely, even far out. It must not be built across; if it were invisible, the rule could not be followed, and the “Grenze” tool would seem to do nothing on a river.
+- **What “considerably more effort” means:** what is measured is the lowest way through a field. If it lies further above the surrounding valleys (radius 2 fields) than a railway can manage over one field width at a 3 % gradient, the field is a hill, at the earliest from 80 m and at the latest from 300 m. Fields that stand out from their surroundings as before still count.
+- **Passes lie where the effort is smallest.** The highest pass between two small groups closes again as long as together they have at most 15 fields.
+- **In pure high mountains, up to half of the land is hills,** for example 49 % in Tyrol at 6 km per field. This is above the guideline of one third; below it, the ridges between the valleys would be open again.
+- **The “Hügel” (hills) slider now runs from “keine” (none) to 200 %** like the one for rivers. A share in per cent of the fields no longer fits, because the terrain determines it. 100 % is the agreed rule.
+- **From 9 km per field, rivers come from the list, below that from the tiles as before.** The slider shifts the rank by two levels per doubling; if the list is not enough, rivers from the tiles are added.
+- **A river in the list that ends up to three fields short of the sea continues to it.** The list stops in wide estuaries, for example on the Elbe and Weser.
+- **Intermittent rivers are missing from the list**, otherwise dry desert valleys would be on the map.
+- **The hill threshold applies to the whole plan**, calculated from the field width in the middle. For Germany, it differs by about 4 % at the top and bottom edges.
 
-## Live-Rechnung für den Kartenmodus
+## Live computation for map mode
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Beim Verschieben darf nichts springen.** Neue Orte erscheinen erst im Stillstand.
-- **Küste „Land geht vor Meer“ und Städteflüsse** gelten so, wie sie im Spike abgenommen sind, samt bekannter Lücken.
-- **Grenzen erscheinen nur mit gewähltem Heimatland,** in der Vorschau wie im fertigen Plan. Anlass: Ohne Heimatland verschwänden die Linien beim Anhalten.
+- **Nothing may jump when panning.** New places appear only at standstill.
+- **The “land before sea” coast and city rivers** apply as accepted in the spike, including known gaps.
+- **Borders appear only with a chosen home country,** in the preview as in the finished plan. Reason: without a home country, the lines would disappear on stopping.
 
-### Selbst entschieden
+### Decided independently
 
-- **Ein Block erscheint lieber später als falsch.** Reicht der mitgeladene Rand einmal nicht, wartet der Block auf die fehlende Kachel, statt sich nachträglich zu ändern.
-- **Breite Flüsse sind im Kartenmodus immer Binnenwasser.** Bisher entscheidet der Ausschnitt: Die Unterelbe ist Meer, sobald die Nordsee mit auf dem Plan ist. Beim Verschieben würde sie die Farbe wechseln. Der Dialog „Generieren“ behält die alte Regel.
-- **Im Kartenmodus sucht der Plan Orte in höchstens einer feineren Kachelstufe,** der Dialog in zwei. Die zweite kostet bei jedem Anhalten 100 bis 230 weitere Abrufe und brachte in drei dünn besiedelten Gegenden höchstens 4 Orte mehr.
-- **Der fertige Plan lädt keine Höhen,** denn er übernimmt die Hügel der Vorschau.
-- **Fällt der Höhendienst aus, bleibt die Vorschau stehen** und nennt den Grund. Ohne Höhen gäbe es Blöcke ohne Hügel, die sich später ändern.
-- **Einzelne Flusskanten zwischen zwei Gewässern entfallen** ab 9 km je Feld auch in der Vorschau, wie im Generator.
-- **Das Land je Feld hängt nur vom Ort ab,** in Vorschau und fertigem Plan nach derselben Regel. Vorher zählte an Küsten das nächste Landfeld im Ausschnitt und am Kartenrand nur der sichtbare Teil des Felds; beides wechselte beim Verschieben.
-- **An Küsten und auf kleinen Inseln zählt das nächste Land der Welt.** Die Länderflächen lassen Helgoland und viele Schären aus. Gemessen wird bis zum Umriss, nicht über Feldnachbarn, sonst hinge das Ergebnis wieder vom Ausschnitt ab.
-- **Auch am Kartenrand zählt das ganze Feld,** obwohl nur ein Teil zu sehen ist. Beim Verschieben um ein Feld wird es zum Spielfeld und behält so sein Land.
-- **Die Länderflächen bestimmen die Grenze, nicht die genaueren Linien der Kartenkacheln.** So gibt es je Feld genau ein Land, und die Grenze ist immer geschlossen.
-- **Die Regel gilt auch im Dialog „Generieren“.** Pläne ohne Heimatland bleiben unverändert, mit Heimatland ändern sich einzelne Kanten auf dem Kartenrand.
-- **Zur Wahl als Heimat stehen im Kartenmodus Länder mit mindestens einem Feld.** Im Dialog reicht wie bisher ein Zipfel im Ausschnitt.
-- **Weniger Flüsse unter 9 km je Feld: Die kürzesten fallen zuerst weg, immer als Ganzes.** Der Dialog verteilt ein Kontingent über den Plan, das spränge beim Verschieben. Die Länge eines Flusses hängt nur vom Ort ab.
-- **Ein bleibender Fluss nimmt den mit, in den er mündet,** auch wenn dieser kürzer ist. Sonst bliebe der Nebenfluss ohne seinen Hauptfluss, etwa die Pitze ohne den Inn. So endet unter 100 % nichts neu im Leeren; geprüft in 19 Gegenden bei sieben Stellungen.
-- **Kurze Verbindungen zwischen zwei verschiedenen Stellen an bleibenden Flüssen oder Seen bleiben,** damit das Netz zusammenhängt, bis zu einer Länge von 48 Feldern. Ein Ring verbindet nichts und entfällt, ebenso ein Bogen vom selben kleinen See zurück. Ein Seitenarm, der denselben Fluss verlässt und wieder erreicht, bleibt: Fiele er weg, könnten mehr Prozent weniger Flüsse ergeben. Das Meer zählt nicht als Verbindung, sonst blieben gerade die kleinsten Küstenflüsse stehen.
-- **Mehr Flüsse unter 9 km je Feld: Auch kürzere benannte Flüsse zählen.** Was bei 100 % da ist, bleibt.
-- **Ab 9 km je Feld verschiebt der Regler nur den Rang der Flussliste.** Der Dialog ergänzt darüber hinaus Flüsse aus den Kacheln nach Kontingent, das hinge wieder vom Ausschnitt ab.
-- **Ortsnummern, rote Punkte und Sonderziele ändern nur den fertigen Plan,** die Vorschau bleibt dabei stehen.
-- **Eine Nummer sagt, welche Blöcke gelten.** Die Seite zählt sie beim Verwerfen hoch, der Worker schickt dann alles neu. Vorher führten beide getrennt Buch, und nach einem Wechsel des Heimatlands fehlten Blöcke.
+- **A block rather appears later than wrong.** If the margin loaded along with it is not enough for once, the block waits for the missing tile instead of changing afterwards.
+- **In map mode, wide rivers are always inland water.** So far the excerpt decides: the Lower Elbe is sea as soon as the North Sea is on the plan, too. It would change colour while panning. The “Generieren” (generate) dialog keeps the old rule.
+- **In map mode, the plan searches for places in at most one finer tile level,** the dialog in two. The second one costs 100 to 230 more requests on every stop and yielded at most 4 more places in three sparsely populated areas.
+- **The finished plan loads no elevations,** because it takes over the hills of the preview.
+- **If the elevation service fails, the preview stays put** and states the reason. Without elevations there would be blocks without hills that change later.
+- **Single river edges between two bodies of water are dropped** from 9 km per field in the preview, too, as in the generator.
+- **The country per field depends only on the location,** by the same rule in preview and finished plan. Before, the nearest land field in the excerpt counted on coasts, and only the visible part of the field at the map rim; both changed while panning.
+- **On coasts and small islands, the nearest country in the world counts.** The country areas omit Heligoland and many skerries. The distance is measured to the outline, not via neighbouring fields, otherwise the result would again depend on the excerpt.
+- **At the map rim, too, the whole field counts,** although only part of it is visible. When panned by one field, it becomes a playing field and so keeps its country.
+- **The country areas determine the border, not the more precise lines of the map tiles.** This way there is exactly one country per field, and the border is always closed.
+- **The rule also applies in the “Generieren” dialog.** Plans without a home country remain unchanged; with a home country, single edges on the map rim change.
+- **In map mode, countries with at least one field can be chosen as home.** In the dialog, a tip within the excerpt is enough, as before.
+- **Fewer rivers below 9 km per field: the shortest are dropped first, always as a whole.** The dialog distributes a quota over the plan, which would jump while panning. The length of a river depends only on the location.
+- **A river that stays takes the one it flows into with it,** even if that one is shorter. Otherwise the tributary would remain without its main river, for example the Pitze without the Inn. So below 100 % nothing newly ends in the void; checked in 19 areas at seven settings.
+- **Short connections between two different points on rivers or lakes that stay are kept,** so that the network holds together, up to a length of 48 fields. A ring connects nothing and is dropped, as is a loop back from the same small lake. A side arm that leaves a river and reaches it again stays: if it were dropped, a higher percentage could yield fewer rivers. The sea does not count as a connection, otherwise precisely the smallest coastal rivers would remain.
+- **More rivers below 9 km per field: shorter named rivers count, too.** What is there at 100 % stays.
+- **From 9 km per field, the slider only shifts the rank of the river list.** On top of that, the dialog adds rivers from the tiles by quota, which again would depend on the excerpt.
+- **Place numbers, red dots and special destinations change only the finished plan,** the preview stays put.
+- **A number says which blocks are valid.** The page counts it up when discarding, and the worker then sends everything anew. Before, the two kept separate books, and after a change of home country, blocks were missing.
 
-## Kartenmodus
+## Map mode
 
-### Vom Nutzer am 23.12.2026 gewünscht
+### Requested by the user on 23.12.2026
 
-- **Der blaue Rahmen steht fest, die Karte wandert darunter,** im Vollbild. Tempo und Handhabung sollen dem Spike entsprechen.
-- **Beim Verschieben und Anhalten springt nichts.** Ausgenommen bleiben einzelne Küstenfelder und kleine Inseln unter 9 km je Feld.
-- **Um den Rahmen liegen blasse Felder, nicht die echte Karte.** Der letzte Plan bleibt liegen, bis der nächste fertig ist.
-- **Keine Staatsgrenzen,** solange kein Heimatland wählbar ist.
-- **Der blaue Rahmen pulsiert beim Rechnen nur dezent.** Der umlaufende Streifen bleibt. Wo gleich etwas Neues entsteht, schimmern die Felder weich, wie bei Platzhaltern auf Webseiten.
-- **Die Quellenangaben nehmen wenig Platz.**
+- **The blue frame stays put, the map moves underneath,** in full screen. Speed and handling should match the spike.
+- **Nothing jumps on panning and stopping.** Single coastal fields and small islands below 9 km per field remain excepted.
+- **Around the frame lie pale fields, not the real map.** The last plan stays in place until the next one is finished.
+- **No national borders** as long as no home country can be chosen.
+- **The blue frame pulses only subtly during computation.** The circling stripe stays. Where something new is about to appear, the fields shimmer softly, like placeholders on websites.
+- **The source credits take up little space.**
 
-### Selbst entschieden
+### Decided independently
 
-- **Beim Zoomen** blenden die neuen Blöcke über den alten ein, statt zu springen. Dasselbe gilt für neu geladene Blöcke am Rand.
-- **Das Licht im Rahmen ist blassblau,** weißes sähe man auf Flachland nicht.
-- **Von den Quellen steht nur die Angabe von OpenFreeMap sichtbar,** in ihrem vorgeschriebenen Wortlaut; Höhendaten, Natural Earth und Suche zeigt „Alle Quellen“. In breiten Fenstern steht die Zeile neben der unteren Karte und kostet keine Höhe.
-- **Zwei Worker:** einer für die Vorschau, einer für den fertigen Plan. Sonst stockt das Bild, während Orte berechnet werden. Beide teilen sich den Kachelspeicher und die sechs Abrufleitungen.
-- **Ein Hinweis statt einer Rückfrage** vor dem Ersetzen eines bearbeiteten Plans. Übernehmen lässt sich rückgängig machen, der alte Plan liegt zusätzlich unter „Frühere Pläne“.
-- **Was „von Hand bearbeitet“ heißt:** Der Plan weicht von dem ab, was Kartenmodus, „Generieren“ oder ein Beispiel geliefert haben. Umbenennen zählt nicht.
-- **Ohne Kartenbezug** beginnt der Kartenmodus an der zuletzt besuchten Stelle, sonst über Deutschland.
-- **Titel des übernommenen Plans:** der gesuchte Ort, wenn er im Rahmen liegt, sonst der bisherige, solange die alte Mitte im Rahmen liegt, sonst keiner.
-- **Die Eingabetaste vor dem fertigen Plan** merkt das Übernehmen vor und führt es aus, sobald der Plan da ist.
-- **Liegt der letzte Plan neben dem Rahmen,** zeigt er seinen blassen Kartenrand nicht; er stünde als Streifen auf echten Feldern.
-- **Pfeiltasten** schieben um ein Feld, senkrecht um zwei Reihen, damit man wieder auf Feldern landet; mit Umschalt um acht.
-- **Zur Suche und zum Zurückspringen** geht die Karte sofort an die neue Stelle, ohne Flug.
-- **Messwerte mit Taste M** in der App, damit Bildrate und Blockzeit im eigenen Browser messbar sind.
-- **Flüsse und der Zuschnitt des alten Plans stecken in fertigen Bildern,** Blockbilder entstehen ohne Grafikkarte. Anlass: Mit Grafikkarte fiel die Bildrate in Tirol auf 20 je Sekunde.
+- **On zooming,** the new blocks fade in over the old ones instead of jumping. The same applies to newly loaded blocks at the edge.
+- **The light in the frame is pale blue,** a white one would not be visible on flat land.
+- **Of the sources, only the credit for OpenFreeMap is visible,** in its prescribed wording; elevation data, Natural Earth and search are shown by “Alle Quellen” (all sources). In wide windows, the line stands next to the lower card and costs no height.
+- **Two workers:** one for the preview, one for the finished plan. Otherwise the picture stutters while places are computed. Both share the tile store and the six request lanes.
+- **A note instead of a confirmation prompt** before replacing an edited plan. Applying can be undone, and the old plan is also kept under “Frühere Pläne” (earlier plans).
+- **What “edited by hand” means:** the plan differs from what map mode, “Generieren” (generate) or an example delivered. Renaming does not count.
+- **Without a geographic reference,** map mode starts at the last visited spot, otherwise over Germany.
+- **Title of the applied plan:** the searched place if it is in the frame, otherwise the previous one as long as the old centre is in the frame, otherwise none.
+- **The Enter key before the plan is finished** queues applying and carries it out as soon as the plan is there.
+- **If the last plan lies beside the frame,** it does not show its pale map rim; it would lie as a strip on real fields.
+- **Arrow keys** move by one field, vertically by two rows, so that you land on fields again; with Shift by eight.
+- **For search and jumping back,** the map goes to the new spot at once, without a flight.
+- **Measurements with key M** in the app, so that frame rate and block time can be measured in your own browser.
+- **Rivers and the clipping of the old plan are baked into finished images,** block images are created without a graphics card. Reason: with a graphics card, the frame rate in Tyrol dropped to 20 per second.
 
-## Ein Einstieg für echte Landschaft
+## One entry point for real landscape
 
-Umsetzung am 24.12.2026 nach freigegebenen Entwürfen.
+Implemented on 24.12.2026 according to approved drafts.
 
-- **Ein Weg statt zwei:** „Echte Landschaft“ und „Ausschnitt ändern“ führen in den Kartenmodus, dessen Spalte links alle Einstellungen trägt. Der Dialog „Generieren“ entfällt erst in einem eigenen Schritt.
-- **Der Plan merkt sich seine Einstellungen,** ohne neue Formatnummer.
+- **One way instead of two:** “Echte Landschaft” (real landscape) and “Ausschnitt ändern” (change excerpt) lead to map mode, whose left side column carries all settings. The “Generieren” (generate) dialog is only removed in a separate step.
+- **The plan remembers its settings,** without a new format number.
 
-### Selbst entschieden
+### Decided independently
 
-- **Die Länderliste zeigt auch gewählte Länder außerhalb des Rahmens,** mit dem Zusatz „nicht im Rahmen“, damit man sie abwählen kann.
-- **Ein Plan mit Ort öffnet auch über „Neuer Plan aus Landschaft“ an seiner Stelle,** nur mit dem Zeiger in der Ortssuche.
-- **Alle Hinweise des Generators stehen unter den Orten,** mit einem eigenen Zeichen.
-- **Die Messwerte nennen die Zeit bis zum fertigen Plan,** damit sie sich auf einem Rechner mit Grafikkarte nachmessen lässt.
+- **The country list also shows chosen countries outside the frame,** with the addition “nicht im Rahmen” (not in the frame), so that you can deselect them.
+- **A plan with a location also opens at its position via “Neuer Plan aus Landschaft” (new plan from landscape),** only with the cursor in the place search.
+- **All notes from the generator are below the places,** with their own symbol.
+- **The measurements state the time until the plan is finished,** so that it can be re-measured on a computer with a graphics card.
 
-## Dialog „Generieren“ entfernt
+## “Generieren” dialog removed
 
-Umsetzung am 24.12.2026, nach Abnahme des gemeinsamen Einstiegs. Ältere Einträge, die den Dialog nennen, beschreiben den Stand davor.
+Implemented on 24.12.2026, after acceptance of the shared entry point. Older entries that mention the dialog describe the state before.
 
-### Selbst entschieden
+### Decided independently
 
-- **Der Generator in `geo/generate/` behält sein Verhalten,** auch wo der Kartenmodus andere Vorgaben mitgibt. Skripte und Tests nutzen ihn weiter.
-- **Die echte Karte hinter dem Plan** nimmt selbst keine Eingaben mehr an; sie folgt dem Ausschnitt des Editors.
+- **The generator in `geo/generate/` keeps its behaviour,** even where map mode passes in other defaults. Scripts and tests continue to use it.
+- **The real map behind the plan** no longer takes input itself; it follows the excerpt of the editor.
 
-## Druckformate, Hochformat und Übersichtskarte
+## Print formats, portrait and overview map
 
-Umsetzung am 24.12.2026 nach freigegebenem Plan.
+Implemented on 24.12.2026 according to an approved plan.
 
-- **Das Feld bleibt 12 mm, das Papier bestimmt die Feldzahl:** A3 32 × 24 und 22 × 34, A2 46 × 34 und 31 × 51, A1 66 × 51 und 46 × 75. Die Plandatei speichert kein Format.
-- **15 mm Rand bei A2 und A1** als Einzelbogen, 10 mm beim Selbstdrucken.
-- **Vorschlag statt Automatik** für das Hochformat. **Ein fertiger Plan wird nicht gedreht.**
-- **Übersichtskarte nur im Kartenmodus,** nur zur Anzeige.
+- **The field stays 12 mm, the paper determines the number of fields:** A3 32 × 24 and 22 × 34, A2 46 × 34 and 31 × 51, A1 66 × 51 and 46 × 75. The plan file stores no format.
+- **15 mm margin on A2 and A1** as a single sheet, 10 mm when printing yourself.
+- **A suggestion instead of automation** for portrait. **A finished plan is not rotated.**
+- **Overview map only in map mode,** for display only.
 
-### Selbst entschieden
+### Decided independently
 
-- **Beim Annehmen des Vorschlags wird der Zoom neu eingepasst,** beim Wechsel über die Knöpfe bleiben Mitte und Zoomstufe.
-- **„Deutlich höher als breit“ heißt Höhe zu Breite ab 1,25,** für das Querformat bis 0,8. Bei eigener Größe gibt es keinen Vorschlag.
-- **Der Vorschlag verschwindet,** sobald der gesuchte Ort den Rahmen verlassen hat.
-- **Ein Satz unter der Auswahl** nennt Feldzahl und Blätter, auch bei „Eigene“. Er ersetzt „füllt ein A3-Blatt“.
-- **Die Übersichtskarte zeigt rund 2.500 km Breite,** mindestens aber das Dreifache des Rahmens, aus `countries-110m`.
-- **Sie beginnt unter 800 Pixel Fensterhöhe zugeklappt.**
-- **Die Klebekante zwischen Blättern untereinander steht hochkant** im linken Blattrand, weil dort kein Platz für eine waagerechte Zeile ist.
-- **Die Befehlssuche kennt „Neuer Plan A2 hoch“ und so weiter,** zeigt diese Einträge aber nur beim Suchen.
-- **Das Beispiel Deutschland** hat 31 km je Feld, damit das ganze Land im Rahmen liegt.
+- **On accepting the suggestion, the zoom is fitted anew;** when switching via the buttons, centre and zoom step stay.
+- **“Much taller than wide” means a height-to-width ratio of 1,25 or more,** for landscape up to 0,8. With a custom size, there is no suggestion.
+- **The suggestion disappears** as soon as the searched place has left the frame.
+- **One sentence below the selection** states the number of fields and sheets, also for “Eigene” (custom). It replaces “füllt ein A3-Blatt” (fills an A3 sheet).
+- **The overview map shows about 2.500 km in width,** but at least three times the frame, from `countries-110m`.
+- **It starts collapsed below a window height of 800 pixels.**
+- **The glue edge between sheets stacked one above the other is set upright** in the left sheet margin, because there is no room for a horizontal line there.
+- **The command search knows “Neuer Plan A2 hoch” (new plan A2 portrait) and so on,** but shows these entries only when searching.
+- **The Germany example** has 31 km per field, so that the whole country is in the frame.
 
-## Druckerei-PDF
+## Print shop PDF
 
-Umsetzung am 24.12.2026 nach freigegebenem Plan.
+Implemented on 24.12.2026 according to an approved plan.
 
-- **Seite im Endformat plus Beschnitt,** `TrimBox` und `BleedBox`, außen nur weißes Papier, keine Schnittmarken. Vorgabe 3 mm, 0 bis 20 mm.
-- **Feste CMYK-Werte für gestrichenes Papier,** keine Umrechnung. Schrift und graue Linien sind reines Schwarz ohne Buntfarben.
-- **Koordinaten in 2,12 mm (6 pt).** „AA46“ und „BW46“ passen ins Feld, auch neben Fluss und Grenze.
-- **Die PDFs zum Selbstdrucken bleiben in RGB und unverändert.**
-- **Kein PDF/X versprochen.**
+- **Page in trim size plus bleed,** `TrimBox` and `BleedBox`, only white paper outside, no cut marks. Default 3 mm, 0 to 20 mm.
+- **Fixed CMYK values for coated paper,** no conversion. Text and grey lines are pure black without chromatic colours.
+- **Coordinates in 2,12 mm (6 pt).** “AA46” and “BW46” fit into the field, also next to river and border.
+- **The PDFs for printing yourself stay in RGB and unchanged.**
+- **No promise of PDF/X.**
 
-### Selbst entschieden
+### Decided independently
 
-- **Eigener Knopf „Beiblatt speichern“** statt zwei Dateien auf einen Klick, die ein Browser still verschlucken kann.
-- **Das Beiblatt für die Druckerei** ist A4 mit demselben Beschnitt wie die Karte, ebenfalls in CMYK.
-- **Die gestrichelte Linie der Vorschau ist die Schnittkante;** außen davon liegt der Beschnitt.
-- **Die Dateien heißen** „Titel Druckerei A2.pdf“ und „Titel Druckerei Beiblatt.pdf“, damit sie nicht mit dem PDF zum Selbstdrucken verwechselt werden.
-- **Das Beschnittfeld erscheint nur,** wenn die Druckerei gewählt ist.
-- **Verkleinerte Fassungen zum Selbstdrucken bleiben alle im Dialog,** auch A4 verkleinert bei großen Plänen.
-- **PNG und SVG bleiben in Bildschirmfarben,** auch wenn die Druckerei gewählt ist.
+- **A separate “Beiblatt speichern” (save supplement sheet) button** instead of two files on one click, which a browser may silently swallow.
+- **The supplement sheet for the print shop** is A4 with the same bleed as the map, also in CMYK.
+- **The dashed line of the preview is the trim edge;** the bleed lies outside it.
+- **The files are called** “Titel Druckerei A2.pdf” (title, print shop, A2) and “Titel Druckerei Beiblatt.pdf” (title, print shop, supplement sheet), so that they are not confused with the PDF for printing yourself.
+- **The bleed input appears only** when the print shop is selected.
+- **Scaled-down versions for printing yourself all stay in the dialog,** including scaled-down A4 for large plans.
+- **PNG and SVG stay in screen colours,** even when the print shop is selected.
 
-## Würfel im Kern
+## Dice in the core
 
-Umsetzung am 24.12.2026 nach freigegebenem Plan.
+Implemented on 24.12.2026 according to an approved plan.
 
-- **Die Würfel gehören zum Plan,** nicht zu den Einstellungen des Generators, weil auch gezeichnete Pläne welche haben. Vorgabe sind zwei W6.
-- **Jeder Würfel liefert eine Stelle,** nie die Summe. Der kleinere zählt vorn, so entstehen wenige große Gegenden.
-- **Format 5 nur bei anderen Würfeln,** alle anderen Pläne werden unverändert gespeichert.
-- **Freie Nummern sind ein Hinweis,** ein Fehler bleibt es nur ohne jede Nummer.
-- **Bis zu N/9 Städte bekommen zwei Nummern,** die feste Grenze von vier entfällt. Höchstens drei je Ort.
-- **Sonderziele bleiben sechs.**
+- **The dice belong to the plan,** not to the generator's settings, because drawn plans have them, too. The default is two d6.
+- **Each die gives one digit,** never the sum. The smaller one counts first, which creates a few large regions.
+- **Format 5 only with other dice,** all other plans are saved unchanged.
+- **Free numbers are a hint,** it remains an error only without any number.
+- **Up to N/9 cities get two numbers,** the fixed limit of four is dropped. At most three per place.
+- **There are still six special destinations.**
 
-### Selbst entschieden
+### Decided independently
 
-- **Die Datei nennt bei drei Würfeln alle drei,** etwa `[4, 6, 6]`. Der Plan sah für den halbierenden Würfel eine 2 vor; dann wäre nach dem Öffnen nicht mehr bekannt, womit gespielt wird.
-- **Reichen die Nummern beim Neuverteilen nicht,** geben zuerst Städte ihre zusätzlichen ab, ehe ein Ort leer ausgeht.
-- **„Behalten“ ist nur vorgeschlagen, wenn es alle Nummern der alten Würfel weiter gibt,** auch wenn der Plan die wegfallenden gar nicht nutzt. Ohne vergebene Nummern ist es immer vorgeschlagen.
-- **Stand die gewünschte Zahl auf der Obergrenze,** wandert sie beim Würfelwechsel mit.
-- **Dreistellige Nummern einer Stadt stehen untereinander** in 3,4 mm, bei drei nicht aufeinanderfolgenden in 2,5 mm.
-- **Das Beiblatt trennt keine Gegend auf zwei Spalten.** Bis 36 Nummern hat es zwei Spalten wie bisher.
+- **With three dice, the file names all three,** for example `[4, 6, 6]`. The plan provided for a 2 for the halving die; then, after opening, it would no longer be known what is being played with.
+- **If the numbers are not enough when redistributing,** cities give up their additional ones first, before a place gets none.
+- **“Behalten” (keep) is only suggested if all numbers of the old dice still exist,** even if the plan does not use the dropped ones at all. Without assigned numbers, it is always suggested.
+- **If the requested count was at the upper limit,** it moves along when the dice change.
+- **A city's three-digit numbers are stacked** in 3,4 mm, and in 2,5 mm for three that are not consecutive.
+- **The supplement sheet does not split a region across two columns.** Up to 36 numbers, it has two columns as before.
 
-## Würfel-Panel
+## Dice panel
 
-Umsetzung am 24.12.2026 nach freigegebenem Plan.
+Implemented on 24.12.2026 according to an approved plan.
 
-- **Ein Panel für Kartenmodus und Editor.** „Nummern im Plan“ gibt es nur im Editor und nur mit vergebenen Ortsnummern.
-- **Die Einschätzung zum Format sperrt nichts.** Ab 15 Feldern je Nummer „passt gut“, 10 bis 15 „wird eng“, darunter „zu viele“.
-- **Wer nichts ändert, erzeugt keinen Schritt** zum Rückgängigmachen.
+- **One panel for map mode and editor.** “Nummern im Plan” (numbers in the plan) exists only in the editor and only with assigned place numbers.
+- **The assessment for the format does not block anything.** From 15 fields per number “passt gut” (fits well), 10 to 15 “wird eng” (gets tight), below that “zu viele” (too many).
+- **If you change nothing, no undo step is created.**
 
-### Selbst entschieden
+### Decided independently
 
-- **Die Lesehilfe ist die des Beiblatts,** etwa „Der W6 zählt vorn.“, danach der Beispielwurf.
-- **Der Beispielwurf ist je Würfelsatz fest** und zeigt die Sonderfälle: die 10 als 0, die obere Hälfte des halbierenden Würfels.
-- **Während des Rechnens steht „höchstens N“,** erst danach „vergeben von möglich“.
-- **Die Zeile „Würfel“ steht in der Ortsliste immer,** auch bei leeren Plänen. Die Befehlssuche kennt sie nicht.
-- **„Behalten“ bleibt bei einem Wechsel zwischen zwei- und dreistellig sichtbar,** ist aber gesperrt und nennt den Grund.
+- **The reading aid is that of the supplement sheet,** for example “Der W6 zählt vorn.” (the d6 counts first), followed by the example roll.
+- **The example roll is fixed per dice set** and shows the special cases: the 10 as 0, the upper half of the halving die.
+- **During computation it says “höchstens N” (at most N),** only afterwards “vergeben von möglich” (assigned of possible).
+- **The “Würfel” (dice) row is always in the list of places,** also for empty plans. The command search does not know it.
+- **“Behalten” stays visible when switching between two and three digits,** but is disabled and states the reason.
