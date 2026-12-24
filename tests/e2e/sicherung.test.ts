@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import type { BrowserContext, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import { startApp, type App } from './helper.ts';
+import { PATIENCE, startApp, type App } from './helper.ts';
 import { clickField, FIXTURE, fileMenu, newPlan, savedPlan } from './map.ts';
 
 let app: App;
@@ -24,7 +24,7 @@ afterEach(async () => {
 
 async function openApp(): Promise<Page> {
   const page = await context.newPage();
-  page.setDefaultTimeout(6_000);
+  page.setDefaultTimeout(PATIENCE);
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(app.url);
