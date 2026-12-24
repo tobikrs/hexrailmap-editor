@@ -4,7 +4,13 @@
   import { HEX_MM } from '../core/hex.ts';
   import type { Sheet } from '../render/shapes.ts';
   import { shapesToSvg } from '../render/svg.ts';
-  import { buildPages, layoutPages, pageCount, type Paper } from '../render/tiling.ts';
+  import {
+    buildPages,
+    layoutPages,
+    pageCount,
+    singleSheetBeyondA3,
+    type Paper,
+  } from '../render/tiling.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
   import { exportPdf, exportPng, exportSvg } from './export.ts';
@@ -19,13 +25,17 @@
   const broken = brokenFerries(plan).length;
   const mm = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
-  const variants = (['A3', 'A4'] as Paper[]).flatMap((paper) =>
+  const poster = singleSheetBeyondA3(plan);
+  const home = (['A3', 'A4'] as Paper[]).flatMap((paper) =>
     [false, true]
       .map((fit) => ({ id: `${paper}${fit ? '-klein' : ''}`, paper, fit, layout: layoutPages(plan, { paper, fit }) }))
       // „Verkleinert“ nur anbieten, wenn es etwas ändert.
       .filter(({ fit, layout }) => !fit || layout.scale < 1),
   );
-  const large = pageCount(variants[0]!.layout) > 1;
+  const variants = poster
+    ? [{ id: poster as string, paper: poster as Paper, fit: false, layout: layoutPages(plan, { paper: poster, fit: false }) }, ...home]
+    : home;
+  const large = pageCount(home[0]!.layout) > 1;
 
   let choice = $state(variants[0]!.id);
   let inkSaving = $state(false);
@@ -132,7 +142,11 @@
         </label>
       </fieldset>
       {#if large}
-        <p class="note">Der Plan ist größer als ein A3-Blatt und wird deshalb aufgeteilt oder verkleinert.</p>
+        <p class="note">
+          {poster
+            ? `Der Plan ist größer als A3. ${poster} ist ein Bogen für die Druckerei, A3 und A4 druckst du selbst.`
+            : 'Der Plan ist größer als ein A3-Blatt und wird deshalb aufgeteilt oder verkleinert.'}
+        </p>
       {/if}
       {#if broken}
         <p class="alert warning">

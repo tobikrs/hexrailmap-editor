@@ -95,6 +95,16 @@ export function layoutPages(plan: Plan, { paper, fit }: PrintOptions): PageLayou
   return candidates.reduce((best, next) => (next.scale > best.scale + EPSILON ? next : best));
 }
 
+/**
+ * For a plan too big for one A3 sheet: the smallest paper that holds it as one sheet in original
+ * size, `null` if it fits A3 or nothing is big enough.
+ */
+export function singleSheetBeyondA3(plan: Plan): 'A2' | 'A1' | null {
+  const fits = (paper: Paper) => pageCount(layoutPages(plan, { paper, fit: false })) === 1;
+  if (fits('A3')) return null;
+  return (['A2', 'A1'] as const).find(fits) ?? null;
+}
+
 /** Größter Maßstab, bei dem Karte und Streifen in die Fläche passen (Bisektion). */
 function largestScale(plan: Plan, width: number, height: number): number {
   let [low, high] = [0, 1];

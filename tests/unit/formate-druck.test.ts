@@ -14,6 +14,7 @@ import {
   layoutPages,
   pageCount,
   PAPER_SIZES,
+  singleSheetBeyondA3,
   tiles,
   type Paper,
   type PrintOptions,
@@ -183,4 +184,11 @@ test('sheets glued below each other name the page that goes on top', () => {
     expect(texts(i)).toContain(`Klebekante für Seite ${i + 1 + layout.columns}`);
   }
   expect(texts(pages.length - 1).some((t) => t.startsWith('Klebekante'))).toBe(false);
+});
+
+test('offers the smallest sheet beyond A3 only where one is needed and big enough', () => {
+  const offered = FORMATS.map((f) => singleSheetBeyondA3(createPlan(f.cols, f.rows)));
+  expect(offered).toEqual([null, null, 'A2', 'A2', 'A1', 'A1']);
+  expect(singleSheetBeyondA3(createPlan(50, 36))).toBe('A1');
+  expect(singleSheetBeyondA3(createPlan(120, 80))).toBeNull();
 });
