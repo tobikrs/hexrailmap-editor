@@ -1,4 +1,4 @@
 import { describe } from 'vitest';
 import { testCoast } from './coast-measure.ts';
 
-describe('Küste bei 38 km je Feld', () => testCoast(38, 18));
+describe('coast at 38 km per field', () => testCoast(38, 18));

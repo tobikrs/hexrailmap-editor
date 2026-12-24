@@ -1,7 +1,7 @@
 /**
- * Misst die Küstenregel in Europa: getrennte Teile je Landmasse, verschmolzene Landmassen, fehlende
- * Länder, Abweichung der Landfläche je Land und bekannte Wege über Land. Je Maßstab eine Testdatei,
- * damit sie nebeneinander laufen.
+ * Measures the coast rule in Europe: separate parts per landmass, merged landmasses, missing countries,
+ * deviation of the land area per country and known ways over land. One test file per scale, so that they run
+ * side by side.
  */
 import { expect, test } from 'vitest';
 import { allLands } from '../../scripts/vorschau-daten.ts';
@@ -20,10 +20,10 @@ interface Region {
 type LonLat = readonly [lon: number, lat: number];
 
 const EUROPE: Region = { west: -25, east: 45, south: 34, north: 71.5 };
-/** Kleinere Länder springen schon mit einem Feld um mehr als 15 %. */
+/** Smaller countries jump by more than 15 % with just one field. */
 const LEAST = 5;
 
-/** Wege über Land, die es geben muss oder nicht geben darf: Name, verbunden, Start, Ziel, Umkreis in Grad. */
+/** Ways over land that must or must not exist: name, connected, start, destination, radius in degrees. */
 const WAYS: readonly (readonly [name: string, joined: boolean, from: LonLat, to: LonLat, around: Region])[] = [
   ['Jütland–Deutschland', true, [9.0, 55.3], [9.9, 52.5], { west: 6, east: 11.6, south: 51.5, north: 58 }],
   ['Kalabrien–Mittelitalien', true, [16.4, 39.3], [13.5, 41.9], { west: 11, east: 19, south: 37.5, north: 43 }],
@@ -32,7 +32,7 @@ const WAYS: readonly (readonly [name: string, joined: boolean, from: LonLat, to:
   ['Öresund', false, [12.1, 55.5], [14.0, 56.0], { west: 6, east: 16, south: 53.5, north: 59 }],
   ['Messina', false, [14.3, 37.5], [16.35, 39.0], { west: 11, east: 19, south: 36, north: 42 }],
   ['Gibraltar', false, [-5.0, 37.3], [-5.0, 34.0], { west: -10, east: 4, south: 32, north: 41 }],
-  // Der Bosporus trennt nur, solange er die Türkei nicht zerschneidet; hier bleibt sie ganz.
+  // The Bosporus only separates as long as it does not cut up Turkey; here it stays whole.
   ['Bosporus', true, [28.0, 41.2], [30.5, 40.7], { west: 25, east: 33, south: 38, north: 43 }],
 ];
 
@@ -50,7 +50,9 @@ function measureCoast(lattice: Lattice, map: CoastMap, region: Region) {
   const land = new Map<string, Field>();
   const real = new Map<number, number>();
   const plan = new Map<number, number>();
-  /** Größter Anteil je Land in einem Feld; vorhanden ist es, wenn ein Feld mit mindestens dem halben Land ist. */
+  /**
+   * Largest share per country in a field; it is present if there is a field with at least half the country.
+   */
   const most = new Map<number, number>();
   const present = new Set<number>();
   for (const { col, row } of fields) {
@@ -72,7 +74,7 @@ function measureCoast(lattice: Lattice, map: CoastMap, region: Region) {
     return `${lat.toFixed(1)}/${lon.toFixed(1)}`;
   };
 
-  // Teile je Landmasse: Felder verbunden, wenn sie nicht an einer Meerenge aneinanderstoßen.
+  // Parts per landmass: fields are connected if they do not touch at a strait.
   const seen = new Set<string>();
   const parts = new Map<number, { size: number; at: string; edge: boolean }[]>();
   const merged: string[] = [];
@@ -100,7 +102,7 @@ function measureCoast(lattice: Lattice, map: CoastMap, region: Region) {
     const largest = all.masses[mass]?.areas.reduce((p, q) => (all.areas[q]!.size > all.areas[p]!.size ? q : p));
     return largest === undefined ? '?' : all.countries[all.areas[largest]!.country]!.name;
   };
-  // Teile, die den Rand der Gegend berühren, können dahinter zusammenhängen.
+  // Parts that touch the edge of the region may be connected beyond it.
   const broken = [...parts].flatMap(([mass, list]) => {
     const inner = list.filter((p) => !p.edge);
     const count = inner.length + (inner.length < list.length ? 1 : 0);
@@ -118,12 +120,12 @@ function measureCoast(lattice: Lattice, map: CoastMap, region: Region) {
   };
 }
 
-/** Ob ein Weg über Land führt; `null`, wenn eine Seite kein Feld hat. */
+/** Whether a way leads over land; `null` if one side has no field. */
 function onFoot(lattice: Lattice, map: CoastMap, from: LonLat, to: LonLat, around: Region): boolean | null {
   const a = fieldAtPlace(lattice, [around.west, around.north]);
   const b = fieldAtPlace(lattice, [around.east, around.south]);
   const inside = ({ col, row }: Field) => col >= a.col - 1 && col <= b.col + 1 && row >= a.row - 1 && row <= b.row + 1;
-  /** Feld am Ort oder das nächste daneben, das für dieselbe Landmasse steht. */
+  /** Field at the place, or the next one beside it, that stands for the same landmass. */
   const landAt = (p: LonLat) => {
     const w = lonLatToWorld(...p);
     const [own, mass] = [fieldAtPlace(lattice, p), massAt(allLands(), w.x, w.y)];
@@ -145,18 +147,18 @@ function onFoot(lattice: Lattice, map: CoastMap, from: LonLat, to: LonLat, aroun
   return false;
 }
 
-/** Alle Prüfungen für einen Maßstab. `merged`: So viele Stellen mit verschmolzener Küste sind abgenommen. */
+/** All checks for one scale. `merged`: this many spots with merged coast are accepted. */
 export function testCoast(km: number, merged: number): void {
   const lattice = latticeAt(stepFor(km));
   const map = newMap(lattice);
 
-  test('Europa: nichts zerteilt, kein Land fehlt, Flächen stimmen', () => {
+  test('Europe: nothing split, no country missing, areas are right', () => {
     const found = measureCoast(lattice, map, EUROPE);
     expect(found.broken).toEqual([]);
     expect(found.missing).toEqual([]);
     expect(found.merged.length).toBeLessThanOrEqual(merged);
     expect(found.area.length).toBeGreaterThan(3);
-    // Ein Feld mehr oder weniger ist bei kleinen Ländern nicht zu vermeiden.
+    // One field more or less cannot be avoided with small countries.
     const wrong = found.area.filter((a) => Math.round(100 * Math.abs(a.off)) > 15 && Math.abs(a.off) * a.fields > 1.5);
     expect(wrong).toEqual([]);
   });
@@ -167,7 +169,7 @@ export function testCoast(km: number, merged: number): void {
     else expect(found).not.toBe(true);
   });
 
-  test('ein Ausschnitt, von einer anderen Ecke her gerechnet, ist gleich', () => {
+  test('an excerpt computed from another corner is the same', () => {
     const other = newMap(lattice);
     const start = fieldAtPlace(lattice, [4, 58]);
     const different: string[] = [];

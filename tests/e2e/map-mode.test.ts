@@ -1,4 +1,4 @@
-/** Der Kartenmodus im Ablauf: öffnen, suchen, übernehmen, zurücknehmen, wieder öffnen. */
+/** Map mode in the course of use: open, search, apply, undo, open again. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { serializePlan } from '../../src/core/file.ts';
 import { createPlan } from '../../src/core/plan.ts';
@@ -6,7 +6,7 @@ import { expectSamePlace, mapMode, region, startMapApp, unexpected, type MapApp 
 import { clickField, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 
-// Jeder Schritt wartet auf einen berechneten Plan; ohne Grafikkarte und neben anderen Tests dauert das.
+// Every step waits for a computed plan; without a graphics card and beside other tests that takes a while.
 vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
@@ -20,11 +20,11 @@ afterAll(async () => {
   await app?.close();
 });
 
-test('Von der Startansicht: öffnen und abbrechen', async () => {
+test('from the start view: open and cancel', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
-  // Ohne Plan mit Kartenbezug beginnt es über Deutschland.
+  // Without a plan with a map reference it starts over Germany.
   const germany = await shown();
   expect(germany.geo.lat).toBeCloseTo(51.2, 0);
   expect(germany.geo.lon).toBeCloseTo(10.3, 0);
@@ -33,7 +33,7 @@ test('Von der Startansicht: öffnen und abbrechen', async () => {
   await page.getByRole('heading', { name: /Welche Landschaft/ }).waitFor();
 });
 
-test('Ort suchen und übernehmen', async () => {
+test('search a place and apply', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
@@ -50,7 +50,7 @@ test('Ort suchen und übernehmen', async () => {
   expect(there.geo.metersPerField).toBeGreaterThan(4000);
   expect(there.geo.metersPerField).toBeLessThan(9000);
 
-  // Unten steht nur die kurze Angabe; die vollständige Liste öffnet sich auf Klick.
+  // At the bottom is only the short credit; the complete list opens on click.
   const sources = page.getByTestId('quellen');
   await page.getByText('OpenFreeMap © OpenMapTiles Data from OpenStreetMap ·').waitFor();
   expect(await sources.isVisible()).toBe(false);
@@ -77,7 +77,7 @@ test('Ort suchen und übernehmen', async () => {
   expect(plan.sources!.join()).toContain('Höhen: Mapzen/Tilezen');
 });
 
-test('Rückgängig und wiederholen in einem Schritt, wieder öffnen deckungsgleich', async () => {
+test('undo and redo in one step, open again congruently', async () => {
   const { page } = app;
   const plan = await savedPlan(page);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
@@ -98,7 +98,7 @@ test('Rückgängig und wiederholen in einem Schritt, wieder öffnen deckungsglei
   expect(again.title).toBe('Ostfriesland');
 });
 
-test('Vor dem Ersetzen eines bearbeiteten Plans kommt ein Hinweis', async () => {
+test('a note appears before an edited plan is replaced', async () => {
   const { page } = app;
   await page.keyboard.press('3');
   await clickField(page, 10, 10);
@@ -120,9 +120,9 @@ test('Vor dem Ersetzen eines bearbeiteten Plans kommt ein Hinweis', async () => 
 test.each([
   ['quer', 32, 24],
   ['hoch', 22, 34],
-])('Ein vorhandener Plan öffnet deckungsgleich: %s', async (name, cols, rows) => {
+])('an existing plan opens congruently: %s', async (name, cols, rows) => {
   const { page } = app;
-  // Krummer Maßstab, wie ihn Pläne aus früheren Versionen haben.
+  // An odd scale, as plans from earlier versions have it.
   const geo = { lat: 53.6123, lon: 8.0457, metersPerField: 6123 };
   await page.getByTestId('datei').setInputFiles({
     name: `${name}.json`,
@@ -134,7 +134,7 @@ test.each([
   await open();
   const opened = await shown();
   expectSamePlace(opened.geo, geo);
-  // Der Plan beginnt genau im ersten Feld seines eigenen Gitters.
+  // The plan starts exactly in the first field of its own grid.
   expect([opened.col, opened.row]).toEqual([0, 0]);
   await app.screenshot(`kartenmodus-${name}`);
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();

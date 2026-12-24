@@ -16,7 +16,7 @@ beforeEach(() => newPlan(app.page));
 
 const press = (key: string) => app.page.keyboard.press(key);
 
-test('Gelände malen, füllen und rückgängig: ein Strich ist ein Schritt', async () => {
+test('paint terrain, fill and undo: one stroke is one step', async () => {
   const { page } = app;
   await press('3');
   await dragMap(page, [fieldCenter(1, 2), fieldCenter(7, 2)]);
@@ -35,7 +35,7 @@ test('Gelände malen, füllen und rückgängig: ein Strich ist ein Schritt', asy
   expect(terrainOf(plan, '4,2')).toBe('sea');
 });
 
-test('Fluss entlang der Kanten ziehen, Kante umschalten, löschen', async () => {
+test('drag a river along the edges, toggle an edge, delete', async () => {
   const { page } = app;
   await press('r');
   const corners = fieldVertices(5, 4);
@@ -51,7 +51,7 @@ test('Fluss entlang der Kanten ziehen, Kante umschalten, löschen', async () => 
   expect((await savedPlan(page)).rivers.size).toBe(0);
 });
 
-test('Ort setzen, benennen, verschieben, umnummerieren', async () => {
+test('place, name, move and renumber a place', async () => {
   const { page } = app;
   await press('o');
   await clickField(page, 3, 3);
@@ -71,7 +71,7 @@ test('Ort setzen, benennen, verschieben, umnummerieren', async () => {
   expect((await savedPlan(page)).places).toHaveLength(1);
 });
 
-test('Stadtpunkt setzen, benennen und zum Ort machen', async () => {
+test('place and name a town dot and turn it into a place', async () => {
   const { page } = app;
   await press('p');
   await clickField(page, 4, 4);
@@ -86,7 +86,7 @@ test('Stadtpunkt setzen, benennen und zum Ort machen', async () => {
   expect((await savedPlan(page)).places).toMatchObject([{ kind: 'town', name: 'Celle', numbers: [11] }]);
 });
 
-test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () => {
+test('assign several numbers, take over, remove, undo', async () => {
   const { page } = app;
   await press('o');
   await clickField(page, 3, 3);
@@ -118,7 +118,7 @@ test('Mehrere Nummern vergeben, übernehmen, entfernen, rückgängig', async () 
   expect(await numbers()).toEqual([[11], [12, 13]]);
 });
 
-test('Fähre anlegen, Hafen erscheint, Hinweis ohne Wasserverbindung', async () => {
+test('create a ferry, a harbour appears, note without a water connection', async () => {
   const { page } = app;
   await press('b');
   await press('3');
@@ -140,7 +140,7 @@ test('Fähre anlegen, Hafen erscheint, Hinweis ohne Wasserverbindung', async () 
   expect(plan.harbours).toEqual([]);
 });
 
-test('Grenze ziehen, Kante umschalten, mit Umschalt und Radierer löschen, rückgängig', async () => {
+test('draw a border, toggle an edge, delete with shift and eraser, undo', async () => {
   const { page } = app;
   const edges = async () => [...(await savedPlan(page)).borders].sort();
   const sides = (...directions: number[]) => directions.map((d) => fieldEdge(5, 4, d)).sort();
@@ -150,7 +150,7 @@ test('Grenze ziehen, Kante umschalten, mit Umschalt und Radierer löschen, rück
   expect(await edges()).toEqual(sides(0, 1, 2));
   await app.screenshot('grenze');
 
-  // Klick auf eine Kante schaltet um, ein Zug mit Umschalt löscht.
+  // A click on an edge toggles, a drag with shift deletes.
   const mid = { x: fieldCenter(5, 4).x + 6, y: fieldCenter(5, 4).y };
   await clickMap(page, mid);
   expect(await edges()).toEqual(sides(0, 2));
@@ -163,7 +163,7 @@ test('Grenze ziehen, Kante umschalten, mit Umschalt und Radierer löschen, rück
   await press('Control+z');
   expect(await edges()).toEqual(sides(0, 1, 2));
 
-  // Auf derselben Kante wie ein Fluss: Ein Radierzug nimmt nur den Fluss.
+  // On the same edge as a river: an eraser drag takes only the river.
   await press('r');
   await clickMap(page, mid);
   await press('e');
@@ -172,15 +172,15 @@ test('Grenze ziehen, Kante umschalten, mit Umschalt und Radierer löschen, rück
   expect(await edges()).toEqual(sides(0, 1, 2));
   await clickMap(page, mid);
   expect(await edges()).toEqual(sides(0, 2));
-  // Jeder Zug und jeder Klick ist ein Schritt: gezogen, zweimal umgeschaltet, Fluss, zweimal radiert.
+  // Every drag and every click is one step: dragged, toggled twice, river, erased twice.
   for (let i = 0; i < 6; i++) await press('Control+z');
   expect(await edges()).toEqual([]);
 });
 
-test('Grenze auch auf dem Kartenrand, nicht am Wasser', async () => {
+test('border on the map rim too, not on water', async () => {
   const { page } = app;
   await press('l');
-  // Die linke Kante von Feld A2 liegt zwischen Plan und Rand, seine Zeile ist eingerückt.
+  // The left edge of field A2 lies between plan and rim, its row is indented.
   const outline = fieldEdge(0, 1, 4);
   const at = { x: fieldCenter(0, 1).x - 6, y: fieldCenter(0, 1).y };
   await clickMap(page, at);

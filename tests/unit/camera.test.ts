@@ -1,4 +1,4 @@
-/** Kamera des Kartenmodus: Schieben, Zoom, Einrücken und Umrechnung. */
+/** Camera of map mode: panning, zoom, snapping and conversion. */
 import { describe, expect, test } from 'vitest';
 import { boardSize, fieldCenter, HEX_MM, type Field, type Point } from '../../src/core/hex.ts';
 import { blockRect, cornerFor, fieldUnder, frameAt, latticeAt, latticeOfPlan, middleOf, stepFor } from '../../src/geo/live/grid.ts';
@@ -26,7 +26,7 @@ function open(start: Excerpt = HAMBURG, [cols, rows]: readonly [number, number] 
   return { camera, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 } };
 }
 
-/** Lässt Bilder laufen, bis die Karte steht, und gibt die Zeit zurück. */
+/** Lets frames run until the map stands still, and returns the time. */
 function settle(camera: MapCamera, from: number, frame = 16, onFrame: () => void = () => {}): number {
   let now = from;
   while (camera.moving) {
@@ -38,7 +38,7 @@ function settle(camera: MapCamera, from: number, frame = 16, onFrame: () => void
   return now;
 }
 
-/** Der Rahmen umfasst genau den Ausschnitt. */
+/** The frame encloses exactly the excerpt. */
 function expectAtRest(camera: MapCamera, cols: number, rows: number, box = boxOf(cols, rows)): void {
   expect(camera.moving).toBe(false);
   const placed = camera.planPlacement(camera.excerpt);
@@ -59,8 +59,8 @@ const fieldsBetween = (camera: MapCamera, a: Point, b: Point): number =>
 const mouse = (deltaY: number, more = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, wheelDeltaY: -1.2 * deltaY, ctrlKey: false, metaKey: false, shiftKey: false, ...more });
 const touchpad = (deltaX: number, deltaY: number, more = {}) => ({ ...mouse(deltaY, more), deltaX, wheelDeltaY: -3 * deltaY });
 
-describe('Rahmen', () => {
-  test.each([LANDSCAPE, PORTRAIT])('%i × %i Felder liegen mittig und so groß wie möglich zwischen den Leisten', (cols, rows) => {
+describe('frame', () => {
+  test.each([LANDSCAPE, PORTRAIT])('%i × %i fields lie centred and as large as possible between the bars', (cols, rows) => {
     const box = boxOf(cols, rows);
     const size = boardSize(cols, rows);
     expect(box.width / box.height).toBeCloseTo(size.width / size.height, 9);
@@ -69,16 +69,16 @@ describe('Rahmen', () => {
     expect(Math.min(1500 - box.width, 820 - box.height)).toBeCloseTo(0, 9);
   });
 
-  test('schmales Fenster begrenzt die Breite, ein winziges lässt einen Rahmen übrig', () => {
+  test('a narrow window limits the width, a tiny one leaves a frame', () => {
     expect(boxOf(32, 24, { width: 500, height: 1000 }).width).toBeCloseTo(400, 9);
     expect(boxOf(32, 24, { width: 50, height: 50 }).width).toBeGreaterThan(0);
   });
 });
 
-describe('Vorhandener Plan', () => {
+describe('existing plan', () => {
   const lattice = latticeAt(STEP);
   for (const [cols, rows] of [LANDSCAPE, PORTRAIT]) {
-    test.each([HAMBURG.corner.row, HAMBURG.corner.row + 1])(`${cols} × ${rows} öffnet ab Reihe %i deckungsgleich auf der Zoomstufe`, (row) => {
+    test.each([HAMBURG.corner.row, HAMBURG.corner.row + 1])(`${cols} × ${rows} opens congruently on the zoom level from row %i`, (row) => {
       const corner = { col: HAMBURG.corner.col, row };
       const frame = frameAt(lattice, corner, cols, rows);
       const start = excerptOfFrame(frame);
@@ -94,7 +94,7 @@ describe('Vorhandener Plan', () => {
     });
   }
 
-  test('krummer Maßstab bekommt sein eigenes Gitter und bleibt stehen', () => {
+  test('an odd scale gets a grid of its own and stays', () => {
     const start = excerptOfFrame(CROOKED);
     expect(start).toEqual({ lattice: latticeOfPlan(CROOKED), corner: { col: 0, row: 0 } });
     const { camera } = open(start, PORTRAIT);
@@ -105,12 +105,12 @@ describe('Vorhandener Plan', () => {
     expectSameFrame(frameAt(start.lattice, start.corner, 22, 34), CROOKED);
   });
 
-  test('passender Maßstab neben dem Raster zählt nicht als Zoomstufe', () => {
+  test('a fitting scale off the grid does not count as a zoom level', () => {
     const frame = frameAt(lattice, HAMBURG.corner, 32, 24);
     expect(excerptOfFrame({ ...frame, lon: frame.lon + 0.01 }).corner).toEqual({ col: 0, row: 0 });
   });
 
-  test('sein Maßstab ersetzt die nächstliegende Zoomstufe', () => {
+  test('its scale replaces the nearest zoom level', () => {
     const { camera } = open(excerptOfFrame(CROOKED), PORTRAIT);
     const own = stepFor(nominalKm(camera.lattice.worldPerMm));
     camera.zoom(1, null, 0);
@@ -124,7 +124,7 @@ describe('Vorhandener Plan', () => {
     expect(camera.excerpt).toEqual(excerptOfFrame(CROOKED));
   });
 
-  test('außerhalb der Grenzen kommt sein Maßstab zur Leiter dazu', () => {
+  test('outside the limits its scale is added to the ladder', () => {
     const { camera } = open(excerptOfFrame({ ...CROOKED, metersPerField: 40 }), PORTRAIT);
     camera.zoom(-1, null, 0);
     const now = settle(camera, 0);
@@ -134,7 +134,7 @@ describe('Vorhandener Plan', () => {
     expect(camera.excerpt.corner).toEqual({ col: 0, row: 0 });
   });
 
-  test('ragt er über 85° hinaus, bleibt er trotzdem stehen', () => {
+  test('if it protrudes beyond 85°, it stays nevertheless', () => {
     const { camera } = open(excerptOfFrame({ lat: 84.9, lon: 0, metersPerField: 5000, cols: 32, rows: 24 }));
     const { view, excerpt } = camera;
     camera.dragStart({ x: 0, y: 0 }, 0);
@@ -146,8 +146,8 @@ describe('Vorhandener Plan', () => {
   });
 });
 
-describe('Ziehen', () => {
-  test('verschiebt die Karte 1:1 und rückt mit gehaltener Taste nicht ein', () => {
+describe('dragging', () => {
+  test('moves the map 1:1 and does not snap while the button is held', () => {
     const { camera } = open();
     const world = camera.toWorld({ x: 700, y: 400 });
     camera.dragStart({ x: 700, y: 400 }, 0);
@@ -162,7 +162,7 @@ describe('Ziehen', () => {
     expect(camera.toScreen(world).x).toBeCloseTo(653, 5);
   });
 
-  test('rückt nach kurzer Ruhe höchstens ein halbes Feld weit ein, ohne Sprung', () => {
+  test('snaps at most half a field after a short rest, without a jump', () => {
     for (const [dx, dy] of [[13, 7], [-31, 22], [205, -118], [8, 90]] as const) {
       const { camera } = open();
       camera.dragStart({ x: 0, y: 0 }, 0);
@@ -178,19 +178,19 @@ describe('Ziehen', () => {
         last = camera.view;
       });
       expectAtRest(camera, ...LANDSCAPE);
-      // Ecken eines Felds liegen 0,58 Feldbreiten von der Mitte entfernt.
+      // Vertices of a field are 0.58 field widths from the centre.
       expect(fieldsBetween(camera, camera.view, view)).toBeLessThan(0.578);
     }
   });
 
-  /** Wirft die Karte mit einem Bildpunkt je Millisekunde nach links. */
+  /** Throws the map to the left at one pixel per millisecond. */
   function toss(camera: MapCamera): void {
     camera.dragStart({ x: 700, y: 400 }, 0);
     for (let t = 10; t <= 100; t += 10) camera.dragMove({ x: 700 - t, y: 400 }, t);
     camera.dragEnd(105);
   }
 
-  test('Schwung klingt ab, hängt nicht an der Bildrate und endet eingerückt', () => {
+  test('momentum dies down, does not depend on the frame rate and ends snapped in', () => {
     const ways = [4, 16, 50].map((frame) => {
       const { camera } = open();
       toss(camera);
@@ -212,7 +212,7 @@ describe('Ziehen', () => {
     expect(ways[2]).toBeCloseTo(ways[0]!, 4);
   });
 
-  test('Innehalten vor dem Loslassen wirft nicht', () => {
+  test('pausing before release does not throw', () => {
     const { camera } = open();
     camera.dragStart({ x: 700, y: 400 }, 0);
     for (let t = 10; t <= 100; t += 10) camera.dragMove({ x: 700 - t, y: 400 }, t);
@@ -226,7 +226,7 @@ describe('Ziehen', () => {
     ['Schwung', (camera: MapCamera) => toss(camera)],
     ['Zoom', (camera: MapCamera) => camera.zoom(1, { x: 300, y: 300 }, 105)],
     ['Tastatur', (camera: MapCamera) => camera.pan(6, 0, 105)],
-  ])('Anfassen hält an: %s', (_, move) => {
+  ])('grabbing stops: %s', (_, move) => {
     const { camera } = open();
     move(camera);
     camera.update(150);
@@ -239,7 +239,7 @@ describe('Ziehen', () => {
     expect(fieldsBetween(camera, camera.view, view)).toBeLessThan(0.578);
   });
 
-  test('Klick ohne Bewegung lässt alles stehen', () => {
+  test('a click without movement leaves everything as it is', () => {
     const { camera } = open();
     const { view } = camera;
     camera.dragStart({ x: 500, y: 500 }, 0);
@@ -250,8 +250,8 @@ describe('Ziehen', () => {
   });
 });
 
-describe('Zoom', () => {
-  test('hält den Punkt unter dem Zeiger, auch bei mehreren Rasten und während eines Zugs', () => {
+describe('zoom', () => {
+  test('keeps the point under the pointer, with several notches and during a drag too', () => {
     const { camera } = open();
     const at = { x: 412, y: 733 };
     const world = camera.toWorld(at);
@@ -275,7 +275,7 @@ describe('Zoom', () => {
     expect(camera.lattice.worldPerMm).toBeLessThan(latticeAt(STEP).worldPerMm);
   });
 
-  test('eine Raste, ein Tastendruck und ein Doppelklick sind je eine Stufe', () => {
+  test('a notch, a key press and a double click are one level each', () => {
     const { camera, middle } = open();
     camera.wheel(mouse(-100), middle, 1000);
     let now = settle(camera, 1000);
@@ -283,14 +283,14 @@ describe('Zoom', () => {
     camera.wheel(mouse(200), middle, now);
     now = settle(camera, now);
     expect(camera.lattice).toEqual(latticeAt(STEP - 1));
-    // Schnell hintereinander zählt jede Raste.
+    // In quick succession every notch counts.
     for (let i = 0; i < 3; i++) camera.zoom(1, null, now + 20 * i);
     settle(camera, now + 40);
     expect(camera.lattice).toEqual(latticeAt(STEP + 2));
     expectAtRest(camera, ...LANDSCAPE);
   });
 
-  test('endet an der weitesten und der nächsten Stufe', () => {
+  test('ends at the furthest and the closest level', () => {
     const { camera } = open();
     camera.zoom(-99, null, 0);
     let now = settle(camera, 0);
@@ -302,7 +302,7 @@ describe('Zoom', () => {
     expect(camera.lattice).toEqual(latticeAt(stepFor(0.15)));
   });
 
-  test.each([LANDSCAPE, PORTRAIT])('um die Mitte heraus und zurück führt zum selben Ausschnitt (%i × %i)', (cols, rows) => {
+  test.each([LANDSCAPE, PORTRAIT])('out and back around the centre leads to the same excerpt (%i × %i)', (cols, rows) => {
     const { camera } = open(near(10, 53.5, STEP, [cols, rows]), [cols, rows]);
     camera.dragStart({ x: 0, y: 0 }, 0);
     camera.dragMove({ x: 37, y: -61 }, 10);
@@ -319,14 +319,14 @@ describe('Zoom', () => {
     }
     expect(camera.excerpt).toEqual(excerpt);
     expect(camera.view).toEqual(view);
-    // Auch, wenn es zwischendurch nicht zur Ruhe kommt.
+    // Also if it does not come to rest in between.
     camera.zoom(-1, null, now);
     camera.zoom(1, null, now + 70);
     settle(camera, now + 70);
     expect(camera.excerpt).toEqual(excerpt);
   });
 
-  test('Spreizen zoomt stufenlos um den Zeiger und rastet auf der nächstliegenden Stufe ein', () => {
+  test('pinching zooms continuously about the pointer and settles on the nearest level', () => {
     const { camera } = open();
     const at = { x: 412, y: 733 };
     const world = camera.toWorld(at);
@@ -343,8 +343,8 @@ describe('Zoom', () => {
   });
 });
 
-describe('Rad', () => {
-  test('Wischen verschiebt, Umschalt + Rad verschiebt seitlich', () => {
+describe('wheel', () => {
+  test('swiping pans, shift + wheel pans sideways', () => {
     const { camera, middle } = open();
     const world = camera.toWorld(middle);
     camera.wheel(touchpad(12, 30), middle, 1000);
@@ -356,14 +356,14 @@ describe('Rad', () => {
     expect(camera.view.x).toBeGreaterThan(world.x);
   });
 
-  test('ganze Rasten ohne seitlichen Anteil sind ein Mausrad, 250 ms lang bleibt es dabei', () => {
+  test('whole notches without a sideways part are a mouse wheel, for 250 ms it stays that way', () => {
     const none = { mouse: false, time: -Infinity };
     expect(wheelSource(mouse(-100), 0, none).mouse).toBe(true);
     expect(wheelSource({ deltaX: 0, deltaY: 3, deltaMode: 1 }, 0, none).mouse).toBe(true);
     expect(wheelSource(touchpad(0, 7), 0, none).mouse).toBe(false);
     expect(wheelSource({ ...mouse(-100), deltaX: 2 }, 0, none).mouse).toBe(false);
     expect(wheelSource({ deltaX: 0, deltaY: 100, deltaMode: 0 }, 0, none).mouse).toBe(false);
-    // Trifft das Trackpad mitten im Wischen zufällig 120, verschiebt es weiter.
+    // If the trackpad happens to hit 120 mid-swipe, it keeps panning.
     const swipe = wheelSource(touchpad(0, 7), 1000, none);
     const later = wheelSource(mouse(-100), 1250, swipe);
     expect(later).toEqual({ mouse: false, time: 1250 });
@@ -371,18 +371,18 @@ describe('Rad', () => {
   });
 });
 
-describe('Tastatur und Sprünge', () => {
-  test.each([[1, 0], [-8, 0], [0, 2], [3, -4], [0, 1], [0, -1]])('verschiebt um %i Spalten und %i Reihen', (cols, rows) => {
+describe('keyboard and jumps', () => {
+  test.each([[1, 0], [-8, 0], [0, 2], [3, -4], [0, 1], [0, -1]])('shifts by %i columns and %i rows', (cols, rows) => {
     const { camera } = open();
     const { corner } = camera.excerpt;
     camera.pan(cols, rows, 0);
-    // Es gleitet gleich ans Ziel und muss danach nicht noch einmal einrücken.
+    // It glides straight to the target and must not snap again afterwards.
     expect(settle(camera, 0)).toBeLessThan(240);
     expect(camera.excerpt.corner).toEqual({ col: corner.col + cols, row: corner.row + rows });
     expectAtRest(camera, ...LANDSCAPE);
   });
 
-  test('schnelle Tastendrücke zählen alle, Reihe für Reihe geht es gerade hinunter', () => {
+  test('fast key presses all count, row by row it goes straight down', () => {
     const { camera } = open();
     const { corner } = camera.excerpt;
     for (let i = 0; i < 6; i++) camera.pan(0, 1, i * 30);
@@ -390,7 +390,7 @@ describe('Tastatur und Sprünge', () => {
     expect(camera.excerpt.corner).toEqual({ col: corner.col, row: corner.row + 6 });
   });
 
-  test('springt zu einem Ort auf die passende Stufe und zurück zum Anfang', () => {
+  test('jumps to a place on the fitting level and back to the start', () => {
     const { camera } = open();
     const { excerpt, view } = camera;
     camera.show({ lat: 48.14, lon: 11.58, metersPerField: 1200 }, 0);
@@ -406,7 +406,7 @@ describe('Tastatur und Sprünge', () => {
   });
 });
 
-describe('Grenzen', () => {
+describe('limits', () => {
   const drag = (camera: MapCamera, dx: number, dy: number, now: number): number => {
     camera.dragStart({ x: 0, y: 0 }, now);
     camera.dragMove({ x: dx, y: dy }, now + 10);
@@ -415,7 +415,7 @@ describe('Grenzen', () => {
   };
   const box = boxOf(...LANDSCAPE);
 
-  test.each([1, -1])('Rahmen bleibt in jeder Stufe zwischen 85° Nord und Süd (Richtung %i)', (direction) => {
+  test.each([1, -1])('the frame stays between 85° north and south at every level (direction %i)', (direction) => {
     for (const step of [stepFor(213), stepFor(38), stepFor(0.15)]) {
       const { camera } = open(near(10, 0, step));
       const inside = () => {
@@ -436,7 +436,7 @@ describe('Grenzen', () => {
     }
   });
 
-  test.each([179, -179])('Ost–West geht es ab %i° über die Datumsgrenze weiter', (lon) => {
+  test.each([179, -179])('east–west it continues across the date line from %i°', (lon) => {
     const { camera } = open(near(lon, 0, stepFor(38)));
     const { x, scale } = camera.view;
     settle(camera, drag(camera, -Math.sign(lon) * 900, 0, 0));
@@ -446,11 +446,11 @@ describe('Grenzen', () => {
     expect(frame.lon).toBeGreaterThanOrEqual(-180);
     expect(frame.lon).toBeLessThan(180);
     expect(Math.sign(frame.lon)).toBe(-Math.sign(lon));
-    // Wieder geöffnet liegt der Plan auf denselben Feldern.
+    // Opened again, the plan lies on the same fields.
     expect(excerptOfFrame(frame)).toEqual(camera.excerpt);
   });
 
-  test('genau auf der Datumsgrenze ist die Länge -180', () => {
+  test('exactly on the date line the longitude is -180', () => {
     const size = boardSize(...LANDSCAPE);
     for (const x of [0, 1, 1 - 1e-16, -1e-18]) {
       const worldPerMm = 1e-5;
@@ -462,8 +462,8 @@ describe('Grenzen', () => {
   });
 });
 
-describe('Umrechnung', () => {
-  test.each([0, 1])('Planfelder liegen genau über den Gitterfeldern (Anfangsreihe + %i)', (odd) => {
+describe('conversion', () => {
+  test.each([0, 1])('plan fields lie exactly over the grid fields (first row + %i)', (odd) => {
     const corner: Field = { col: HAMBURG.corner.col, row: HAMBURG.corner.row + odd };
     const { camera } = open({ lattice: HAMBURG.lattice, corner });
     camera.dragStart({ x: 0, y: 0 }, 0);
@@ -479,14 +479,14 @@ describe('Umrechnung', () => {
     }
   });
 
-  test('Bildschirm und Welt gehen ineinander auf', () => {
+  test('screen and world convert into each other', () => {
     const { camera } = open();
     const p = camera.toScreen(camera.toWorld({ x: 123, y: 456 }));
     expect(p.x).toBeCloseTo(123, 5);
     expect(p.y).toBeCloseTo(456, 5);
   });
 
-  test('sichtbare Blöcke decken den ganzen Bildschirm', () => {
+  test('visible blocks cover the whole screen', () => {
     const { camera } = open();
     const { from, to } = camera.visibleBlocks(SCREEN);
     const [a, b] = [camera.toWorld({ x: 0, y: 0 }), camera.toWorld({ x: SCREEN.width, y: SCREEN.height })];
@@ -498,7 +498,7 @@ describe('Umrechnung', () => {
     expect((to.x - from.x + 1) * (to.y - from.y + 1)).toBeLessThan(80);
   });
 
-  test('neue Fenstergröße behält Mitte und Stufe, auch mitten im Zoom', () => {
+  test('a new window size keeps centre and level, mid-zoom too', () => {
     const { camera } = open();
     const { excerpt } = camera;
     const small = boxOf(32, 24, { width: 900, height: 700 });
@@ -515,15 +515,15 @@ describe('Umrechnung', () => {
     expect(camera.view.y).toBeCloseTo(y, 12);
   });
 
-  test('Schlüssel unterscheidet Stufe und Feld', () => {
+  test('the key distinguishes level and field', () => {
     const { lattice, corner } = HAMBURG;
     const keys = [HAMBURG, { lattice, corner: { ...corner, col: 0 } }, { lattice: latticeAt(3), corner }].map(excerptKey);
     expect(new Set(keys).size).toBe(3);
   });
 });
 
-describe('Weniger Bewegung', () => {
-  test('zoomt, verschiebt und rückt sofort ein, ohne Schwung', () => {
+describe('reduced motion', () => {
+  test('zooms, pans and snaps immediately, without momentum', () => {
     const { camera } = open(HAMBURG, LANDSCAPE, true);
     camera.zoom(1, { x: 300, y: 300 }, 0);
     expectAtRest(camera, ...LANDSCAPE);
@@ -545,18 +545,18 @@ describe('Weniger Bewegung', () => {
   });
 });
 
-test('Mitte eines Ausschnitts und erstes Feld gehen ineinander auf', () => {
+test('centre of an excerpt and first field convert into each other', () => {
   const { lattice, corner } = HAMBURG;
   expect(cornerFor(lattice, middleOf(lattice, corner, ...PORTRAIT), ...PORTRAIT)).toEqual(corner);
 });
 
-describe('Andere Plangröße', () => {
+describe('other plan size', () => {
   const middle = (camera: MapCamera, cols: number, rows: number) => middleOf(camera.excerpt.lattice, camera.excerpt.corner, cols, rows);
 
   test.each([
     ['eine Stufe', HAMBURG],
     ['krummer Maßstab', excerptOfFrame(CROOKED)],
-  ])('Mitte und Zoomstufe bleiben: %s', (_, start) => {
+  ])('centre and zoom level stay: %s', (_, start) => {
     const { camera } = open(start, LANDSCAPE, true);
     const before = camera.excerpt;
     const at = middle(camera, ...LANDSCAPE);
@@ -564,7 +564,7 @@ describe('Andere Plangröße', () => {
     expectAtRest(camera, 22, 33);
     expect(camera.lattice.id).toBe(before.lattice.id);
     const moved = middle(camera, 22, 33);
-    // Höchstens ein halbes Feld daneben, denn der Rahmen umfasst ganze Felder.
+    // At most half a field off, because the frame encloses whole fields.
     expect(Math.hypot(moved.x - at.x, moved.y - at.y) / (camera.lattice.worldPerMm * HEX_MM)).toBeLessThan(1);
     camera.resizePlan(...LANDSCAPE, boxOf(...LANDSCAPE), 0);
     expect(excerptKey(camera.excerpt)).toBe(excerptKey(before));

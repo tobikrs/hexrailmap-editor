@@ -1,10 +1,10 @@
-/** Bedienung des Kartenmodus mit Maus und Tastatur, und was bei ausgefallenen Diensten passiert. */
+/** Operating map mode with mouse and keyboard, and what happens when services fail. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { fileMenu, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 
-// Jeder Schritt wartet auf einen berechneten Plan; ohne Grafikkarte und neben anderen Tests dauert das.
+// Every step waits for a computed plan; without a graphics card and beside other tests that takes a while.
 vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
@@ -25,18 +25,18 @@ async function drag(dx: number, dy: number): Promise<void> {
   await app.page.mouse.move(x, y);
   await app.page.mouse.down();
   await app.page.mouse.move(x + dx, y + dy, { steps: 8 });
-  // Kurz innehalten, sonst wirft die Bewegung die Karte weiter.
+  // Pause briefly, otherwise the movement throws the map further.
   await app.page.waitForTimeout(120);
   await app.page.mouse.up();
 }
 
-test('Ziehen, Mausrad und Knöpfe', async () => {
+test('dragging, mouse wheel and buttons', async () => {
   const { page } = app;
   const plan = await savedPlan(page);
   await open();
   const start = await shown();
 
-  // Die Karte folgt der Maus: nach rechts gezogen rückt der Rahmen nach Westen.
+  // The map follows the mouse: dragged to the right, the frame moves west.
   await drag(160, 0);
   const west = await moved(start.key);
   expect(west.col).toBeLessThan(start.col);
@@ -58,7 +58,7 @@ test('Ziehen, Mausrad und Knöpfe', async () => {
   expect(await savedPlan(page)).toEqual(plan);
 });
 
-test('Tastatur und Suche; Abbrechen lässt den Plan unverändert', async () => {
+test('keyboard and search; cancelling leaves the plan unchanged', async () => {
   const { page } = app;
   const plan = await savedPlan(page);
   await open();
@@ -79,7 +79,7 @@ test('Tastatur und Suche; Abbrechen lässt den Plan unverändert', async () => {
   await page.keyboard.press('+');
   await expect.poll(async () => (await shown()).key).toBe(start.key);
 
-  // Die Tasten des Editors wirken hier nicht.
+  // The keys of the editor have no effect here.
   await page.keyboard.press('Control+z');
   await page.keyboard.press('g');
   expect(await page.getByRole('dialog').count()).toBe(1);
@@ -88,7 +88,7 @@ test('Tastatur und Suche; Abbrechen lässt den Plan unverändert', async () => {
   await page.getByLabel('Ort suchen').fill('Ostfriesland');
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).waitFor();
-  // Escape schließt erst die Treffer, dann den Kartenmodus.
+  // Escape first closes the hits, then map mode.
   await page.keyboard.press('Escape');
   await page.getByRole('list', { name: 'Treffer' }).waitFor({ state: 'detached' });
   await page.keyboard.press('ArrowRight');
@@ -98,7 +98,7 @@ test('Tastatur und Suche; Abbrechen lässt den Plan unverändert', async () => {
   expect(await savedPlan(page)).toEqual(plan);
 });
 
-test('Übernehmen mit der Eingabetaste, auch bevor der Plan fertig ist', async () => {
+test('apply with the Enter key, even before the plan is finished', async () => {
   const { page } = app;
   await open();
   const start = await shown();
@@ -112,7 +112,7 @@ test('Übernehmen mit der Eingabetaste, auch bevor der Plan fertig ist', async (
   expect((await savedPlan(page)).geo).toBeUndefined();
 });
 
-test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', async () => {
+test('if a service fails, map mode says which one and catches up', async () => {
   const { page } = app;
   const logged = app.errors.length;
   await fileMenu(page, 'Neuer leerer Plan');
@@ -122,7 +122,7 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   const status = page.getByTestId('kartenstatus');
   await status.getByText('Der Höhendienst antwortet nicht. Bitte die Internetverbindung prüfen.').waitFor({ timeout: patient(20_000) });
   expect(await mode().getAttribute('data-state')).toBe('error');
-  // Im Fehlerfall steht an der Stelle von „Übernehmen“ der neue Versuch, der Rahmen bleibt stehen.
+  // In case of an error, the retry stands in place of “Übernehmen” (apply), the frame stays.
   expect(await page.getByRole('button', { name: 'Neuen Plan anlegen' }).count()).toBe(0);
   const frame = await mode().getAttribute('data-frame');
   app.down(null);
@@ -135,18 +135,18 @@ test('Fällt ein Dienst aus, sagt der Kartenmodus, welcher, und holt nach', asyn
   for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight');
   await status.getByText(/antworte[nt] nicht/).waitFor({ timeout: patient(20_000) });
   app.down(/photon/);
-  // Ein neues Wort: Beantwortete Suchen merkt sich die App.
+  // A new word: the app remembers answered searches.
   await page.getByLabel('Ort suchen').fill('Emden');
   await page.keyboard.press('Enter');
   await page.getByRole('alert').getByText(/Die Ortssuche antwortet nicht/).waitFor();
   app.down(null);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   await closed();
-  // Der Browser meldet jede gescheiterte Anfrage selbst; andere Fehler darf es nicht geben.
+  // The browser reports every failed request itself; there must be no other errors.
   expect(app.errors.slice(logged).filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([]);
 });
 
-test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
+test('the frame stands the same at every zoom level', async () => {
   const { page } = app;
   await open();
   await surface().focus();
@@ -161,11 +161,11 @@ test('Der Rahmen steht in jeder Zoomstufe gleich', async () => {
     expect(await mode().getAttribute('data-frame'), `bei ${await meters()} m je Feld`).toBe(frame);
   }
 
-  // Erst weit weg, dann über die Stufen um 20 km hinein, wo die Quellen wechseln, und wieder hinaus.
+  // First far away, then in across the levels around 20 km, where the sources change, and out again.
   while ((await meters()) < 30_000) await zoom('-');
   while ((await meters()) > 15_000) await zoom('+');
   while ((await meters()) < 100_000) await zoom('-');
   await page.keyboard.press('Escape');
   await closed();
-  // Zwanzig Stufen mit je einem Plan: allein rund 60 s, neben den anderen Testdateien mehr.
+  // Twenty levels with one plan each: around 60 s alone, more beside the other test files.
 }, patient(180_000));

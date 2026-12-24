@@ -17,7 +17,7 @@ beforeEach(() => newPlan(app.page));
 
 const press = (key: string) => app.page.keyboard.press(key);
 
-test('Datei öffnen, automatisch sichern, neu laden', async () => {
+test('open a file, autosave, reload', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles(FIXTURE);
   await page.getByText('„beispiel.dampfross.json“ geöffnet.').waitFor();
@@ -31,11 +31,11 @@ test('Datei öffnen, automatisch sichern, neu laden', async () => {
   await showPlaces(page);
   await page.getByText('33 Orte, 36 von 36 Nummern vergeben').waitFor();
   expect(await savedPlan(page)).toEqual(before);
-  // Mit Sicherung gibt es keine Startansicht.
+  // With a saved copy there is no start view.
   expect(await page.getByRole('heading', { name: 'Welche Landschaft wird dein Spielplan?' }).count()).toBe(0);
 });
 
-test('Datei und Browser-Sicherung im alten Format 2 werden übernommen', async () => {
+test('file and saved copy in the browser in the old format 2 are taken over', async () => {
   const { page } = app;
   const path = FIXTURE.replace('beispiel.', 'beispiel-format2.');
   const text = await readFile(path, 'utf8');
@@ -44,7 +44,7 @@ test('Datei und Browser-Sicherung im alten Format 2 werden übernommen', async (
   await page.getByText('36 Orte, 36 von 36 Nummern vergeben').waitFor();
   expect(await savedPlan(page)).toEqual(parsePlan(text));
 
-  // Die Sicherung im Browser durch eine alte ersetzen, wie sie vor der Umstellung entstand.
+  // Replace the saved copy in the browser with an old one, as it was created before the change.
   await newPlan(page);
   await page.getByTestId('sicherung').getByText('Im Browser gesichert').waitFor();
   await page.waitForTimeout(1500);
@@ -68,7 +68,7 @@ test('Datei und Browser-Sicherung im alten Format 2 werden übernommen', async (
   expect(await savedPlan(page)).toEqual(parsePlan(text));
 });
 
-test('beschädigte Datei: verständliche Meldung, Plan bleibt', async () => {
+test('damaged file: understandable message, the plan stays', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles({
     name: 'kaputt.json',
@@ -79,7 +79,7 @@ test('beschädigte Datei: verständliche Meldung, Plan bleibt', async () => {
   expect((await savedPlan(page)).cols).toBe(12);
 });
 
-test('Mausrad zoomt zum Zeiger, Leertaste schiebt, 0 passt ein', async () => {
+test('mouse wheel zooms to the pointer, space bar pans, 0 fits', async () => {
   const { page } = app;
   const p = fieldCenter(9, 6);
   const before = await toScreen(page, p);
@@ -102,7 +102,7 @@ test('Mausrad zoomt zum Zeiger, Leertaste schiebt, 0 passt ein', async () => {
   expect((await savedPlan(page)).terrain.every((t) => t === 'land')).toBe(true);
 });
 
-test('Menü und Dialog mit der Tastatur bedienen', async () => {
+test('operate menu and dialog with the keyboard', async () => {
   const { page } = app;
   const menu = page.getByRole('button', { name: 'Datei', exact: true });
   await menu.focus();
@@ -123,7 +123,7 @@ test('Menü und Dialog mit der Tastatur bedienen', async () => {
   await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
-test('Übersicht der Tastenkürzel, keine Konsolenfehler', async () => {
+test('overview of keyboard shortcuts, no console errors', async () => {
   const { page } = app;
   await press('?');
   await page.getByRole('heading', { name: 'Tastenkürzel' }).waitFor();

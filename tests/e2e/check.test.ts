@@ -14,7 +14,7 @@ afterAll(async () => {
   await app?.close();
 });
 
-/** Ein Ort mitten im Meer, weit rechts unten auf einem großen Plan. */
+/** A place in the middle of the sea, far down to the right on a large plan. */
 const wet = (): Plan => {
   const plan = createPlan(60, 40);
   const terrain = [...plan.terrain];
@@ -26,7 +26,7 @@ const wet = (): Plan => {
   };
 };
 
-test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
+test('shows findings, jumps to the spot and selects it', async () => {
   const { page } = app;
   await page.getByTestId('datei').setInputFiles({
     name: 'nass.dampfross.json',
@@ -37,7 +37,7 @@ test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
   await panel.getByText('1 Fehler, 2 Warnungen').waitFor();
   await panel.click();
 
-  // Nahe an die linke obere Ecke, damit der Ort außerhalb des Bildes liegt.
+  // Close to the top left corner, so that the place lies outside the picture.
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Vergrößern' }).click();
   for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft');
   for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp');
@@ -54,7 +54,7 @@ test('zeigt Befunde, springt zur Stelle und wählt sie aus', async () => {
   await app.screenshot('pruefung');
 });
 
-test('aktualisiert sich nach Änderungen', async () => {
+test('updates after changes', async () => {
   const { page } = app;
   await newPlan(page);
   const panel = page.getByTestId('pruefung');

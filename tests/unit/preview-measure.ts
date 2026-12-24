@@ -1,4 +1,7 @@
-/** Vorschau und fertiger Plan einer Gegend aus den Testdaten. Je Gegend eine Testdatei, damit sie nebeneinander laufen. */
+/**
+ * Preview and finished plan of a region from the test data. One test file per region, so that they run side
+ * by side.
+ */
 import { describe, expect, test } from 'vitest';
 import { offlineServices, readBundle } from '../../scripts/node-services.ts';
 import { PREVIEWS, REGIONS } from '../../scripts/referenzgegenden.ts';
@@ -24,7 +27,7 @@ import { BORDER_SOURCE } from '../../src/geo/sources.ts';
 
 const bundle = (name: string) => readBundle(new URL(`../fixtures/${name}.gz`, import.meta.url).pathname);
 
-/** Karte einer Gegend ganz ohne Vorschau-Steuerung, für beliebige Reihenfolgen. */
+/** Map of a region entirely without preview control, for any order. */
 async function mapOf(tiles: LiveTiles, id: string): Promise<LiveMap> {
   const { lattice } = PREVIEWS.find((p) => p.id === id)!;
   const wanted = needs(lattice);
@@ -35,18 +38,21 @@ async function mapOf(tiles: LiveTiles, id: string): Promise<LiveMap> {
 }
 
 interface Expected {
-  /** Für die Gegend liegen auch die Kartendaten des fertigen Plans vor. */
+  /** For the region the map data of the finished plan are present too. */
   hasPlan: boolean;
-  /** Je Heimatland: Grenzkanten im fertigen Plan und wie viele davon oder zusätzlich in der Vorschau abweichen. */
+  /**
+   * Per home country: border edges in the finished plan and how many of them, or in addition, differ in the
+   * preview.
+   */
   homes: Readonly<Record<string, readonly [borders: number, differ: number]>>;
   /**
-   * Flusskanten im fertigen Plan bei 0, 50, 100 und 200 % und wie viele davon oder zusätzlich in der
-   * Vorschau abweichen; ohne und mit dem ersten Heimatland gleich.
+   * River edges in the finished plan at 0, 50, 100 and 200 % and how many of them, or in addition, differ in
+   * the preview; the same without and with the first home country.
    */
   sliders: readonly (readonly [rivers: number, differ: number])[];
-  /** Mindestens so viele Flusskanten zeigt die Vorschau. */
+  /** The preview shows at least this many river edges. */
   rivers?: number;
-  /** Höchstens dieser Anteil der Felder wechselt nah dran zwischen Wasser und Land. */
+  /** At most this share of the fields changes between water and land close up. */
   water?: number;
 }
 
@@ -64,7 +70,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     const { part, blocks } = await partOf(lattice, corner, cols, rows, services);
     let wake = () => {};
     const store = new TileStore(services, () => wake());
-    /** Wartet, bis der Kachelspeicher alles für diese Blöcke hat. */
+    /** Waits until the tile store has everything for these blocks. */
     const fill = async (map: LiveMap, ids: readonly BlockId[], homeland: Homeland | null = null) => {
       while (ids.filter((b) => !map.block(b, homeland)).length > 0) await new Promise<void>((resolve) => (wake = resolve));
     };
@@ -74,11 +80,11 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
   const dataFor = async (services: Services, part: PlanPart, fewPlaces = false): Promise<GeoData> => {
     if (hasPlan) {
       const countries = countriesIn(allLands(), part.frame);
-      // Kleinere Ausschnitte haben weniger Orte und fragten sonst nach nicht gespeicherten Kacheln.
+      // Smaller excerpts have fewer places and would otherwise ask for tiles that are not stored.
       if (fewPlaces) return loadGeoData(part.frame, services, { countries, heights: false, finerLevels: 0 });
       return loadPlanData(part.frame, services, { countries });
     }
-    // Ohne Orte und Gewässer: Weit draußen kommen Wasser, Hügel und Flüsse allein aus der Vorschau.
+    // Without places and waters: far out, water, hills and rivers come from the preview alone.
     return {
       cols: part.frame.cols, rows: part.frame.rows, metersPerField: frame.metersPerField, water: [], waterways: [], largeRivers: null,
       settlements: [], ferries: [], elevation: null, countries: countriesIn(allLands(), part.frame), borders: [],
@@ -89,11 +95,11 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     return { under, block: blocks.get(blockKey(blockOf(under)))! };
   };
 
-  test('jeder Block ist gleich, egal in welcher Reihenfolge und aus welchem Ausschnitt', async () => {
+  test('every block is the same, no matter in which order and from which excerpt', async () => {
     const { blocks, store, fill } = await prepared();
     const ids = [...blocksOf(range)];
     await fill(await mapOf(store, id), ids);
-    // Rückwärts, und jeder dritte Block ganz allein auf einer frischen Karte.
+    // Backwards, and every third block all alone on a fresh map.
     const backwards = await mapOf(store, id);
     for (const b of ids.toReversed()) expect(backwards.block(b)).toEqual(blocks.get(blockKey(b)));
     for (const b of ids.filter((_, i) => i % 3 === 0)) {
@@ -101,9 +107,9 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     }
   });
 
-  test('Kacheln in beliebiger Reihenfolge ändern nichts', async () => {
+  test('tiles in any order change nothing', async () => {
     const { blocks, services } = await prepared();
-    // Jede Antwort kommt verzögert, die zuerst gefragten zuletzt.
+    // Every answer comes delayed, those asked first come last.
     let open = 0;
     const late: Services = {
       ...services,
@@ -116,7 +122,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     expect((await previewBlocks(lattice, range, late)).blocks).toEqual(blocks);
   });
 
-  test('fertiger Plan passt zur Vorschau', async () => {
+  test('the finished plan matches the preview', async () => {
     const { blocks, part, services } = await prepared();
     const { plan } = finishPlan(await dataFor(services, part), DEFAULT_OPTIONS, part, allLands());
     let [wet, hills] = [0, 0];
@@ -135,14 +141,14 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     expect(plan.terrain).toHaveLength(cols * rows);
     expect(wet).toBeLessThanOrEqual(far ? 0 : water * plan.terrain.length);
     expect(hills).toBe(0);
-    // Flusskanten ändern sich nur, wo der fertige Plan die Küste nah dran anders zieht.
+    // River edges only change where the finished plan draws the coast differently close up.
     const changed = [...visible].filter((e) => !plan.rivers.has(e)).concat([...plan.rivers].filter((e) => !visible.has(e)));
     expect(visible.size).toBeGreaterThanOrEqual(rivers);
     expect(changed.filter((e) => sameGround(plan, blocks, e))).toEqual([]);
     if (far) expect(changed).toEqual([]);
   });
 
-  describe.each(Object.entries(homes))('mit Heimatland %s', (name, [borderCount, differCount]) => {
+  describe.each(Object.entries(homes))('with home country %s', (name, [borderCount, differCount]) => {
     const home = [countryId(name)];
     const prepareHome = async () => {
       const { services } = await prepared();
@@ -151,14 +157,14 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     };
     let made: ReturnType<typeof prepareHome> | null = null;
     const atHome = () => (made ??= prepareHome());
-    /** Fertiger Plan mit dem ersten Feld bei `at`. */
+    /** Finished plan with the first field at `at`. */
     const planAt = async (at: Field, width: number, height: number): Promise<Plan> => {
       const { services, blocks } = await atHome();
       const part = planPart(lattice, at, width, height, (b) => blocks.get(blockKey(b)))!;
       return finishPlan(await dataFor(services, part, true), { ...DEFAULT_OPTIONS, home }, part, allLands()).plan;
     };
 
-    test('Vorschau und fertiger Plan haben dieselben Grenzkanten und Hügel', async () => {
+    test('preview and finished plan have the same border edges and hills', async () => {
       const { blocks } = await atHome();
       const plan = await planAt(corner, cols, rows);
       const live = previewBorders(corner, cols, rows, blocks);
@@ -167,7 +173,8 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         const { under, block } = blockUnder(blocks, col, row);
         return block.terrain[indexInBlock(under)]!;
       };
-      // Nur wo der Plan nah dran die Küste anders zieht, dürfen Kanten abweichen, denn am Wasser liegt keine.
+      // Only where the plan draws the coast differently close up may edges differ, because none lies on
+      // water.
       const moved = (f: Field) => isWater(surfaceAt(plan, f.col, f.row)) !== isWater(liveAt(f));
       const differ = [...live].filter((e) => !plan.borders.has(e)).concat([...plan.borders].filter((e) => !live.has(e)));
       expect(differ.filter((e) => !edgeFields(e).some(moved))).toEqual([]);
@@ -180,23 +187,24 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       expect(hills.map(([inPlan]) => inPlan)).toEqual(hills.map(([, inPreview]) => inPreview));
     });
 
-    // Nur mit dem ersten Land: Ein kleiner Teil des Plans hat zu wenig Orte und fragte nach nicht gespeicherten Kacheln.
+    // Only with the first country: a small part of the plan has too few places and would ask for tiles that
+    // are not stored.
     if (hasPlan && name === Object.keys(homes)[0]) {
-      test('der Plan-Worker rechnet mit demselben Heimatland', async () => {
+      test('the plan worker computes with the same home country', async () => {
         const { blocks, services } = await atHome();
         const part = planPart(lattice, corner, cols, rows, (b) => blocks.get(blockKey(b)))!;
         const lands = async () => allLands();
         const { plan } = await makePlan(part, { ...DEFAULT_OPTIONS, home }, services, lands);
         expect(plan.borders).toEqual((await planAt(corner, cols, rows)).borders);
         expect(plan.sources).toContain(BORDER_SOURCE);
-        // Ohne Heimatland weder Grenzen noch deren Quelle.
+        // Without a home country neither borders nor their source.
         const open = (await makePlan(part, DEFAULT_OPTIONS, services, lands)).plan;
         expect(open.borders.size).toBe(0);
         expect(open.sources).not.toContain(BORDER_SOURCE);
       });
     }
 
-    test('verschoben bleiben Land, Grenze und Hügel auf der gemeinsamen Fläche gleich', async () => {
+    test('shifted, land, border and hills stay the same on the common area', async () => {
       const size = [cols - 6, rows - 5] as const;
       const cut = async (dc: number, dr: number) => {
         const at = { col: corner.col + dc, row: corner.row + dr };
@@ -206,7 +214,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
           plan.terrain.map((terrain, f) => {
             const [col, row] = [f % size[0], Math.floor(f / size[0])];
             const under = fieldUnder(at, col, row);
-            // Am Rand des Plans zählt nur, was in beiden Ausschnitten im Rahmen liegt.
+            // At the edge of the plan only what lies in the frame in both excerpts counts.
             const edges = neighbors(col, row).map((n, d) =>
               inBoard(...size, n.col, n.row) || inRim(...size, n.col, n.row) ? plan.borders.has(fieldEdge(col, row, d)) : null,
             );
@@ -222,7 +230,8 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         expect(shared.length).toBeGreaterThanOrEqual((size[0] - dc - 1) * (size[1] - dr));
         for (const [a, b] of shared) {
           expect(b.country).toBe(a.country);
-          // Nah dran zieht der fertige Plan die Küste nach dem Ausschnitt, das gilt auch ohne Heimatland.
+          // Close up the finished plan draws the coast according to the excerpt, which applies without a home
+          // country too.
           if (far) expect(b.terrain).toBe(a.terrain);
           else if (isWater(a.terrain) === isWater(b.terrain)) expect(b.terrain).toBe(a.terrain);
           a.edges.forEach((edge, d) => {
@@ -234,7 +243,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       }
     });
 
-    test('jeder Block ist gleich, egal welches Heimatland vorher galt', async () => {
+    test('every block is the same, no matter which home country applied before', async () => {
       const { blocks } = await atHome();
       const { store, fill, blocks: plain } = await prepared();
       const map = await mapOf(store, id);
@@ -245,27 +254,27 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       for (const b of ids.toReversed()) {
         map.block(b, { home: ['000'], countries });
         expect(map.block(b, homeland)).toEqual(blocks.get(blockKey(b)));
-        // Ohne Heimatland gibt es weder Ausland noch Grenzen.
+        // Without a home country there is neither abroad nor borders.
         expect(map.block(b)).toEqual(plain.get(blockKey(b)));
         expect(map.block(b)).toMatchObject({ abroad: null, borders: [] });
       }
     });
   });
 
-  /** Beide Felder an der Kante sind im Plan und in der Vorschau gleich. */
+  /** Both fields at the edge are the same in plan and preview. */
   const sameGround = (plan: Plan, blocks: ReadonlyMap<string, Block>, edge: string) =>
     edgeFields(edge).every(({ col, row }) => {
       const { under, block } = blockUnder(blocks, col, row);
       return plan.terrain[row * cols + col] === block.terrain[indexInBlock(under)];
     });
 
-  test('verschobener Plan zeigt auf der gemeinsamen Fläche dasselbe', async () => {
+  test('a shifted plan shows the same on the common area', async () => {
     const { blocks } = await prepared();
     const size = [cols - 6, rows - 5] as const;
     const cut = (dc: number, dr: number) => {
       const at = { col: corner.col + dc, row: corner.row + dr };
       const found = planPart(lattice, at, ...size, (b) => blocks.get(blockKey(b)))!;
-      /** Hügel, Küste und Flüsse je Feld des Gitters, ohne den Rand des Plans. */
+      /** Hills, coast and rivers per field of the grid, without the rim of the plan. */
       const fields = new Map<string, unknown>();
       const rivers = new Set(found.rivers);
       const coast = new Map(found.coast?.map((c) => [fieldKey(c.col, c.row), c.ground]));
@@ -277,7 +286,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       });
       return fields;
     };
-    // Auch um eine ungerade Zahl von Reihen: Dann stehen andere Reihen des Plans vor.
+    // Also by an odd number of rows: then other rows of the plan protrude.
     const here = cut(0, 0);
     for (const [dc, dr] of [[5, 4], [3, 3], [0, 1]] as const) {
       const there = cut(dc, dr);
@@ -287,7 +296,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     }
   });
 
-  describe.each([null, ...Object.keys(homes).slice(0, 1)])('Regler, Heimatland %s', (name) => {
+  describe.each([null, ...Object.keys(homes).slice(0, 1)])('sliders, home country %s', (name) => {
     const home = name === null ? null : [countryId(name)];
     const at = (density: number): Settings => ({ home, hillDensity: density, riverDensity: density });
     const made = new Map<number, ReturnType<typeof previewBlocks>>();
@@ -304,7 +313,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       return { blocks, plan: finishPlan(data, { ...DEFAULT_OPTIONS, ...at(density) }, part, allLands()).plan };
     };
 
-    test('Vorschau und fertiger Plan zeigen dieselben Hügel und Flüsse, mehr Prozent nie weniger davon', async () => {
+    test('preview and finished plan show the same hills and rivers, more percent never fewer of them', async () => {
       const found: (readonly [number, number])[] = [];
       const hillCounts: number[] = [];
       for (const density of [0, 0.5, 1, 2]) {
@@ -323,7 +332,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         });
         expect(hills.filter(([inPlan, inPreview]) => inPlan !== inPreview)).toEqual([]);
         const differ = [...live].filter((e) => !plan.rivers.has(e)).concat([...plan.rivers].filter((e) => !live.has(e)));
-        // Nah dran zieht der fertige Plan einzelne Küstenfelder anders, am Wasser liegt kein Fluss.
+        // Close up the finished plan draws single coast fields differently, no river lies on water.
         expect(differ.filter((e) => sameGround(plan, blocks, e))).toEqual([]);
         found.push([plan.rivers.size, differ.length]);
         hillCounts.push(plan.terrain.filter((t) => t === 'hill').length);
@@ -335,7 +344,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       expect(hillCounts).toEqual(hillCounts.toSorted((a, b) => a - b));
     });
 
-    test.each([0.5, 2])('verschobener Plan zeigt bei Menge %d dieselben Hügel und Flüsse', async (density) => {
+    test.each([0.5, 2])('a shifted plan shows the same hills and rivers at amount %d', async (density) => {
       const size = [cols - 6, rows - 5] as const;
       const cut = async (dc: number, dr: number) => {
         const first = { col: corner.col + dc, row: corner.row + dr };
@@ -354,13 +363,13 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         );
       };
       const here = await cut(0, 0);
-      // Der kleinste Plan hätte bei drei Feldern kaum noch gemeinsame Fläche.
+      // With three fields the smallest plan would have hardly any common area left.
       const shift = cols > 20 ? 3 : 1;
       const there = await cut(shift, shift);
       let compared = 0;
       for (const [key, a] of here) {
         const b = there.get(key);
-        // Nah dran zieht der fertige Plan die Küste nach dem Ausschnitt, das gilt auch bei 100 %.
+        // Close up the finished plan draws the coast according to the excerpt, which applies at 100 % too.
         if (!b || (!far && isWater(a.terrain) !== isWater(b.terrain))) continue;
         expect(b.terrain).toBe(a.terrain);
         a.edges.forEach((edge, d) => {
@@ -373,8 +382,8 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
       expect(compared).toBeGreaterThan(size[0] * size[1]);
     });
 
-    // Weiter draußen entscheidet der Rang der Flussliste.
-    test.skipIf(far)('bei 50 % endet kein Fluss neu im Leeren, und kein Ring bleibt allein stehen', async () => {
+    // Further out the rank in the river list decides.
+    test.skipIf(far)('at 50 % no river newly ends in the void, and no ring stands alone', async () => {
       const riversAt = async (density: number) => new Set([...(await blocksAt(density)).values()].flatMap((b) => b.rivers));
       const [all, left] = [await riversAt(1), await riversAt(0.5)];
       const keyOf = ({ col, row }: Field) => fieldKey(col, row);
@@ -384,7 +393,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         return x >= range.from.x && x <= range.to.x && y >= range.from.y && y <= range.to.y;
       };
       const next = (edges: ReadonlySet<EdgeKey>, v: VertexKey) => vertexNeighbors(v).filter((n) => edges.has(edgeBetween(v, n)));
-      /** Hier geht es im Wasser oder außerhalb der Blöcke weiter. */
+      /** Here it continues in the water or outside the blocks. */
       const isOpen = (v: VertexKey) => vertexFields(v).some((f) => !isInside(f) || wet.has(keyOf(f)));
       const corners = new Set([...left].flatMap(edgeVertices));
       expect([...corners].filter((v) => !isOpen(v) && next(left, v).length === 1 && next(all, v).length > 1)).toEqual([]);
@@ -395,12 +404,12 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         for (const v of piece) for (const n of next(left, v)) piece.add(n);
         for (const v of piece) seen.add(v);
         const edges = [...piece].reduce((sum, v) => sum + next(left, v).length, 0) / 2;
-        // 48 Kanten sind die Mindestlänge bei 50 %.
+        // 48 edges are the minimum length at 50 %.
         if (![...piece].some(isOpen)) expect(edges).toBeGreaterThanOrEqual(48);
       }
     });
 
-    test('jeder Block ist gleich, egal wo der Regler vorher stand', async () => {
+    test('every block is the same, no matter where the slider was before', async () => {
       const { store, fill } = await prepared();
       const map = await mapOf(store, id);
       const homeland = home && { home, countries: new CountryMap(lattice, allLands()) };
@@ -411,7 +420,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
         const blocks = await blocksAt(density);
         for (const b of ids) expect(map.block(b, homeland)).toEqual(blocks.get(blockKey(b)));
       }
-      // Hügel und Flüsse lassen sich einzeln verstellen.
+      // Hills and rivers can be adjusted separately.
       map.setDensity({ hillDensity: 0, riverDensity: 2 });
       const [none, many] = [await blocksAt(0), await blocksAt(2)];
       for (const b of ids) {
@@ -422,7 +431,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     });
   });
 
-  test('keine Hügelgruppe über 15 Felder', async () => {
+  test('no hill group above 15 fields', async () => {
     const { part, services } = await prepared();
     const dense = await partOf(lattice, corner, cols, rows, services, { hillDensity: 2 });
     for (const { hills } of [part, dense.part]) {
@@ -431,7 +440,7 @@ export function testPreview(id: string, { hasPlan, homes, sliders, rivers = 50, 
     }
   });
 
-  test('12 Felder Umkreis genügen für die Hügel, geladen sind 16', async () => {
+  test('a radius of 12 fields is enough for the hills, 16 are loaded', async () => {
     const { blocks, store } = await prepared();
     const { heightZoom } = await mapOf(store, id);
     const reliefs = new Map<string, ReturnType<typeof blockRelief>>();

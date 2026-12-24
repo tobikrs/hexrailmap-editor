@@ -1,4 +1,4 @@
-/** Plan aus der echten Landschaft: was entsteht, die echte Karte dahinter, Abbruch beim Laden. */
+/** Plan from the real landscape: what comes out, the real map behind it, cancelling while loading. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame } from '../../src/core/plan.ts';
 import { mapMode, startMapApp, type MapApp } from './map-mode-helper.ts';
@@ -18,7 +18,7 @@ afterAll(async () => {
   await app?.close();
 });
 
-test('Ort suchen und übernehmen: Orte, Nummern und Sonderziele', async () => {
+test('search a place and apply: places, numbers and special destinations', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
@@ -36,12 +36,12 @@ test('Ort suchen und übernehmen: Orte, Nummern und Sonderziele', async () => {
   expect(plan.title).toBe('Ostfriesland');
   expect(plan.places.filter(inGame).filter((p) => p.kind === 'town').flatMap((p) => p.numbers)).toHaveLength(36);
   expect(plan.places.filter((p) => p.kind === 'special')).toHaveLength(6);
-  // An der flachen Küste gibt es auch bei üblicher Menge keine Hügel.
+  // On the flat coast there are no hills even at the usual amount.
   expect(plan.terrain).not.toContain('hill');
   expect(plan.sources!.join()).toContain('OpenStreetMap');
 });
 
-test('echte Karte liegt deckungsgleich hinter dem Plan', async () => {
+test('the real map lies congruently behind the plan', async () => {
   const { page } = app;
   const slider = page.getByRole('slider', { name: 'Echte Karte' });
   await slider.fill('0.5');
@@ -57,10 +57,10 @@ test('echte Karte liegt deckungsgleich hinter dem Plan', async () => {
   expect(await page.locator('[data-testid=echte-karte]').count()).toBe(0);
 });
 
-test('Abbrechen beim Laden: Der Plan bleibt, späte Antworten ändern nichts', async () => {
+test('cancel while loading: the plan stays, late answers change nothing', async () => {
   const { page } = app;
   const plan = await savedPlan(page);
-  // Kachelanfragen warten, bis der Test sie freigibt.
+  // Tile requests wait until the test releases them.
   let release = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));
   let asked = () => {};
@@ -70,7 +70,7 @@ test('Abbrechen beim Laden: Der Plan bleibt, späte Antworten ändern nichts', a
     await gate;
     await route.fallback();
   });
-  // Frisch geladen, damit nichts schon zwischengespeichert ist.
+  // Freshly loaded, so that nothing is cached already.
   await page.reload();
   await page.getByRole('button', { name: 'Ausschnitt ändern' }).click();
   await mode().waitFor();

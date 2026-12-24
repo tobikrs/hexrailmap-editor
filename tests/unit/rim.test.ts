@@ -1,4 +1,4 @@
-/** Kartenrand: angeschnittene Felder, die nur zeigen, wie die Landschaft weitergeht. */
+/** Map rim: cut-off fields that only show how the landscape continues. */
 import { describe, expect, test } from 'vitest';
 import { checkPlan } from '../../src/core/check.ts';
 import { addPlace, brushFields, fillTerrain, paintTerrain, setBorders, setRivers } from '../../src/core/commands.ts';
@@ -16,7 +16,7 @@ const left = { col: -1, row: 1 };
 const paint = (plan: Plan, terrain: Terrain, ...fields: [number, number][]) =>
   paintTerrain(fields.map(([col, row]) => ({ col, row })), terrain).apply(plan);
 
-/** Fläche eines Vielecks. */
+/** Area of a polygon. */
 const area = (points: { x: number; y: number }[]) =>
   Math.abs(
     points.reduce((sum, p, i) => {
@@ -30,7 +30,7 @@ test.each([
   [7, 4],
   [1, 1],
   [32, 24],
-])('Spielfelder und Randfelder füllen den Rahmen ohne Lücke (%i × %i)', (cols, rows) => {
+])('playing fields and rim fields fill the frame without a gap (%i × %i)', (cols, rows) => {
   const { width, height } = boardSize(cols, rows);
   const fields = [...allFields(createPlan(cols, rows)), ...rimFields(cols, rows)];
   const outlines = fields.map((f) => visibleOutline(cols, rows, f));
@@ -40,18 +40,18 @@ test.each([
   }
 });
 
-describe('Gelände am Rand', () => {
-  test('folgt den Nachbarfeldern im Plan', () => {
+describe('terrain on the rim', () => {
+  test('follows the neighbouring fields in the plan', () => {
     const sea = createPlan(COLS, ROWS, { terrain: 'sea' });
     for (const f of rimFields(COLS, ROWS)) expect(surfaceAt(sea, f.col, f.row)).toBe('sea');
-    // Der Nachbar in derselben Zeile zählt mehr, wenn alle verschieden sind.
+    // The neighbour in the same row counts more if all are different.
     const mixed = paint(createPlan(COLS, ROWS), 'hill', [0, 1]);
     expect(surfaceAt(paint(mixed, 'lake', [0, 0]), -1, 1)).toBe('hill');
     expect(terrainAt(sea, -1, 1)).toBeUndefined();
     expect(surfaceAt(sea, -2, 1)).toBeUndefined();
   });
 
-  test('lässt sich malen, zurücksetzen und rückgängig machen', () => {
+  test('can be painted, reset and undone', () => {
     const history = new History(createPlan(COLS, ROWS));
     history.run(paintTerrain([left], 'sea'));
     expect(surfaceAt(history.plan, -1, 1)).toBe('sea');
@@ -63,16 +63,16 @@ describe('Gelände am Rand', () => {
     expect(surfaceAt(history.plan, -1, 1)).toBe('land');
   });
 
-  test('speichert nur, was vom Automatischen abweicht', () => {
+  test('stores only what deviates from the automatic state', () => {
     expect(paint(createPlan(COLS, ROWS), 'land', [-1, 1]).rim.size).toBe(0);
-    // Breiter Pinsel: Plan und Rand werden zusammen Meer, der Rand folgt von allein.
+    // Wide brush: plan and rim become sea together, the rim follows by itself.
     const plan = createPlan(COLS, ROWS);
     const coast = paintTerrain(brushFields(plan, { col: 0, row: 1 }, 3), 'sea').apply(plan);
     expect(surfaceAt(coast, -1, 1)).toBe('sea');
     expect(coast.rim.size).toBe(0);
   });
 
-  test('Füllen nimmt den Rand mit, springt an ihm aber nicht weiter', () => {
+  test('filling takes the rim along but does not jump onwards at it', () => {
     const divided = paint(createPlan(COLS, ROWS), 'sea', ...[0, 1, 2, 3, 4].map((row): [number, number] => [3, row]));
     const filled = fillTerrain({ col: 0, row: 0 }, 'hill').apply(divided);
     expect(surfaceAt(filled, -1, 1)).toBe('hill');
@@ -80,7 +80,7 @@ describe('Gelände am Rand', () => {
     expect(surfaceAt(filled, COLS, 2)).toBe('land');
   });
 
-  test('gehört nicht zum Spiel: keine Orte, keine Flüsse, kein Befund', () => {
+  test('is not part of the game: no places, no rivers, no finding', () => {
     const plan = paint(createPlan(COLS, ROWS), 'hill', [-1, 1]);
     expect(addPlace('-1,1', 'town').apply(plan)).toBe(plan);
     const towardsRim = [0, 1, 2, 3, 4, 5].find((d) => neighbor(0, 1, d).col === -1)!;
@@ -89,8 +89,8 @@ describe('Gelände am Rand', () => {
   });
 });
 
-describe('Plandatei', () => {
-  test('Rand bleibt erhalten, Dateien ohne Rand laden weiter', () => {
+describe('plan file', () => {
+  test('the rim is kept, files without a rim still load', () => {
     const plan = paint(createPlan(COLS, ROWS), 'sea', [-1, 1], [2, -1], [COLS, 2]);
     expect(plan.rim.size).toBe(3);
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
@@ -98,7 +98,7 @@ describe('Plandatei', () => {
   });
 
   test.each([['0,0', 'M'], ['-1,0', 'M'], ['-1,1', 'X'], ['99,1', 'M'], [3, 'M'], ['-1,1']])(
-    'verständliche Meldung bei Fehlern: %j',
+    'understandable message on errors: %j',
     (...entry) => {
       const text = JSON.stringify({ ...JSON.parse(serializePlan(createPlan(COLS, ROWS))), rim: [entry] });
       expect(() => parsePlan(text)).toThrow(PlanFileError);
@@ -107,11 +107,11 @@ describe('Plandatei', () => {
   );
 });
 
-describe('Kartenbild', () => {
+describe('map image', () => {
   const stroked = (plan: Plan, color: string) =>
     buildScene(plan).flatMap((s) => (s.type === 'path' && s.stroke === color ? s.path : []));
 
-  test('zwischen Meer und Randmeer liegt keine Küste, zwischen Land und Randmeer schon', () => {
+  test('between sea and rim sea there is no coast, between land and rim sea there is', () => {
     const sea = createPlan(COLS, ROWS, { terrain: 'sea' });
     expect(stroked(sea, COLOR_STYLE.outline)).toEqual([]);
     expect(stroked(sea, COLOR_STYLE.rimOutline)).toEqual([]);
@@ -120,7 +120,7 @@ describe('Kartenbild', () => {
     expect(stroked(coast, COLOR_STYLE.rimOutline).length).toBeGreaterThan(0);
   });
 
-  test('Randfarben sind blasser als im Spiel; tintensparend sind dort die Felder weiß, der Rand getönt', () => {
+  test('rim colours are paler than in the game; ink saving, the fields there are white, the rim tinted', () => {
     const light = (color: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(color.slice(i, i + 2), 16), 0);
     for (const terrain of ['hill', 'sea', 'lake'] as const) {
       expect(light(COLOR_STYLE.rim[terrain])).toBeGreaterThan(light(COLOR_STYLE[terrain]));
@@ -131,7 +131,7 @@ describe('Kartenbild', () => {
     }
   });
 
-  test('Flüsse laufen über die Plankante genau bis zum Rahmen', () => {
+  test('rivers run across the plan edge exactly up to the frame', () => {
     const { width, height } = boardSize(COLS, ROWS);
     let tails = 0;
     for (const { col, row } of allFields(createPlan(COLS, ROWS))) {
@@ -150,7 +150,7 @@ describe('Kartenbild', () => {
     expect(tails).toBeGreaterThan(0);
   });
 
-  test('am Randwasser endet der Fluss, denn dort mündet er', () => {
+  test('at rim water the river ends, because there it has its mouth', () => {
     const edge = fieldEdge(0, 0, 0);
     const river = [0, 1, 2, 3, 4, 5]
       .map((d) => fieldEdge(1, 0, d))
@@ -162,7 +162,7 @@ describe('Kartenbild', () => {
     expect(riverTails(flooded)).toEqual([]);
   });
 
-  test('Grenzen gehen am Rand blass bis zum Rahmen weiter', () => {
+  test('borders continue pale on the rim up to the frame', () => {
     const { width, height } = boardSize(COLS, ROWS);
     let tails = 0;
     for (const { col, row } of allFields(createPlan(COLS, ROWS))) {
@@ -181,7 +181,7 @@ describe('Kartenbild', () => {
     expect(tails).toBeGreaterThan(0);
   });
 
-  test('eine schon gezeichnete Fortsetzung am Rand bekommt keine zweite', () => {
+  test('a continuation already drawn on the rim gets no second one', () => {
     const empty = createPlan(COLS, ROWS);
     const [line, tail] = allFields(empty)
       .flatMap(({ col, row }) => [0, 1, 2, 3, 4, 5].map((d) => fieldEdge(col, row, d)))

@@ -17,7 +17,7 @@ test.each([
   ['Deutschland', 'deutschland'],
   ['Nordseeküste', 'nordseekueste'],
   ['Schweiz', 'schweiz'],
-])('Beispiel %s öffnet sich ohne Befunde', async (title, file) => {
+])('example %s opens without findings', async (title, file) => {
   const { page } = app;
   const expected = readFileSync(new URL(`../../beispiele/${file}.dampfross.json`, import.meta.url), 'utf8');
   await fileMenu(page, 'Beispiel öffnen');

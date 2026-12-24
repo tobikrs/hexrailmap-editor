@@ -1,4 +1,4 @@
-/** Grenzen: Linien auf Feldkanten, über die nicht gebaut wird, und die Umwandlung alter Pläne. */
+/** Borders: lines on field edges that are not built across, and the conversion of old plans. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { checkPlan } from '../../src/core/check.ts';
@@ -13,7 +13,7 @@ import { buildCanvas } from '../../src/render/sheet.ts';
 const fixture = (name: string) =>
   readFileSync(new URL(`../fixtures/${name}.dampfross.json`, import.meta.url), 'utf8');
 
-/** Die Kanten zwischen den gewählten Feldern und den übrigen Feldern des Plans. */
+/** The edges between the selected fields and the other fields of the plan. */
 function around(plan: Plan, inside: (col: number, row: number) => boolean): EdgeKey[] {
   return allFields(plan).flatMap(({ col, row }) =>
     [0, 1, 2, 3, 4, 5].flatMap((d) => {
@@ -24,7 +24,7 @@ function around(plan: Plan, inside: (col: number, row: number) => boolean): Edge
   );
 }
 
-/** Drei Orte auf 9 × 6 Feldern, der dritte rechts der Spalte 4. */
+/** Three places on 9 × 6 fields, the third to the right of column 4. */
 function towns(): Plan {
   let plan = createPlan(9, 6);
   for (const field of ['0,0', '0,3', '8,0']) plan = addPlace(field, 'town', field).apply(plan);
@@ -35,27 +35,27 @@ const errors = (plan: Plan) =>
     .filter((f) => /erreichbar/.test(f.text))
     .map((f) => f.text);
 
-describe('Sperrwirkung', () => {
+describe('blocking effect', () => {
   const divide = (plan: Plan) => setBorders(around(plan, (col) => col > 4), true).apply(plan);
 
-  test('eine Linie von Rand zu Rand trennt ab, offen trennt sie nichts', () => {
+  test('a line from rim to rim cuts off, an open one cuts off nothing', () => {
     const plan = divide(towns());
     expect(errors(plan)).toEqual(['8,0 (13) liegt hinter einer Grenze und ist nicht erreichbar.']);
     const [first] = plan.borders;
     expect(errors(setBorders([first!], false).apply(plan))).toEqual([]);
   });
 
-  test('mit Wasser zusammen schließt sie ein Gebiet ab', () => {
+  test('together with water it closes off an area', () => {
     const sea = paintTerrain([0, 1, 2].map((row) => ({ col: 4, row })), 'sea').apply(towns());
     const lower = setBorders(around(sea, (col, row) => col > 4 && row > 2), true).apply(sea);
     expect(errors(lower)).toEqual([]);
     const closed = setBorders(around(sea, (col) => col > 4), true).apply(sea);
-    // Zum Wasser hin gibt es keine Grenze.
+    // Towards water there is no border.
     expect(closed.borders.size).toBeLessThan(around(sea, (col) => col > 4).length);
     expect(errors(closed)).toHaveLength(1);
   });
 
-  test('eine Fähre führt an der Grenze vorbei', () => {
+  test('a ferry leads past the border', () => {
     let plan = paintTerrain([3, 4, 5].map((col) => ({ col, row: 0 })), 'sea').apply(towns());
     plan = setBorders(around(plan, (col) => col > 4), true).apply(plan);
     expect(errors(plan)).toHaveLength(1);
@@ -64,18 +64,18 @@ describe('Sperrwirkung', () => {
     expect(errors(ferried)).toEqual([]);
   });
 
-  test('wo schon das Wasser trennt, nennt die Meldung nicht die Grenze', () => {
+  test('where the water already separates, the message does not name the border', () => {
     const strait = paintTerrain([4, 5].flatMap((col) => [0, 1, 2, 3, 4, 5].map((row) => ({ col, row }))), 'sea').apply(towns());
     const plan = setBorders(around(strait, (col) => col > 6), true).apply(strait);
     expect(errors(plan)).toEqual(['8,0 (13) ist weder über Land noch per Fähre erreichbar.']);
   });
 });
 
-describe('Zeichnen', () => {
+describe('drawing', () => {
   const plan = createPlan(9, 6);
   const inner = fieldEdge(2, 2, 1);
 
-  test('auch am Kartenrand, neben einem Fluss, nicht am Wasser und nicht hinter dem Rahmen', () => {
+  test('on the map rim too, next to a river, not on water and not behind the frame', () => {
     const outline = fieldEdge(0, 1, 4);
     const behind = fieldEdge(0, 0, 4);
     const next = setRivers([inner], true).apply(setBorders([inner, outline, behind], true).apply(plan));
@@ -84,11 +84,11 @@ describe('Zeichnen', () => {
     const flooded = paintTerrain([{ col: 2, row: 2 }], 'lake').apply(next);
     expect(flooded.borders).toEqual(new Set([outline]));
     expect(setBorders([inner], true).apply(flooded)).toBe(flooded);
-    // Wird der Rand zu Wasser, verschwindet auch dort die Grenze.
+    // If the rim becomes water, the border vanishes there too.
     expect(paintTerrain([{ col: -1, row: 1 }], 'sea').apply(next).borders).toEqual(new Set([inner]));
   });
 
-  test('Rückgängig und Speichern', () => {
+  test('undo and save', () => {
     const history = new History(plan);
     history.run(setBorders([inner], true));
     expect(history.undoLabel).toBe('Grenze zeichnen');
@@ -97,19 +97,19 @@ describe('Zeichnen', () => {
     expect(history.plan.borders.size).toBe(0);
   });
 
-  test('die Legende nennt die Grenze nur, wenn es eine gibt', () => {
+  test('the legend names the border only if there is one', () => {
     const texts = (p: Plan) => JSON.stringify(buildCanvas(p));
     expect(texts(plan)).not.toContain('Grenze');
     expect(texts(setBorders([inner], true).apply(plan))).toContain('nicht überbaubar');
   });
 });
 
-describe('Pläne mit Ausland als Gelände (bis Format 3)', () => {
-  test('der Beispielplan wird zu genau dem neuen', () => {
+describe('plans with abroad as terrain (up to format 3)', () => {
+  test('the example plan turns into exactly the new one', () => {
     expect(serializePlan(parsePlan(fixture('beispiel-format3')))).toBe(fixture('beispiel'));
   });
 
-  /** Spalte 0 Land, Spalte 1 Ausland, darunter Meer; ein Fluss läuft an der Grenze. */
+  /** Column 0 land, column 1 abroad, sea below; a river runs along the border. */
   const old = (change: Record<string, unknown> = {}) =>
     JSON.stringify({
       format: 'dampfross-plan',
@@ -122,14 +122,14 @@ describe('Pläne mit Ausland als Gelände (bis Format 3)', () => {
       ...change,
     });
 
-  test('Auslandsfelder werden Land, die roten Kanten Grenzen', () => {
+  test('fields abroad become land, the red edges borders', () => {
     const plan = parsePlan(old());
     expect(plan.terrain.slice(0, 4)).toEqual(['land', 'land', 'hill', 'land']);
     expect(plan.rivers).toEqual(new Set([fieldEdge(0, 0, 1)]));
     expect(plan.places).toMatchObject([{ name: 'Prag', field: '1,0' }]);
     expect(plan.borders).toContain(fieldEdge(0, 0, 1));
     expect(plan.borders).toContain(fieldEdge(1, 0, 1));
-    // Am Kartenrand lief die Linie bis zum Rahmen weiter, zum Meer hin gab es keine.
+    // On the map rim the line continued up to the frame, towards the sea there was none.
     expect(plan.borders).toContain(fieldEdge(1, 0, 0));
     expect(plan.borders).not.toContain(fieldEdge(1, 1, 3));
     expect(plan.borders).toContain(fieldEdge(1, 1, 2));
@@ -137,7 +137,7 @@ describe('Pläne mit Ausland als Gelände (bis Format 3)', () => {
     expect(parsePlan(serializePlan(plan))).toEqual(plan);
   });
 
-  test('auch gemalter Kartenrand und Format 2 gehen nicht verloren', () => {
+  test('painted map rim and format 2 are not lost either', () => {
     const rim = parsePlan(old({ terrain: ['FFFF', 'FFFF', 'FFFF'], rivers: [], rim: [['-1,1', 'A']] }));
     expect(rim.borders.size).toBeGreaterThan(0);
     expect(rim.rim.size).toBe(0);
@@ -145,14 +145,14 @@ describe('Pläne mit Ausland als Gelände (bis Format 3)', () => {
     expect(parsePlan(old({ version: 2, places })).borders).toEqual(parsePlan(old()).borders);
   });
 
-  test('ein Randfeld zeigt weiter, was es vorher zeigte', () => {
-    // Drei Nachbarn von (-1,1): Hügel (zählt mehr), Land, Ausland. Ohne Ausland gewänne das Land.
+  test('a rim field still shows what it showed before', () => {
+    // Three neighbours of (-1,1): hill (counts more), land, abroad. Without abroad, land would win.
     const plan = parsePlan(old({ terrain: ['FFFF', 'HFFF', 'AFFF'], rivers: [], places: [] }));
     expect(surfaceAt(plan, -1, 1)).toBe('hill');
     expect(plan.rim.get(fieldKey(-1, 1))).toBe('hill');
   });
 
-  test('neue Dateien kennen kein Ausland mehr', () => {
+  test('new files know no abroad any more', () => {
     expect(() => parsePlan(old({ version: 4 }))).toThrow(PlanFileError);
     expect(() => parsePlan(old({ version: 4 }))).toThrow(/unbekannte Zeichen „A“/);
     const wet = JSON.parse(serializePlan(createPlan(4, 3, { terrain: 'sea' }))) as Record<string, unknown>;

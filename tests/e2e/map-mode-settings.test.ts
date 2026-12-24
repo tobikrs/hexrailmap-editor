@@ -1,4 +1,4 @@
-/** Die Spalte mit den Einstellungen: Regler, Heimatland, und was davon im Plan bleibt. */
+/** The column with the settings: sliders, home country, and what of it stays in the plan. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame, type Plan } from '../../src/core/plan.ts';
 import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
@@ -23,13 +23,13 @@ const numbersIn = (plan: Plan) => plan.places.filter(inGame).filter((p) => p.kin
 const slider = (name: string) => app.page.getByRole('slider', { name });
 const status = () => app.page.getByTestId('kartenstatus').innerText();
 
-/** Wartet, bis die Einstellung bei der Sitzung angekommen und der Plan dazu fertig ist. */
+/** Waits until the setting has reached the session and the plan for it is finished. */
 async function recomputed(before: string): Promise<void> {
   await expect.poll(async () => `${await mode().getAttribute('data-state')}|${await status()}`, { timeout: patient(30_000) }).not.toBe(before);
   await ready();
 }
 
-test('Regler wirken auf den Plan, der Rahmen bleibt stehen', async () => {
+test('sliders affect the plan, the frame stays still', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
   await ready();
@@ -46,7 +46,7 @@ test('Regler wirken auf den Plan, der Rahmen bleibt stehen', async () => {
   await recomputed(before);
   await slider('Hügel').fill('0');
   await slider('Flüsse').fill('0');
-  // Städte ohne Nummer sind eine Option, anfangs an.
+  // Towns without a number are an option, on at first.
   expect(await page.getByLabel('Weitere Städte als rote Punkte').isChecked()).toBe(true);
   await page.getByLabel('Weitere Städte als rote Punkte').uncheck();
   await page.getByText('keine', { exact: true }).first().waitFor();
@@ -62,7 +62,7 @@ test('Regler wirken auf den Plan, der Rahmen bleibt stehen', async () => {
   expect(plan.places.filter((p) => p.kind === 'dot')).toEqual([]);
 });
 
-test('Die Einstellungen stehen wieder da; unverändert übernehmen ersetzt nichts', async () => {
+test('the settings are there again; applying unchanged replaces nothing', async () => {
   const { page } = app;
   await page.keyboard.press('3');
   await clickField(page, 10, 10);
@@ -79,11 +79,12 @@ test('Die Einstellungen stehen wieder da; unverändert übernehmen ersetzt nicht
   expect(await savedPlan(page)).toEqual(edited);
 });
 
-test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Verschieben', async () => {
+test('home country: the country in the middle is preselected, the choice stays when panning', async () => {
   const { page } = app;
   await open();
   const box = await frame();
-  // „Alle Quellen“ nennt die Grenzen erst mit Heimatland; die Liste steht auch geschlossen da.
+  // “Alle Quellen” (all sources) names the borders only with a home country; the list is there when closed
+  // too.
   const borderSource = 'Ländergrenzen: Natural Earth, faktischer Stand';
   expect(await page.getByTestId('quellen').textContent()).not.toContain(borderSource);
   await page.getByLabel('Ausland abgrenzen').check();
@@ -104,7 +105,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   await expect.poll(async () => (await shown()).key).toBe(here.key);
 
   await page.getByLabel('Nachbarländer selbst').check();
-  // Die Wahl wirkt nach kurzer Ruhe.
+  // The choice takes effect after a short rest.
   await page.waitForTimeout(400);
   await ready();
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
@@ -115,7 +116,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   expect(plan.sources!.join()).toMatch(/OpenStreetMap.*Natural Earth/);
   expect(plan.places.filter((p) => p.kind === 'special').map((p) => p.name)).toContain('Niederlande');
 
-  // Liegt das gewählte Land nicht mehr im Rahmen, sagt es die Spalte.
+  // If the chosen country no longer lies in the frame, the column says so.
   await open();
   await page.getByTestId('flaeche').focus();
   const at = await shown();
@@ -127,7 +128,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   expect(await savedPlan(page)).toEqual(plan);
 });
 
-test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async () => {
+test('a drawn plan is kept, the bar points this out', async () => {
   const { page } = app;
   await fileMenu(page, 'Neuer leerer Plan');
   await page.getByRole('button', { name: 'Plan anlegen' }).click();
@@ -145,7 +146,7 @@ test('Ein gezeichneter Plan bleibt erhalten, darauf weist die Leiste hin', async
   await page.getByRole('dialog').waitFor({ state: 'detached' });
 });
 
-test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusammen', async () => {
+test('other size: centre and scale stay, frame and plan fit together', async () => {
   const { page } = app;
   await open();
   const before = await shown();
@@ -162,7 +163,7 @@ test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusamme
   await page.getByLabel('Zeilen').fill('33');
   await page.getByLabel('Zeilen').press('Enter');
   await expect.poll(frame).not.toBe(box);
-  // Der Stand hinkt dem Wechsel um ein Bild nach.
+  // The state lags behind the switch by one frame.
   await page.waitForTimeout(300);
   await ready();
   const after = await shown();
@@ -172,7 +173,7 @@ test('Andere Größe: Mitte und Maßstab bleiben, Rahmen und Plan passen zusamme
   expect(await page.getByTestId('formathinweis').textContent()).toMatch(/^Gedruckt auf \d+ × A3/);
   const size = (await frame())!.split(',').map(Number);
   expect(size[2]! / size[3]!).toBeLessThan(1);
-  // Ohne Grafikkarte und neben den anderen Browsern kommt die Seite hier nur langsam zum Klick.
+  // Without a graphics card and beside the other browsers, the page gets to the click only slowly here.
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click({ timeout: patient(30_000) });
   await closed();
   const plan = await savedPlan(page);

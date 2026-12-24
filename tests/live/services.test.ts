@@ -1,7 +1,7 @@
 /**
- * Prüfung gegen die echten Kartendienste, braucht Netz: `npm run test:live`.
- * Sucht einen Ort, erzeugt den Plan und misst, ob die echte Karte beim Zoomen und Verschieben
- * deckungsgleich hinter dem Raster liegt.
+ * Checks against the real map services, needs network: `npm run test:live`.
+ * Searches a place, creates the plan and measures whether the real map lies congruently behind the grid when
+ * zooming and panning.
  */
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { decodePng } from '../../scripts/node-services.ts';
@@ -19,7 +19,7 @@ afterAll(async () => {
   await app?.close();
 });
 
-test('Suche und Erzeugung mit echten Daten', async () => {
+test('search and generation with real data', async () => {
   const { page } = app;
   const mode = page.getByTestId('kartenmodus');
   const ready = page.locator('[data-testid=kartenmodus][data-state=ready]');
@@ -30,7 +30,7 @@ test('Suche und Erzeugung mit echten Daten', async () => {
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).getByRole('button').first().click({ timeout: 15_000 });
   const begin = performance.now();
-  // Erst gilt noch der Plan von vorher.
+  // At first the plan from before still applies.
   await expect.poll(() => mode.getAttribute('data-lat'), { timeout: 15_000 }).not.toBe(start);
   await ready.waitFor({ timeout: 30_000 });
   const seconds = (performance.now() - begin) / 1000;
@@ -44,7 +44,7 @@ test('Suche und Erzeugung mit echten Daten', async () => {
   expect(app.errors).toEqual([]);
 });
 
-/** Anteil der Felder, deren Mitte (um `shift` mm versetzt) in der Karte dasselbe zeigt: Wasser oder Land. */
+/** Share of the fields whose centre (shifted by `shift` mm) shows the same in the map: water or land. */
 async function agreement(shift: Point): Promise<number> {
   const { page } = app;
   const box = (await page.getByTestId('echte-karte').boundingBox())!;
@@ -58,7 +58,7 @@ async function agreement(shift: Point): Promise<number> {
       const c = fieldCenter(col, row);
       const x = Math.round(origin.x + c.x * scale);
       const y = Math.round(origin.y + c.y * scale);
-      // Bedienelemente liegen am Rand der Karte.
+      // Controls lie at the edge of the map.
       if (x < box.x + 90 || x > box.x + box.width - 90) continue;
       if (y < box.y + 60 || y > box.y + box.height - 90) continue;
       const at = (y * picture.width + x) * 4;
@@ -74,7 +74,7 @@ async function agreement(shift: Point): Promise<number> {
 }
 let picture: { width: number; data: Uint8Array };
 
-test('echte Karte bleibt beim Zoomen und Verschieben deckungsgleich', async () => {
+test('the real map stays congruent when zooming and panning', async () => {
   const { page } = app;
   await page.getByRole('slider', { name: 'Echte Karte' }).fill('1');
   const move: [string, () => Promise<void>][] = [
@@ -109,7 +109,7 @@ test('echte Karte bleibt beim Zoomen und Verschieben deckungsgleich', async () =
     console.log(`${name}: ${(right! * 100).toFixed(1)} %, versetzt ${shifted.map((s) => (s * 100).toFixed(1)).join(' / ')} %`);
     await app.screenshot(`live-${name}`);
     expect(right).toBeGreaterThan(0.93);
-    // Um ein Feld versetzt muss es überall schlechter passen.
+    // Shifted by one field, it must fit worse everywhere.
     expect(right).toBeGreaterThan(Math.max(...shifted) + 0.01);
   }
   expect(app.errors).toEqual([]);

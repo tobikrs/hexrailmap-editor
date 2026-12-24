@@ -1,4 +1,4 @@
-/** Die Oberfläche einmal ganz durch: Werkzeuge, Dialoge, Suche, Kartengröße. */
+/** The user interface once all the way through: tools, dialogs, search, map size. */
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
@@ -16,9 +16,9 @@ const SIZE = boardSize(DEFAULT_COLS, DEFAULT_ROWS);
 let app: App;
 beforeAll(async () => {
   app = await startApp({ width: 1440, height: 900 });
-  // Ohne Bewegung ist jede Ansicht sofort fertig.
+  // Without motion every view is finished right away.
   await app.page.emulateMedia({ reducedMotion: 'reduce' });
-  // Kein Netz: Die Kartendienste sind hier nicht gefragt, nur ein Suchtreffer.
+  // No network: the map services are not asked here, only a search hit.
   await app.page.route(/openfreemap|amazonaws|photon/, (route) =>
     route.request().url().includes('photon')
       ? route.fulfill({
@@ -46,7 +46,7 @@ async function closeDialog(): Promise<void> {
   await app.page.locator('dialog').waitFor({ state: 'detached' });
 }
 
-test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
+test('start, paint, place a place, undo, all dialogs', async () => {
   const { page } = app;
   await page.goto(app.url);
   await button(/^Plan aus echter Landschaft/).click();
@@ -107,13 +107,13 @@ test('beginnen, malen, Ort setzen, rückgängig, alle Dialoge', async () => {
   expect(await width()).toBeCloseTo(before, 0);
 });
 
-test('Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte', async () => {
+test('keywords select tools, show places and search on the real map', async () => {
   const { page } = app;
   await page.goto(app.url);
   await page.getByRole('combobox').fill('Hamburg');
   await page.keyboard.press('Enter');
   await page.locator('dialog').getByRole('button', { name: /^Hamburg/ }).waitFor();
-  // Der erste Escape schließt nur die Trefferliste.
+  // The first Escape only closes the list of hits.
   await page.keyboard.press('Escape');
   await closeDialog();
 
@@ -129,14 +129,14 @@ test('Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte'
   await page.keyboard.press('Enter');
   expect(await page.getByLabel('Name', { exact: true }).inputValue()).toBe('Magdheim');
 
-  // Ohne Eingabe stehen die naheliegenden Schritte vorn; Escape zeigt wieder den nächsten Schritt.
+  // Without input the obvious steps come first; Escape shows the next step again.
   await page.keyboard.press('Control+k');
   await page.getByRole('listbox').getByRole('group', { name: 'Als Nächstes' }).waitFor();
   await page.keyboard.press('Escape');
   await page.getByTestId('schritt').waitFor();
 });
 
-test('Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der Auswahl aus', async () => {
+test('the map is large, nothing lies on the fields, properties make way for the selection', async () => {
   const { page } = app;
   await page.goto(app.url);
   await page.getByTestId('datei').setInputFiles(COAST);

@@ -1,9 +1,9 @@
-/** Auch auf schmaleren Fenstern bleibt alles sichtbar und erreichbar. */
+/** On narrower windows too, everything stays visible and reachable. */
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
 
-/** Mit Bezug zur echten Karte, damit auch deren Regler Platz braucht. */
+/** With a reference to the real map, so that its slider needs room too. */
 const PLAN = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url).pathname;
 
 const SIZES = [
@@ -16,7 +16,7 @@ const SIZES = [
 let app: App;
 beforeAll(async () => {
   app = await startApp();
-  // Ohne Bewegung ist jede Ansicht sofort fertig.
+  // Without motion every view is finished right away.
   await app.page.emulateMedia({ reducedMotion: 'reduce' });
 });
 afterAll(async () => {
@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 beforeEach(() => firstVisit(app));
 
-/** Schaltflächen, die abgeschnitten, verdeckt oder für ihren Text zu schmal sind. */
+/** Buttons that are cut off, covered or too narrow for their text. */
 const misplaced = (): Promise<string[]> =>
   app.page.evaluate(() => {
     const found: string[] = [];
@@ -43,7 +43,7 @@ const misplaced = (): Promise<string[]> =>
     return found;
   });
 
-test('nichts ist abgeschnitten oder verdeckt', async () => {
+test('nothing is cut off or covered', async () => {
   const { page } = app;
   await page.goto(app.url);
   await page.getByRole('button', { name: /^Leerer Plan/ }).waitFor();
@@ -60,7 +60,7 @@ test('nichts ist abgeschnitten oder verdeckt', async () => {
     await page.waitForTimeout(200);
     expect([size.width, await misplaced()]).toEqual([size.width, []]);
   }
-  // Auf dem schmalsten Fenster muss auch jedes gewählte Werkzeug Platz haben.
+  // On the narrowest window there must be room for every selected tool too.
   for (const { key, name } of TOOLS) {
     await page.keyboard.press(key.toLowerCase());
     expect([name, await misplaced()]).toEqual([name, []]);

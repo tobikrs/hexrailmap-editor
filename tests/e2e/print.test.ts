@@ -27,7 +27,7 @@ async function save(button: string): Promise<{ name: string; path: string }> {
   return { name: download.suggestedFilename(), path: await download.path() };
 }
 
-test('Vorschau und PDF für A3 und A4', async () => {
+test('preview and PDF for A3 and A4', async () => {
   const { page } = app;
   const pages = page.getByTestId('druckseite');
   expect(await pages.count()).toBe(1);
@@ -44,7 +44,7 @@ test('Vorschau und PDF für A3 und A4', async () => {
   expect(execFileSync('pdfinfo', [a4.path], { encoding: 'utf8' })).toMatch(/Pages:\s+3\n[^]*\(A4\)/);
 });
 
-test('Beiblatt als zusätzliche A4-Seite', async () => {
+test('supplement sheet as an additional A4 page', async () => {
   const { page } = app;
   await page.getByRole('checkbox', { name: 'Mit Beiblatt' }).check();
   expect(await page.getByTestId('druckseite').count()).toBe(4);
@@ -56,10 +56,10 @@ test('Beiblatt als zusätzliche A4-Seite', async () => {
   await page.getByRole('checkbox', { name: 'Mit Beiblatt' }).uncheck();
 });
 
-test('PNG mit 300 dpi und SVG in Millimetern', async () => {
+test('PNG at 300 dpi and SVG in millimetres', async () => {
   const png = await readFile((await save('PNG')).path);
   expect(png.subarray(1, 4).toString()).toBe('PNG');
-  // 391,6 mm Karte und 2 × 5 mm Rand bei 300 dpi.
+  // 391.6 mm map and 2 × 5 mm margin at 300 dpi.
   expect(png.readUInt32BE(16)).toBe(Math.round((401.6 / 25.4) * 300));
   const svg = await readFile((await save('SVG')).path, 'utf8');
   expect(svg).toMatch(/^<svg [^>]*width="401\.6mm"/);

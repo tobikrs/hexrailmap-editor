@@ -16,7 +16,7 @@ beforeEach(() => newPlan(app.page));
 
 const press = (key: string) => app.page.keyboard.press(key);
 
-test('Radierer macht Gelände zu Flachland, ein Zug ist ein Schritt', async () => {
+test('the eraser turns terrain into flat land, one drag is one step', async () => {
   const { page } = app;
   await press('2');
   await dragMap(page, [fieldCenter(2, 4), fieldCenter(8, 4)]);
@@ -32,7 +32,7 @@ test('Radierer macht Gelände zu Flachland, ein Zug ist ein Schritt', async () =
   expect(terrainOf(await savedPlan(page), '6,4')).toBe('hill');
 });
 
-test('Wer auf einem Fluss ansetzt, behält die Hügel daneben', async () => {
+test('starting on a river keeps the hills next to it', async () => {
   const { page } = app;
   await press('2');
   await clickField(page, 5, 4);
@@ -41,14 +41,14 @@ test('Wer auf einem Fluss ansetzt, behält die Hügel daneben', async () => {
   expect((await savedPlan(page)).rivers.size).toBe(3);
 
   await press('e');
-  // Entlang der rechten Kante, am Ende quer durch das Hügelfeld.
+  // Along the right edge, at the end straight across the hill field.
   const [a, b] = [vertexPoint(fieldVertices(5, 4)[1]!), vertexPoint(fieldVertices(5, 4)[2]!)];
   await dragMap(page, [{ x: a.x, y: (a.y + b.y) / 2 }, fieldCenter(5, 4)]);
   let plan = await savedPlan(page);
   expect(plan.rivers.has(fieldEdge(5, 4, 1))).toBe(false);
   expect(terrainOf(plan, '5,4')).toBe('hill');
 
-  // Im Gelände angesetzt, radiert der Zug alles auf seinem Weg.
+  // Started on terrain, the drag erases everything on its way.
   const [c, d] = [vertexPoint(fieldVertices(5, 4)[2]!), vertexPoint(fieldVertices(5, 4)[3]!)];
   await dragMap(page, [fieldCenter(5, 4), { x: (c.x + d.x) / 2, y: (c.y + d.y) / 2 }]);
   plan = await savedPlan(page);
@@ -56,7 +56,7 @@ test('Wer auf einem Fluss ansetzt, behält die Hügel daneben', async () => {
   expect(plan.rivers.has(fieldEdge(5, 4, 2))).toBe(false);
 });
 
-test('Auf einer Kante mit Fluss und Grenze nimmt ein Zug nur eine Linie, das Gelände bleibt', async () => {
+test('on an edge with river and border a drag takes only one line, the terrain stays', async () => {
   const { page } = app;
   await press('2');
   await clickField(page, 5, 4);
@@ -80,10 +80,10 @@ test('Auf einer Kante mit Fluss und Grenze nimmt ein Zug nur eine Linie, das Gel
   expect(await state()).toEqual([0, 0, 'land']);
 });
 
-test('Übernommene Nummern werden frei und lassen sich gleich wieder vergeben', async () => {
+test('numbers taken over become free and can be assigned again right away', async () => {
   const { page } = app;
   await press('o');
-  // Nur links: Rechts schweben die Eigenschaften über der Karte.
+  // Only on the left: on the right the properties float over the map.
   for (let i = 0; i < 30; i++) await clickField(page, i % 6, 2 * Math.floor(i / 6));
   const names = page.getByLabel('Name', { exact: true });
   await names.fill('Letzter');

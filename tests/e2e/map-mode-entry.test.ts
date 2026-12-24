@@ -1,4 +1,4 @@
-/** Alle Wege in den Kartenmodus, je nach offenem Plan. */
+/** All ways into map mode, depending on the open plan. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { clickField, fileMenu, savedPlan } from './map.ts';
@@ -26,7 +26,7 @@ async function cancel(): Promise<void> {
   await closed();
 }
 
-test('Startansicht: drei Anfänge, ein Ort führt gleich zu den Treffern', async () => {
+test('start view: three beginnings, a place leads straight to the hits', async () => {
   const { page } = app;
   await page.locator('.choices button').first().waitFor();
   expect(await page.locator('.choices button b').allInnerTexts()).toEqual(['Plan aus echter Landschaft', 'Leerer Plan', 'Beispiel öffnen']);
@@ -39,7 +39,7 @@ test('Startansicht: drei Anfänge, ein Ort führt gleich zu den Treffern', async
   await cancel();
 });
 
-test('Leerer Plan: „Echte Landschaft“ legt ohne Hinweis einen neuen Plan an', async () => {
+test('empty plan: “Echte Landschaft” creates a new plan without a note', async () => {
   const { page } = app;
   await page.getByRole('button', { name: /^Leerer Plan/ }).click();
   await page.getByRole('button', { name: 'Echte Landschaft' }).click();
@@ -47,13 +47,13 @@ test('Leerer Plan: „Echte Landschaft“ legt ohne Hinweis einen neuen Plan an'
   await heading('Aus echter Landschaft');
   expect(await note().count()).toBe(0);
   await page.getByRole('button', { name: 'Neuen Plan anlegen' }).waitFor();
-  // Die Messwerte nennen, wie lange der Plan gebraucht hat.
+  // The measurements say how long the plan took.
   await page.keyboard.press('m');
   await page.getByTestId('planzeit').getByText(/[\d,]+ s bei 32 × 24 Feldern/).waitFor();
   await cancel();
 });
 
-test('Gezeichneter Plan: Hinweis auf „Frühere Pläne“, K und G öffnen dasselbe', async () => {
+test('drawn plan: note on “Frühere Pläne”, K and G open the same', async () => {
   const { page } = app;
   await page.keyboard.press('3');
   await clickField(page, 10, 10);
@@ -69,7 +69,7 @@ test('Gezeichneter Plan: Hinweis auf „Frühere Pläne“, K und G öffnen dass
   await closed();
 });
 
-test('Plan mit Ort: „Ausschnitt ändern“ an derselben Stelle, auch aus Menü und Befehlssuche', async () => {
+test('plan with a location: “Ausschnitt ändern” at the same spot, from menu and command search too', async () => {
   const { page } = app;
   const plan = await savedPlan(page);
   await page.getByRole('button', { name: 'Ausschnitt ändern' }).click();
@@ -93,9 +93,9 @@ test('Plan mit Ort: „Ausschnitt ändern“ an derselben Stelle, auch aus Menü
   }
 });
 
-test('K und G wirken erst, wenn der gesicherte Plan da ist', async () => {
+test('K and G only work once the saved plan is there', async () => {
   const { page } = app;
-  // Die Sicherung antwortet erst, wenn der Test sie freigibt.
+  // The saved copy only answers when the test releases it.
   await page.addInitScript(() => {
     const gate = new Promise<void>((resolve) => Object.assign(window, { release: resolve }));
     const open = indexedDB.open.bind(indexedDB);

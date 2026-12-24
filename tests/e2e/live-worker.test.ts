@@ -1,4 +1,6 @@
-/** Worker der Live-Vorschau im Browser: gleiche Blöcke wie die Rechnung in Node. Kartendaten sind gespeichert. */
+/**
+ * Worker of the live preview in the browser: the same blocks as the computation in Node. Map data are stored.
+ */
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { Route } from 'playwright-core';
 import { cacheName, offlineServices, readBundle } from '../../scripts/node-services.ts';
@@ -32,13 +34,13 @@ beforeAll(async () => {
 });
 afterAll(() => app?.close());
 
-/** Zeigt dem Worker einen Ausschnitt und wartet, bis er fertig ist oder aufgibt. */
+/** Shows the worker an excerpt and waits until it is finished or gives up. */
 const show = (view: View) =>
   app.page.evaluate(
     (view) =>
       new Promise<{ blocks: Block[]; error: string | null }>((resolve, reject) => {
         const holder = window as unknown as { liveWorker?: Worker };
-        // Als Variable, damit TypeScript den Pfad des Entwicklungsservers nicht auflöst.
+        // As a variable, so that TypeScript does not resolve the path of the development server.
         const path = '/src/ui/live-worker.ts';
         const worker = (holder.liveWorker ??= new Worker(path, { type: 'module' }));
         const blocks: Block[] = [];
@@ -53,7 +55,7 @@ const show = (view: View) =>
     view,
   );
 
-/** Fragt denselben Worker nach den Ländern eines Plans. */
+/** Asks the same worker for the countries of a plan. */
 const countries = (area: PlanArea) =>
   app.page.evaluate(
     (area) =>
@@ -70,7 +72,7 @@ const countries = (area: PlanArea) =>
 test.each([
   ['hamburg', ['hamburg.kacheln', 'hamburg.vorschau']],
   ['europa', ['europa.vorschau']],
-])('%s: Blöcke wie in Node', async (id, bundles) => {
+])('%s: blocks as in Node', async (id, bundles) => {
   const { lattice, corner, cols, rows, homes } = PREVIEWS.find((p) => p.id === id)!;
   const read = await Promise.all(bundles.map((name) => readBundle(new URL(`../fixtures/${name}.gz`, import.meta.url).pathname)));
   files = new Map(read.flatMap((bundle) => [...bundle]));
@@ -78,7 +80,7 @@ test.each([
   const expected = await previewBlocks(lattice, range, offlineServices(files));
 
   if (id === 'hamburg') {
-    // Ohne Netz meldet der Worker den Grund, ein neuer Versuch holt alles nach.
+    // Without network the worker reports the reason, a new attempt fetches everything.
     offline = true;
     expect(await show({ lattice, ...range })).toMatchObject({ blocks: [], error: expect.stringContaining('') });
     offline = false;
@@ -86,7 +88,7 @@ test.each([
   const { blocks, error } = await show({ lattice, ...range });
   expect(error).toBeNull();
   expect(new Map(blocks.map((block) => [blockKey(block), block]))).toEqual(expected.blocks);
-  // Schon Gesendetes kommt nicht noch einmal.
+  // What has been sent already does not come again.
   expect(await show({ lattice, ...range })).toEqual({ blocks: [], error: null });
 
   if (homes.length === 0) return;
@@ -96,7 +98,7 @@ test.each([
   const wanted = await previewBlocks(lattice, range, offlineServices(files), { home });
   expect(new Map(bordered.blocks.map((block) => [blockKey(block), block]))).toEqual(wanted.blocks);
   expect(bordered.blocks.some((block) => block.borders.length > 0)).toBe(true);
-  // Zur Wahl steht, was der Plan zeigt.
+  // What the plan shows is available for choice.
   const choices = await countries({ lattice, corner, cols, rows });
   expect(choices).toContainEqual({ id: home[0], name: homes[0] });
 });

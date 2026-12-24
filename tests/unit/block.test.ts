@@ -1,4 +1,4 @@
-/** Vorschaublöcke und der fertige Plan sehen gleich aus. */
+/** Preview blocks and the finished plan look the same. */
 import { expect, test } from 'vitest';
 import { BLOCK, BLOCK_FIELDS, fieldInBlock } from '../../src/geo/live/grid.ts';
 import type { Block } from '../../src/geo/live/live-map.ts';
@@ -24,8 +24,8 @@ const lookupIn =
   (col: number, row: number): Terrain | undefined =>
     col >= 0 && col < BLOCK && row >= 0 && row < BLOCK ? given.terrain[row * BLOCK + col] : undefined;
 
-/** Ein Plan so groß wie ein Block zeigt dieselben Umrisse und Schraffen im Inneren. */
-test('Umrisse und Schraffen wie im fertigen Plan', () => {
+/** A plan the size of a block shows the same outlines and hachures on the inside. */
+test('outlines and hachures as in the finished plan', () => {
   const terrain = (col: number, row: number): Terrain => (col < 2 ? 'sea' : col > 4 && row > 2 ? 'hill' : 'land');
   const one = block(terrain);
   const plan = {
@@ -34,14 +34,14 @@ test('Umrisse und Schraffen wie im fertigen Plan', () => {
   };
   const preview = blockShapes(one, lookupIn(one));
   const final = buildScene(plan);
-  // Außen fehlen die Nachbarblöcke, dort gilt das eigene Gelände und es entsteht kein Umriss.
+  // Outside, the neighbouring blocks are missing, the own terrain applies there and no outline appears.
   expect(strokes(preview, COLOR_STYLE.hachure).length).toBeGreaterThan(0);
   expect(strokes(preview, COLOR_STYLE.hachure).length).toBeLessThanOrEqual(strokes(final, COLOR_STYLE.hachure).length);
   expect(strokes(preview, COLOR_STYLE.waves)).toEqual(strokes(final, COLOR_STYLE.waves));
   expect(strokes(preview, COLOR_STYLE.outline).length).toBeGreaterThan(0);
 });
 
-test('Jedes Gelände füllt nur seine Felder', () => {
+test('each terrain fills only its fields', () => {
   const one = block((col) => (col === 0 ? 'lake' : 'land'));
   const fills = paths(blockShapes(one, lookupIn(one))).filter((s) => s.fill);
   const fields = Object.fromEntries(fills.map((s) => [s.fill, s.path.filter(([command]) => command === 'Z').length]));
@@ -49,8 +49,8 @@ test('Jedes Gelände füllt nur seine Felder', () => {
   expect(fields[COLOR_STYLE.land]).toBe(BLOCK_FIELDS - BLOCK);
 });
 
-test('Grenze wie im fertigen Plan, auf einem Fluss jenseits davon', () => {
-  // Ausland sind die zwei linken Spalten, die Grenze läuft dazwischen, ein Stück davon am Fluss.
+test('border as in the finished plan, on a river beyond it', () => {
+  // Abroad are the two left columns, the border runs between them, a part of it on the river.
   const abroad = Array.from({ length: BLOCK_FIELDS }, (_, i) => fieldInBlock({ x: 0, y: 0 }, i).col < 2);
   const borders = Array.from({ length: BLOCK }, (_, row) => [fieldEdge(1, row, 0), row % 2 ? fieldEdge(1, row, 1) : fieldEdge(1, row, 5)]).flat() as EdgeKey[];
   const inside = [...new Set(borders)].filter((edge) => edge === fieldEdge(1, 2, 0) || edge === fieldEdge(1, 3, 0));

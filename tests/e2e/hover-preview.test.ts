@@ -1,4 +1,4 @@
-/** Vorschau unter dem Zeiger und nächster Schritt in der Statuszeile. */
+/** Preview under the pointer and next step in the status line. */
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter, fieldEdge, type Point } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
@@ -28,7 +28,7 @@ const fields = () =>
     .evaluateAll((all) => all.map((e) => e.getAttribute('data-feld')).sort());
 const kind = () => target().getAttribute('data-art');
 
-test('Pinsel zeigt genau die Felder, die er färbt', async () => {
+test('the brush shows exactly the fields it colours', async () => {
   const { page } = app;
   await press('b');
   await press('3');
@@ -47,7 +47,7 @@ test('Pinsel zeigt genau die Felder, die er färbt', async () => {
   await press('#');
 });
 
-test('Flusswerkzeug zeigt die Kante, die der Klick setzt', async () => {
+test('the river tool shows the edge that the click sets', async () => {
   const { page } = app;
   await press('r');
   expect(await step()).toMatch(/^An den Kanten entlangziehen/);
@@ -59,11 +59,11 @@ test('Flusswerkzeug zeigt die Kante, die der Klick setzt', async () => {
   expect([...(await savedPlan(page)).rivers]).toEqual([shown]);
   expect([0, 1, 2, 3, 4, 5].map((d) => fieldEdge(5, 4, d))).toContain(shown);
   await pointAt({ x: edge.x + 0.3, y: edge.y });
-  // Ein zweiter Klick würde sie wieder löschen.
+  // A second click would delete it again.
   expect(await kind()).toBe('remove');
 });
 
-test('Statuszeile führt durch die Fähre und sagt, warum etwas nicht geht', async () => {
+test('the status line guides through the ferry and says why something is not possible', async () => {
   const { page } = app;
   await press('t');
   expect(await step()).toMatch(/^Fähren brauchen Wasser/);
@@ -87,7 +87,7 @@ test('Statuszeile führt durch die Fähre und sagt, warum etwas nicht geht', asy
   expect((await savedPlan(page)).ferries).toEqual([]);
 });
 
-test('Ort: gesperrtes Feld, Setzen, Auswählen und Radieren', async () => {
+test('place: blocked field, placing, selecting and erasing', async () => {
   const { page } = app;
   await press('3');
   await clickField(page, 2, 2);
@@ -107,16 +107,16 @@ test('Ort: gesperrtes Feld, Setzen, Auswählen und Radieren', async () => {
   expect([await kind(), await fields()]).toEqual(['remove', ['5,4']]);
 });
 
-test('Leertaste löst eine angesprungene Schaltfläche aus', async () => {
+test('the space bar triggers a button that has focus', async () => {
   const { page } = app;
-  // Weg von der Karte, sonst schiebt die Leertaste sie.
+  // Away from the map, otherwise the space bar pans it.
   await page.getByRole('button', { name: 'Radierer' }).hover();
   await page.getByRole('button', { name: 'Fluss' }).focus();
   await press(' ');
   expect(await page.getByRole('button', { name: 'Fluss' }).getAttribute('aria-pressed')).toBe('true');
 });
 
-test('Kartenrand lässt sich malen und radieren, trägt aber keine Orte', async () => {
+test('the map rim can be painted and erased, but carries no places', async () => {
   const { page } = app;
   const rim = { x: 2.5, y: fieldCenter(0, 1).y };
   await press('b');

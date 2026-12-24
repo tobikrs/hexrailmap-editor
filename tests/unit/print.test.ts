@@ -41,7 +41,7 @@ interface Raster {
   height: number;
   data: Uint8Array;
 }
-/** Graustufenbild einer Seite mit `density` Bildpunkten je Millimeter. */
+/** Greyscale image of a page with `density` pixels per millimetre. */
 function raster(file: string, page: number, density: number): Raster {
   const dpi = String(density * 25.4);
   const out = execFileSync(
@@ -53,8 +53,8 @@ function raster(file: string, page: number, density: number): Raster {
   return { width: Number(head[1]), height: Number(head[2]), data: out.subarray(head[0].length) };
 }
 
-describe('Aufteilung', () => {
-  test('Standardplan: 1 × A3, 3 × A4, verkleinert 2 × A4', () => {
+describe('division into sheets', () => {
+  test('standard plan: 1 × A3, 3 × A4, scaled down 2 × A4', () => {
     const count = (options: PrintOptions) => pageCount(layoutPages(plan, options));
     expect(count({ paper: 'A3', fit: false })).toBe(1);
     expect(count({ paper: 'A4', fit: false })).toBe(3);
@@ -70,7 +70,7 @@ describe('Aufteilung', () => {
     [120, 80],
     [120, 5],
     [5, 80],
-  ])('Plan %i × %i: Blätter decken alles ab und halten den Rand ein', (cols, rows) => {
+  ])('plan %i × %i: sheets cover everything and keep the margin', (cols, rows) => {
     for (const paper of ['A3', 'A4'] as const) {
       for (const fit of [false, true]) {
         const layout = layoutPages(createPlan(cols, rows), { paper, fit });
@@ -87,7 +87,7 @@ describe('Aufteilung', () => {
     }
   });
 
-  test('lange Quellenangaben und Titel bleiben im Streifen, der Plan auf einem A3-Blatt', () => {
+  test('long source credits and titles stay in the strip, the plan on one A3 sheet', () => {
     const busy: Plan = {
       ...plan,
       title: 'Ein außerordentlich langer Titel für einen Spielplan an der Nordsee',
@@ -105,7 +105,7 @@ describe('Aufteilung', () => {
   });
 });
 
-describe('PDF nachgemessen', () => {
+describe('PDF re-measured', () => {
   let a3: string;
   let a4: string;
   beforeAll(async () => {
@@ -115,7 +115,7 @@ describe('PDF nachgemessen', () => {
     ]);
   });
 
-  test('Seitenformat exakt A3 und A4, Schriften eingebettet, Text lesbar', () => {
+  test('page format exactly A3 and A4, fonts embedded, text readable', () => {
     const sizes = (file: string) =>
       [...tool('pdfinfo', '-l', '99', file).matchAll(/size:\s+([\d.]+) x ([\d.]+)/g)].map((m) =>
         [m[1], m[2]].map((points) => (Number(points) / 72) * 25.4),
@@ -131,11 +131,11 @@ describe('PDF nachgemessen', () => {
     }
   });
 
-  test('Kontrollstrecke misst 100 mm, auch auf verkleinerten Seiten', async () => {
+  test('the control bar measures 100 mm, on scaled-down pages too', async () => {
     const small = await pdf('a4klein', plan, { paper: 'A4', fit: true });
     for (const [file, page] of [[a3, 1], [a4, 3], [small, 2]] as const) {
       const image = raster(file, page, 10);
-      // Durchgehend dunkle Strecken im unteren Teil; der Kartenrahmen ist deutlich länger.
+      // Continuous dark stretches in the lower part; the map frame is clearly longer.
       const runs = new Set<number>();
       for (let y = Math.round(image.height * 0.85); y < image.height; y++) {
         let run = 0;
@@ -148,14 +148,14 @@ describe('PDF nachgemessen', () => {
         }
       }
       const longest = Math.max(...runs);
-      // Eine Linienbreite (0,15 mm) gehört dazu.
+      // One line width (0.15 mm) belongs to it.
       expect(Math.abs(longest / 10 - 100)).toBeLessThanOrEqual(0.3);
     }
   });
 
-  test('Felder messen 12,0 mm von Kante zu Kante', async () => {
+  test('fields measure 12.0 mm from edge to edge', async () => {
     const image = raster(await pdf('raster', createPlan(8, 8), { paper: 'A4', fit: false }), 1, 20);
-    // Zeile knapp über den Koordinaten im ersten Feld: dort stehen nur senkrechte Kanten.
+    // Row just above the coordinates in the first field: only upright edges stand there.
     const { height } = buildCanvas(createPlan(8, 8));
     const y = Math.round(((297 - height) / 2 + 0.8 + 6.93 - 2) * 20);
     const lines: number[] = [];
@@ -163,13 +163,13 @@ describe('PDF nachgemessen', () => {
       const dark = (at: number) => image.data[y * image.width + at]! < 225;
       if (dark(x) && !dark(x - 1)) lines.push(x / 20);
     }
-    // Rahmen und erste Kante fallen zusammen, dahinter folgen die übrigen Kanten.
+    // Frame and first edge coincide, after them follow the other edges.
     const steps = lines.slice(2, 8).map((x, i) => x - lines[i + 1]!);
     expect(steps).toHaveLength(6);
     for (const step of steps) expect(Math.abs(step - 12)).toBeLessThanOrEqual(0.06);
   });
 
-  test('die A4-Teile ergeben zusammen den A3-Plan', () => {
+  test('the A4 parts together give the A3 plan', () => {
     const density = 5;
     const whole = raster(a3, 1, density);
     const layout = layoutPages(plan, { paper: 'A4', fit: false });

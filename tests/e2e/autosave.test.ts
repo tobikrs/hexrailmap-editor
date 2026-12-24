@@ -1,4 +1,4 @@
-/** Kein Weg darf ungespeicherte Arbeit ohne Spur verschwinden lassen. */
+/** No path may let unsaved work vanish without a trace. */
 import { readFile } from 'node:fs/promises';
 import type { BrowserContext, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
@@ -12,7 +12,7 @@ beforeAll(async () => {
   app = await startApp();
 });
 afterAll(() => app?.close());
-/** Jeder Test hat einen eigenen Browserspeicher. */
+/** Every test has a browser storage of its own. */
 beforeEach(async () => {
   errors = [];
   context = await app.page.context().browser()!.newContext({ viewport: { width: 1280, height: 800 } });
@@ -38,7 +38,7 @@ async function openFixture(page: Page): Promise<void> {
   await page.getByText('„beispiel.dampfross.json“ geöffnet.').waitFor();
 }
 
-test('sofort nach einer Änderung neu geladen: Die Änderung ist noch da', async () => {
+test('reloaded right after a change: the change is still there', async () => {
   const page = await openApp();
   await openFixture(page);
   await saved(page);
@@ -49,11 +49,11 @@ test('sofort nach einer Änderung neu geladen: Die Änderung ist noch da', async
   await expect.poll(() => page.getByLabel('Titel des Plans').inputValue()).toBe('Letzte Änderung');
 });
 
-test('ersetzter Plan ist auch nach dem Neuladen unter „Frühere Pläne“', async () => {
+test('a replaced plan is under “Frühere Pläne” after reloading too', async () => {
   const page = await openApp();
   await openFixture(page);
   const before = await savedPlan(page);
-  // Zweimal kurz hintereinander, dann sofort neu laden: der ungünstigste Fall.
+  // Twice in quick succession, then reload right away: the worst case.
   await fileMenu(page, 'Beispiel öffnen');
   await page.locator('dialog').getByRole('button', { name: 'Schweiz' }).click();
   await page.locator('dialog').waitFor({ state: 'detached' });
@@ -70,7 +70,7 @@ test('ersetzter Plan ist auch nach dem Neuladen unter „Frühere Pläne“', as
   expect(await savedPlan(page)).toEqual(before);
 });
 
-test('unlesbare Sicherung: bleibt erhalten, auch wenn danach neu gezeichnet wird', async () => {
+test('unreadable saved copy: it is kept, even if drawing goes on afterwards', async () => {
   const text = (await readFile(FIXTURE, 'utf8')).replace(/"version": \d+/, '"version": 9');
   const page = await openApp();
   await openFixture(page);
@@ -102,12 +102,12 @@ test('unlesbare Sicherung: bleibt erhalten, auch wenn danach neu gezeichnet wird
   expect(await readFile(await download.path(), 'utf8')).toBe(text);
 });
 
-test('zwei Fenster: Der verdrängte Stand wird gemeldet und bleibt erhalten', async () => {
+test('two windows: the displaced state is reported and kept', async () => {
   const first = await openApp();
   await openFixture(first);
   await saved(first);
   const second = await openApp();
-  // Das zweite Fenster lädt unter Last länger als die übliche Sekunde.
+  // Under load the second window takes longer than the usual second to load.
   await expect.poll(() => second.getByLabel('Titel des Plans').inputValue(), { timeout: patient(10_000) }).not.toBe('');
   const rename = async (page: Page, title: string) => {
     await page.bringToFront();

@@ -23,7 +23,7 @@ const fonts: FontFiles = {
   italic: font('400Regular_Italic/FiraSans_400Regular_Italic'),
 };
 
-/** Die Texte der Seite selbst, ohne die Symbole der Legende und die Quellen in Gruppen. */
+/** The texts of the page itself, without the symbols of the legend and the sources in groups. */
 const texts = (shapes: readonly Shape[]): TextShape[] =>
   shapes.filter((s): s is TextShape => s.type === 'text');
 
@@ -34,8 +34,8 @@ const busy: Plan = {
   sources: ['© OpenStreetMap-Mitwirkende (ODbL)', 'Ländergrenzen: Natural Earth'],
 };
 
-describe('Beiblatt', () => {
-  test('A4 hoch mit allen Nummern, Sonderzielen und Kosten aus rules.ts', () => {
+describe('supplement sheet', () => {
+  test('A4 portrait with all numbers, special destinations and costs from rules.ts', () => {
     const sheet = buildSupplements(plan)[0]!;
     expect([sheet.width, sheet.height]).toEqual([210, 297]);
     const all = texts(sheet.shapes).map((t) => t.text);
@@ -43,19 +43,19 @@ describe('Beiblatt', () => {
       for (let ones = 1; ones <= 6; ones++) expect(all).toContain(`${tens}${ones}`);
     }
     for (let n = 1; n <= 6; n++) expect(all).toContain(`S${n}`);
-    // Eine Stadt mit drei Nummern steht bei jeder.
+    // A town with three numbers stands at each of them.
     expect(all.filter((t) => t === 'Magdheim')).toHaveLength(3);
     for (const cost of [...Object.values(BUILD_COSTS), FERRY_PURCHASE, FERRY_USE]) {
       expect(all).toContain(`${cost}`);
     }
   });
 
-  test('fehlende Nummern sind als nicht vergeben gekennzeichnet', () => {
+  test('missing numbers are marked as not assigned', () => {
     const all = texts(buildSupplements(createPlan(8, 8))[0]!.shapes).map((t) => t.text);
     expect(all.filter((t) => t === 'nicht vergeben')).toHaveLength(42);
   });
 
-  test('lange Namen bleiben in ihrer Spalte, alles auf der Seite', () => {
+  test('long names stay in their column, everything on the page', () => {
     const sheet = buildSupplements(busy)[0]!;
     const long = texts(sheet.shapes).filter((t) => t.text === LONG);
     expect(long.length).toBeGreaterThanOrEqual(3);
@@ -69,7 +69,7 @@ describe('Beiblatt', () => {
     expect(Math.max(...lowest)).toBeLessThan(287);
   });
 
-  test('wird als letzte Seite ins PDF übernommen, Umlaute und ß lesbar', async () => {
+  test('goes into the PDF as the last page, umlauts and ß readable', async () => {
     const pages = buildPages(busy, { paper: 'A3', fit: false, supplement: true });
     expect(pages).toHaveLength(2);
     const file = join(folder, 'beiblatt.pdf');
