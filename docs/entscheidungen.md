@@ -316,3 +316,23 @@ Umsetzung am 24.12.2026 nach freigegebenem Plan.
 - **Das Beschnittfeld erscheint nur,** wenn die Druckerei gewählt ist.
 - **Verkleinerte Fassungen zum Selbstdrucken bleiben alle im Dialog,** auch A4 verkleinert bei großen Plänen.
 - **PNG und SVG bleiben in Bildschirmfarben,** auch wenn die Druckerei gewählt ist.
+
+## Würfel im Kern
+
+Umsetzung am 24.12.2026 nach freigegebenem Plan.
+
+- **Die Würfel gehören zum Plan,** nicht zu den Einstellungen des Generators, weil auch gezeichnete Pläne welche haben. Vorgabe sind zwei W6.
+- **Jeder Würfel liefert eine Stelle,** nie die Summe. Der kleinere zählt vorn, so entstehen wenige große Gegenden.
+- **Format 5 nur bei anderen Würfeln,** alle anderen Pläne werden unverändert gespeichert.
+- **Freie Nummern sind ein Hinweis,** ein Fehler bleibt es nur ohne jede Nummer.
+- **Bis zu N/9 Städte bekommen zwei Nummern,** die feste Grenze von vier entfällt. Höchstens drei je Ort.
+- **Sonderziele bleiben sechs.**
+
+### Selbst entschieden
+
+- **Drei Würfel stehen als `[2, b, c]` in der Datei.** Der halbierende Würfel ist damit nicht festgehalten; für die Nummern ist er gleichgültig.
+- **Reichen die Nummern beim Neuverteilen nicht,** geben zuerst Städte ihre zusätzlichen ab, ehe ein Ort leer ausgeht.
+- **„Behalten“ ist nur vorgeschlagen, wenn es alle Nummern der alten Würfel weiter gibt,** auch wenn der Plan die wegfallenden gar nicht nutzt. Ohne vergebene Nummern ist es immer vorgeschlagen.
+- **Stand die gewünschte Zahl auf der Obergrenze,** wandert sie beim Würfelwechsel mit.
+- **Dreistellige Nummern einer Stadt stehen untereinander** in 3,4 mm, bei drei nicht aufeinanderfolgenden in 2,5 mm.
+- **Das Beiblatt trennt keine Gegend auf zwei Spalten.** Bis 36 Nummern hat es zwei Spalten wie bisher.
