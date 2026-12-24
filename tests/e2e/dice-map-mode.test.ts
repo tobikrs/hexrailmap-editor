@@ -1,6 +1,6 @@
 /** The dice panel in the map mode: limits, keyboard, the slider and taking over the plan. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { fileMenu, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 

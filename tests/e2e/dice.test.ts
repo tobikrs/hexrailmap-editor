@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { diceFromSides } from '../../src/core/dice.ts';
 import { serializePlan } from '../../src/core/file.ts';
 import { createPlan, type Plan } from '../../src/core/plan.ts';
-import { mapMode, region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, region, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { savedPlan, showPlaces } from './map.ts';
 import { patient } from './helper.ts';
 

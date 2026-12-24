@@ -16,7 +16,7 @@ import {
   type Paper,
   type PrintOptions,
 } from '../../src/render/tiling.ts';
-import { busy, fonts, raster, type Raster } from './druck-helfer.ts';
+import { busy, fonts, raster, type Raster } from './print-helper.ts';
 import { tempFolder } from './temp-folder.ts';
 
 const folder = tempFolder();

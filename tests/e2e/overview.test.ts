@@ -1,6 +1,6 @@
 /** The overview map in the map mode: only close up, can be folded away, only shows. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { patient } from './helper.ts';
 
 vi.setConfig({ testTimeout: patient(150_000) });

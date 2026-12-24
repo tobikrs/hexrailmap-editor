@@ -1,6 +1,6 @@
 /** Alle Wege in den Kartenmodus, je nach offenem Plan. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { clickField, fileMenu, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 

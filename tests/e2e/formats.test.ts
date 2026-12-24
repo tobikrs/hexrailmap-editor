@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
-import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { fileMenu, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 

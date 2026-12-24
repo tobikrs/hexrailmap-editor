@@ -12,7 +12,7 @@ import { borderPen } from '../../src/render/scene.ts';
 import type { Sheet } from '../../src/render/shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE } from '../../src/render/style.ts';
 import { buildShopSheet, buildShopSupplements } from '../../src/render/tiling.ts';
-import { busy, fonts } from './druck-helfer.ts';
+import { busy, fonts } from './print-helper.ts';
 import { tempFolder } from './temp-folder.ts';
 
 const folder = tempFolder();

@@ -4,7 +4,7 @@ import type { EdgeKey } from '../../src/core/hex.ts';
 import type { Terrain } from '../../src/core/plan.ts';
 import type { GenerateOptions } from '../../src/geo/generate/types.ts';
 import type { MapSession } from '../../src/ui/map-session.svelte.ts';
-import { region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { region, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { patient } from './helper.ts';
 
 vi.setConfig({ testTimeout: patient(90_000) });

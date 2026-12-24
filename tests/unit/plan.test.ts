@@ -350,7 +350,7 @@ describe('Plandatei', () => {
     expect(version).toBe(4);
     const { places: oldPlaces, version: _, terrain: oldTerrain, ...oldRest } = raw;
     expect(rest).toEqual(oldRest);
-    // Das Ausland von damals ist heute Land hinter einer Grenze, siehe `grenze.test.ts`.
+    // Das Ausland von damals ist heute Land hinter einer Grenze, siehe `border.test.ts`.
     expect(terrain).toEqual((oldTerrain as string[]).map((row) => row.replaceAll('A', 'F')));
     expect(borders).toEqual((JSON.parse(fixture) as { borders: string[] }).borders);
     expect(places).toEqual(oldPlaces.map(({ number, ...place }) => ({ ...place, numbers: [number] })));

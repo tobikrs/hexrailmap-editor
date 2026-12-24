@@ -1,7 +1,7 @@
 /** Die Spalte mit den Einstellungen: Regler, Heimatland, und was davon im Plan bleibt. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame, type Plan } from '../../src/core/plan.ts';
-import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { clickField, fileMenu, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 

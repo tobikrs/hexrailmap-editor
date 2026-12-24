@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { serializePlan } from '../../src/core/file.ts';
 import { createPlan } from '../../src/core/plan.ts';
-import { expectSamePlace, mapMode, region, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
+import { expectSamePlace, mapMode, region, startMapApp, unexpected, type MapApp } from './map-mode-helper.ts';
 import { clickField, savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 

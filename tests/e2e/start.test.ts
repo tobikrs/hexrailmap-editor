@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { fieldCenter } from '../../src/core/hex.ts';
 import { startApp, type App } from './helper.ts';
-import { mockServices } from './kartenmodus-helfer.ts';
+import { mockServices } from './map-mode-helper.ts';
 import { clickField, FIXTURE, savedPlan, toScreen } from './map.ts';
 
 let app: App;

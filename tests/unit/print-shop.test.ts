@@ -14,7 +14,7 @@ import {
   PAPER_SIZES,
   shopPaper,
 } from '../../src/render/tiling.ts';
-import { busy, fonts, raster } from './druck-helfer.ts';
+import { busy, fonts, raster } from './print-helper.ts';
 import { tempFolder } from './temp-folder.ts';
 
 const folder = tempFolder();

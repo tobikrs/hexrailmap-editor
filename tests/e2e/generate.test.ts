@@ -1,7 +1,7 @@
 /** Plan aus der echten Landschaft: was entsteht, die echte Karte dahinter, Abbruch beim Laden. */
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame } from '../../src/core/plan.ts';
-import { mapMode, startMapApp, type MapApp } from './kartenmodus-helfer.ts';
+import { mapMode, startMapApp, type MapApp } from './map-mode-helper.ts';
 import { savedPlan } from './map.ts';
 import { patient } from './helper.ts';
 
