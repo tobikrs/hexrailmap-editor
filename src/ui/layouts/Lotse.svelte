@@ -30,7 +30,7 @@
   let width = $state(0);
   let leftRail = $state(0);
   let rightRail = $state(0);
-  /** Abstand der Leisten zum Rand und zur Karte. */
+  /** Distance of the bars to the edge and to the map. */
   const GAP = 8;
   const inset = $derived(
     shell.starting ? {} : { top: 50, left: GAP + leftRail, right: GAP + rightRail },
@@ -38,7 +38,7 @@
 
   const painting = $derived(TERRAIN_TOOLS.includes(editor.tool));
 
-  // Eigenschaften stehen rechts, bei Orten am rechten Rand links: Die Auswahl bleibt sichtbar.
+  // Properties stand on the right, for places at the right edge on the left: the selection stays visible.
   let panelWidth = $state(0);
   const cover = $derived(2 * GAP + rightRail + panelWidth);
   const aside = $derived.by(() => {
@@ -46,7 +46,7 @@
     return !editor.panel && anchor && anchor.x + anchor.reach + GAP > width - cover ? 'left' : 'right';
   });
 
-  // Eingabezeile: Stichwort tippen, Vorschlag wählen, Eingabetaste.
+  // Input line: type a keyword, pick a suggestion, Enter.
   let query = $state('');
   let listening = $state(false);
   let active = $state(0);
@@ -87,7 +87,7 @@
     event.stopPropagation();
   }
 
-  /** `/` und Strg + K springen von überall in die Eingabezeile. */
+  /** `/` and Ctrl + K jump into the input line from anywhere. */
   function onshortcut(event: KeyboardEvent): void {
     const slash = event.key === '/' && !(event.target as Element).matches?.('input, select, textarea');
     if (!slash && !(event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) return;
@@ -127,7 +127,7 @@
       }}
       onblur={() => {
         listening = false;
-        // Im Feld steht dann wieder der nächste Schritt.
+        // The next step then stands in the field again.
         if (!shell.starting) query = '';
       }}
       oninput={() => {
@@ -152,7 +152,7 @@
           <div role="group" aria-label={group}>
             <p aria-hidden="true">{group}</p>
             {#each entries as { command, at } (command.id)}
-              <!-- Die Tastatur bleibt im Eingabefeld, dort laufen Pfeile und Eingabetaste. -->
+              <!-- The keyboard stays in the input field, arrows and Enter run there. -->
               <div
                 id="treffer-{command.id}"
                 class="hit"
@@ -177,9 +177,9 @@
 {/snippet}
 
 {#snippet step()}
-  <!-- Liegt über dem leeren Eingabefeld; ein Klick trifft das Feld darunter. -->
+  <!-- Lies over the empty input field; a click hits the field below. -->
   <div class="step">
-    <!-- Wort für Wort eingeblendet; vorgelesen wird der ganze Satz. -->
+    <!-- Faded in word by word; the whole sentence is read out. -->
     {#key shell.hint}
       <p class="voice" data-testid="schritt" title={shell.hint}>
         {#each shell.hint.split(' ') as word, i (i)}<span style:--i={i}>{word}</span>{' '}{/each}
@@ -291,7 +291,7 @@
       0 8px 24px -10px rgb(22 22 26 / 0.28);
   }
 
-  /* Oben: Datei, der nächste Schritt mit der Suche, Hilfe. Eine flache Zeile. */
+  /* At the top: file, the next step with the search, help. One flat line. */
   header {
     position: absolute;
     z-index: 3;
@@ -344,7 +344,7 @@
     border-radius: 10px;
   }
 
-  /* Senkrechte Leisten an den Seiten: Dort lässt die Karte ohnehin Platz. */
+  /* Vertical bars at the sides: the map leaves room there anyway. */
   .rail {
     position: absolute;
     z-index: 1;
@@ -386,7 +386,7 @@
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.02em;
-    /* „Ausschnitt ändern“ braucht zwei Zeilen. */
+    /* “Ausschnitt ändern” (change excerpt) needs two lines. */
     text-align: center;
     white-space: normal;
   }
@@ -480,7 +480,7 @@
     text-align: center;
     white-space: normal;
   }
-  /* Hochkant, oben ist die echte Karte ganz zu sehen. */
+  /* Portrait, at the top the real map is fully visible. */
   .view :global(input) {
     width: 1rem;
     height: 5.5rem;
@@ -490,7 +490,7 @@
   .view :global(.zoom) {
     flex-direction: column;
   }
-  /* Hochkant gehört das Plus nach oben. */
+  /* In portrait the plus belongs at the top. */
   .view :global(.zoom button:nth-of-type(2)) {
     order: -2;
   }
@@ -503,7 +503,7 @@
     border-radius: 99px;
   }
 
-  /* Eigenschaften und Listen schweben neben der Leiste und nur, solange man sie braucht. */
+  /* Properties and lists float next to the bar, and only as long as they are needed. */
   .props {
     position: absolute;
     z-index: 2;
@@ -538,7 +538,7 @@
     }
   }
 
-  /* Eingabe mit Lichtsaum. Er dreht sich nur, solange man tippt; der Winkel gilt je Element. */
+  /* Input with a light fringe. It only rotates while typing; the angle applies per element. */
   .composer,
   .composer::before {
     --aura: conic-gradient(from var(--turn), #2f8fe0, #7a5cf0, #d13aa8, #f0933a, #35b6c9, #2f8fe0);
@@ -657,7 +657,7 @@
     color: var(--muted);
   }
 
-  /* In der Kopfzeile: flach, und unbenutzt steht darin der nächste Schritt. */
+  /* In the header: flat, and when unused it holds the next step. */
   header .composer {
     grid-column: 2;
     min-height: 42px;
@@ -709,7 +709,7 @@
   .voice {
     font-family: var(--font-voice);
     font-size: 0.9375rem;
-    /* Die Punkte auf dem Ü ragen über die Zeile hinaus. */
+    /* The dots on the Ü rise above the line. */
     margin-top: -4px;
     padding-top: 4px;
     line-height: 1.1;
@@ -843,7 +843,7 @@
       font-size: clamp(1.875rem, 6vh, 2.875rem);
     }
   }
-  /* Schmal: Die Kopfzeile teilt sich nach Bedarf, der Schritt bekommt den Rest. */
+  /* Narrow: the header shares as needed, the step gets the rest. */
   @media (max-width: 1600px) {
     header {
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -871,7 +871,7 @@
     header {
       gap: var(--s2);
     }
-    /* Lange Hinweise brauchen zwei Zeilen; die schieben die kleine Zeile aus dem Bild. */
+    /* Long notes need two lines; those push the small line out of the picture. */
     .step {
       max-height: 36px;
       margin-top: -4px;
@@ -890,7 +890,7 @@
       gap: 0;
     }
   }
-  /* Niedrig: Die Höhe begrenzt die Karte, also dürfen die Leisten breiter statt höher sein. */
+  /* Low: the height limits the map, so the bars may become wider instead of taller. */
   @media (max-height: 740px) {
     .left {
       width: 104px;

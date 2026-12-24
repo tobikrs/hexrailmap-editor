@@ -1,9 +1,9 @@
 /*
- * Feste Werte der Oberfläche. Komponenten verwenden nur diese, keine eigenen Farben,
- * Schriftgrößen oder Abstände. Die Farben der Karte stehen in `src/render/style.ts`.
+ * Fixed values of the user interface. Components use only these, no colours, font sizes or spacings of their
+ * own. The colours of the map are in `src/render/style.ts`.
  */
 :root {
-  /* Flächen: Zeichentisch, Papier und die Leisten darum. */
+  /* Surfaces: drawing table, paper and the bars around them. */
   --desk: #f0f0f3;
   --paper: #ffffff;
   --bar: #ffffff;
@@ -12,11 +12,11 @@
   --line: #e2e2e8;
   --line-strong: #8a8a96;
 
-  /* Text: beide auf Papier, Leiste und Zeichentisch mindestens 4,5 : 1. */
+  /* Text: both on paper, bar and drawing table at least 4.5 : 1. */
   --ink: #16161a;
   --muted: #5d5d69;
 
-  /* Hauptknopf in Tinte. Magenta nur für die Auswahl, es kommt auf der Karte nicht vor. */
+  /* Main button in ink. Magenta only for the selection, it does not occur on the map. */
   --accent: #16161a;
   --accent-dark: #3a3a44;
   --select: #c0239f;
@@ -24,33 +24,33 @@
   /* The die that counts first, red like the towns it names. */
   --die: #d9232e;
 
-  /* Fehler sind dunkelrot und tragen immer ein Zeichen. */
+  /* Errors are dark red and always carry a symbol. */
   --error: #8f1a14;
   --warning: #7a5200;
 
-  /* Dunkel hinter Dialogen, hell über der Karte beim Ablegen einer Datei. */
+  /* Dark behind dialogs, light over the map when dropping a file. */
   --shade: rgb(22 22 26 / 0.35);
   --veil: rgb(255 255 255 / 0.85);
   --sheet-shadow: 0 0 0 1px rgb(22 22 26 / 0.07), 0 20px 50px -16px rgb(22 22 26 / 0.28);
 
-  /* Schrift der Oberfläche; die Karte bleibt immer bei Fira Sans. */
+  /* Font of the user interface; the map always stays with Fira Sans. */
   --font: 'Geist Variable', system-ui, sans-serif;
-  /* Für Überschriften, Titel und den nächsten Schritt. */
+  /* For headings, titles and the next step. */
   --font-voice: 'Fraunces Variable', Georgia, serif;
 
-  /* Drei Schriftgrößen. */
+  /* Three font sizes. */
   --text-s: 0.75rem;
   --text-m: 0.875rem;
   --text-l: 1.25rem;
 
-  /* Abstände. */
+  /* Spacings. */
   --s1: 0.25rem;
   --s2: 0.5rem;
   --s3: 0.75rem;
   --s4: 1rem;
   --s5: 1.5rem;
 
-  /* Maße. */
+  /* Dimensions. */
   --radius: 10px;
   --radius-panel: 18px;
   --control: 2.25rem;

@@ -8,7 +8,7 @@
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
   interface Entry extends EarlierPlan {
-    /** `null`: unlesbar, etwa aus einer neueren Programmversion. */
+    /** `null`: unreadable, for instance from a newer program version. */
     plan: Plan | null;
   }
 

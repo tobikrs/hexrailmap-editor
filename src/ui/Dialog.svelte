@@ -17,7 +17,7 @@
   export const close = (): void => dialog.close();
   $effect(() => {
     dialog.showModal();
-    // Muss der Inhalt rollen, bekäme sonst der rollende Bereich den Fokus.
+    // If the content has to scroll, the scrolling area would otherwise get the focus.
     // `data-focus` names the control to start on where the first one would be the wrong one.
     const first =
       body.querySelector<HTMLElement>('[data-focus]') ??
@@ -26,7 +26,7 @@
   });
 </script>
 
-<!-- „Schließen“ steht zuletzt, damit die Tabulatortaste im Inhalt beginnt. -->
+<!-- “Schließen” (close) comes last, so that the tab key starts in the content. -->
 <dialog bind:this={dialog} style:width {onclose} aria-label={title}>
   <h2>{title}</h2>
   <div class="body" bind:this={body}>{@render children()}</div>

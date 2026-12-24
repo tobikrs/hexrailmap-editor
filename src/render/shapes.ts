@@ -1,7 +1,7 @@
 import type { Point } from '../core/hex.ts';
 import metrics from './font-metrics.json' with { type: 'json' };
 
-/** Alle Maße in Millimetern, y nach unten. `svg.ts` und `pdf.ts` geben Formen nur aus. */
+/** All measures in millimetres, y downwards. `svg.ts` and `pdf.ts` only output shapes. */
 export type Segment =
   | readonly ['M' | 'L', number, number]
   | readonly ['C', number, number, number, number, number, number]
@@ -16,7 +16,7 @@ export interface PathShape {
   fill?: string;
   stroke?: string;
   width?: number;
-  /** Strichlängen; Linienenden sind rund, sofern `butt` fehlt. */
+  /** Dash lengths; line ends are round unless `butt` is set. */
   dash?: readonly number[];
   butt?: boolean;
 }
@@ -24,7 +24,7 @@ export interface PathShape {
 export interface TextShape {
   type: 'text';
   x: number;
-  /** Grundlinie. */
+  /** Baseline. */
   y: number;
   text: string;
   size: number;
@@ -33,7 +33,7 @@ export interface TextShape {
   anchor?: 'start' | 'middle' | 'end';
   /** Turned by a quarter: the text reads from bottom to top. */
   turned?: boolean;
-  /** Umrandung, damit Schrift auf der Karte lesbar bleibt. */
+  /** Outline so that writing stays readable on the map. */
   halo?: { color: string; width: number };
 }
 
@@ -41,7 +41,7 @@ export interface GroupShape {
   type: 'group';
   children: readonly Shape[];
   clip?: Path;
-  /** Erst skalieren, dann verschieben; gilt auch für `clip`. */
+  /** First scale, then translate; applies to `clip` too. */
   scale?: number;
   x?: number;
   y?: number;
@@ -49,7 +49,7 @@ export interface GroupShape {
 
 export type Shape = PathShape | TextShape | GroupShape;
 
-/** Eine fertige Seite oder Zeichenfläche. */
+/** A finished page or drawing area. */
 export interface Sheet {
   width: number;
   height: number;
@@ -94,7 +94,7 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
   ];
 }
 
-/** Textbreite ohne Unterschneidung; Bildschirm und PDF setzen ebenso. */
+/** Text width without kerning; screen and PDF set it the same way. */
 export function textWidth(text: string, size: number, font: FontName): number {
   const widths = metrics[font];
   let sum = 0;
@@ -102,5 +102,5 @@ export function textWidth(text: string, size: number, font: FontName): number {
   return (sum * size) / 1000;
 }
 
-/** Halbe Höhe der Großbuchstaben und Ziffern: Abstand Mitte–Grundlinie. */
+/** Half height of the capital letters and digits: distance from centre to baseline. */
 export const middle = (size: number): number => size * 0.345;

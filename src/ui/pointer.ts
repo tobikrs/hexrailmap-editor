@@ -52,7 +52,7 @@ import { canCarryBorder, rimFields, surfaceAt } from '../core/rim.ts';
 import { ferryPoints } from '../render/scene.ts';
 import type { Editor } from './editor.svelte.ts';
 
-/** Ein laufender Zug mit gedrückter Taste. */
+/** A running drag with the button held down. */
 interface Drag {
   move(point: Point): void;
   end(): void;
@@ -61,7 +61,7 @@ interface Drag {
 export const RIM_HINT =
   'Der blasse Kartenrand gehört nicht zum Spiel. Hier lassen sich nur Gelände und Grenzen ändern.';
 
-/** Fluss und Grenze sind Linien auf den Feldkanten und werden gleich gezeichnet. */
+/** River and border are lines on the field edges and are drawn alike. */
 export const LINES = {
   river: {
     layer: 'rivers',
@@ -80,13 +80,13 @@ export const LINES = {
 } as const;
 type LineKind = keyof typeof LINES;
 
-/** Bis zum roten Rand des Orts; dahinter liegen Flüsse und Grenzen auf der Feldkante. */
+/** Up to the red ring of the place; beyond it lie rivers and borders on the field edge. */
 const PLACE_REACH = 5;
 export const LINE_REACH = 2.4;
-/** So nah muss der Zeiger einer Ecke kommen, damit der Fluss dorthin läuft. */
+/** The pointer must come this close to a vertex for the river to run there. */
 const VERTEX_REACH = HEX_RADIUS * 0.45;
 
-/** Warum diese Art hier nicht liegen darf. */
+/** Why this kind must not lie here. */
 export const whereAllowed = (kind: PlaceKind): string =>
   kind === 'dot' ? 'Stadtpunkte brauchen Land.' : 'Orte brauchen Flachland oder Hügel.';
 
@@ -106,8 +106,8 @@ export function ferryNear(plan: Plan, point: Point): Ferry | undefined {
 }
 
 /**
- * Beginnt die Aktion des aktiven Werkzeugs an einem Punkt (Millimeter im Plan).
- * `null`: Es gibt nichts zu tun, die Karte darf verschoben werden.
+ * Starts the action of the active tool at a point (millimetres in the plan).
+ * `null`: there is nothing to do, the map may be panned.
  */
 export function startDrag(editor: Editor, point: Point, remove: boolean): Drag | null {
   const { col, row } = fieldAt(point);
@@ -186,7 +186,7 @@ function brush(editor: Editor, start: Point): Drag {
   return { move: paint, end: () => editor.endStroke() };
 }
 
-/** Alle Kanten, die diese Linie tragen können, als Netz aus Ecken. */
+/** All edges that can carry this line, as a network of vertices. */
 function lineNet(plan: Plan, canCarry: (plan: Plan, edge: EdgeKey) => boolean): EdgeNet {
   const net: EdgeNet = new Map();
   const link = (a: VertexKey, b: VertexKey) => net.set(a, [...(net.get(a) ?? []), b]);
@@ -217,7 +217,7 @@ function drawLine(editor: Editor, start: Point, remove: boolean, kind: LineKind)
       trail.push(near.key);
       return;
     }
-    // Zurückziehen nimmt das letzte Stück wieder weg.
+    // Dragging back removes the last piece again.
     if (near.key === trail.at(-2)) {
       trail.pop();
       return;
@@ -240,7 +240,7 @@ function drawLine(editor: Editor, start: Point, remove: boolean, kind: LineKind)
     end() {
       editor.endStroke();
       if (distance(start, last) > 2.5) return;
-      // Kein Zug, sondern ein Klick: einzelne Kante umschalten.
+      // Not a drag but a click: toggle a single edge.
       const { key, distance: away } = edgeAt(start);
       if (away > LINE_REACH) return;
       if (!canCarry(base, key)) {
@@ -277,7 +277,7 @@ function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
         : 'S1 bis S6 sind vergeben. Das Sonderziel bleibt ohne Nummer.',
     );
   }
-  // Erst nach dem Loslassen, sonst nimmt der Klick dem Namensfeld den Fokus.
+  // Only after release, otherwise the click takes the focus from the name field.
   return { move() {}, end: () => editor.nameRequest++ };
 }
 
@@ -310,12 +310,12 @@ type EraseTarget =
   | { type: 'ferry'; ferry: Ferry }
   | { type: 'field'; field: Field };
 
-/** Was ein Zug mit dem Radierer entfernt: nur Eingezeichnetes (Orte, Linien, Fähren) oder auch Gelände. */
+/** What a drag with the eraser removes: only drawn things (places, lines, ferries) or terrain too. */
 export type Erasing = 'drawn' | 'all';
 
 /**
- * Was der Radierer an diesem Punkt entfernt: Orte vor Flüssen vor Grenzen vor Fähren vor Gelände,
- * das wieder Flachland wird. `erasing` gilt für den laufenden Zug.
+ * What the eraser removes at this point: places before rivers before borders before ferries before terrain,
+ * which becomes flat land again. `erasing` applies to the running drag.
  */
 export function eraseTarget(plan: Plan, point: Point, erasing: Erasing | null = null): EraseTarget | null {
   const place = placeNear(plan, point);
@@ -335,13 +335,13 @@ export function eraseTarget(plan: Plan, point: Point, erasing: Erasing | null = 
 }
 
 /**
- * Trifft ein Zug zuerst etwas Eingezeichnetes, verschont er das Gelände. Sonst verschwänden beim
- * Radieren eines Flusses auch die Hügel daneben.
+ * If a drag first hits something drawn, it spares the terrain. Otherwise erasing a river would also make the
+ * hills next to it vanish.
  */
 function erase(editor: Editor, start: Point): Drag {
   editor.beginStroke('Radieren');
   let last = start;
-  /** Fluss und Grenze auf derselben Kante: Ein Zug nimmt nur eines von beiden. */
+  /** River and border on the same edge: one drag takes only one of the two. */
   const erased = new Set<EdgeKey>();
   const at = (point: Point) => {
     const target = eraseTarget(editor.plan, point, editor.erasing);

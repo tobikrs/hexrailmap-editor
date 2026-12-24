@@ -26,42 +26,42 @@
     onabroad,
   }: {
     heading: string;
-    /** Was eingestellt ist; ein Regler zeigt schon beim Ziehen seinen neuen Wert. */
+    /** What is set; a slider shows its new value already while dragging. */
     options: Readonly<GenerateOptions>;
-    /** „Ausland abgrenzen“ ist an. */
+    /** “Ausland abgrenzen” (delimit abroad) is on. */
     abroad: boolean;
-    /** Länder unter dem Rahmen; `null`, solange sie nicht bekannt sind. */
+    /** Countries under the frame; `null` while they are not known. */
     inFrame: readonly CountryChoice[] | null;
-    /** Namen aller bisher gesehenen Länder, auch außerhalb des Rahmens. */
+    /** Names of all countries seen so far, outside the frame too. */
     names: ReadonlyMap<string, string>;
-    /** Hinweise des Generators zum letzten Plan. */
+    /** Notes of the generator on the last plan. */
     notes: readonly string[];
     /** Numbers on the finished plan, `null` while there is none for these settings. */
     given: number | null;
     /** Opens the dice panel. */
     ondice: () => void;
-    /** Die Größe des Rahmens. */
+    /** The size of the frame. */
     cols: number;
     rows: number;
     onsize: (cols: number, rows: number) => void;
     /** A turned format that suits the searched area better. */
     offer: { format: Format; name: string } | null;
     onoffer: () => void;
-    /** Ändert Einstellungen nach kurzer Ruhe. */
+    /** Changes settings after a short rest. */
     onchange: (changes: Partial<GenerateOptions>) => void;
-    /** Die Bedienung ist losgelassen: nicht länger warten. */
+    /** The control has been released: wait no longer. */
     oncommit: () => void;
     onabroad: (on: boolean) => void;
   } = $props();
 
   const most = $derived(townNumbers(options.dice).length);
-  // Was in den Feldern steht, auch halb Getipptes; die Größe ändert sich erst mit gültigen Zahlen.
+  // What is in the fields, half typed values too; the size only changes with valid numbers.
   let wide = $derived<number | null>(cols);
   let tall = $derived<number | null>(rows);
   const percent = (value: number) => (value === 0 ? 'keine' : `${Math.round(value * 100)} %`);
   const home = $derived(options.home ?? []);
   const present = $derived(new Set(inFrame?.map((country) => country.id)));
-  /** Gewählte zuerst, auch die außerhalb des Rahmens, damit man sie abwählen kann. */
+  /** Selected ones first, those outside the frame too, so that they can be deselected. */
   const listed = $derived([
     ...home.map((id) => ({ id, name: names.get(id) ?? id })),
     ...(inFrame ?? []).filter((country) => !home.includes(country.id)),
@@ -215,7 +215,7 @@
     padding: var(--s3) 0;
     border-bottom: 1px solid var(--line);
   }
-  /* Der letzte Abschnitt gibt nach: Dort rollt die Länderliste für sich. */
+  /* The last section gives way: there the list of countries scrolls by itself. */
   .abroad {
     display: flex;
     flex: 0 1 auto;

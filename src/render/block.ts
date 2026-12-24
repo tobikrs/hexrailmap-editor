@@ -1,6 +1,6 @@
 /**
- * Ein Block der Live-Vorschau im Stil des fertigen Plans, in Millimetern seines Gitters: Gelände,
- * Raster, Schraffen und Umrisse. Flüsse liegen über allen Blöcken und kommen gesondert.
+ * A block of the live preview in the style of the finished plan, in millimetres of its grid: terrain, grid,
+ * hachures and outlines. Rivers lie above all blocks and come separately.
  */
 import {
   edgeFields,
@@ -21,12 +21,12 @@ import { hachureSegments, RIVER_WIDTH, waveSegments } from './scene.ts';
 import { line, polygon, type Segment, type Shape } from './shapes.ts';
 import { COLOR_STYLE } from './style.ts';
 
-/** Gelände eines Gitterfelds, `undefined`, solange sein Block fehlt. */
+/** Terrain of a grid field, `undefined` while its block is missing. */
 export type TerrainLookup = (col: number, row: number) => Terrain | undefined;
 
 type Lines = 'waves' | 'land' | 'hill' | 'water' | 'hachure' | 'outline';
 
-/** Reihenfolge und Striche wie in `scene.ts`. */
+/** Order and strokes as in `scene.ts`. */
 const PENS: readonly (readonly [Lines, string, number])[] = [
   ['waves', COLOR_STYLE.waves, 0.18],
   ['land', COLOR_STYLE.gridLand, 0.18],
@@ -49,7 +49,7 @@ export function blockShapes(block: Block, lookup: TerrainLookup): Shape[] {
     if (isWater(own)) lines.waves.push(...waveSegments(center));
     for (let d = 0; d < 6; d++) {
       const n = neighbor(col, row, d);
-      // Fehlt der Nachbarblock noch, gilt das eigene Gelände; kommt er, wird neu gezeichnet.
+      // If the neighbouring block is still missing, the own terrain applies; when it arrives, it is redrawn.
       const other = lookup(n.col, n.row) ?? own;
       const [a, b] = [corners[d]!, corners[(d + 1) % 6]!];
       if (own === 'hill' && other !== 'hill') lines.hachure.push(...hachureSegments(center, a, b));
@@ -70,15 +70,15 @@ export function blockShapes(block: Block, lookup: TerrainLookup): Shape[] {
   ];
 }
 
-/** Die Flusskanten eines Blocks. */
+/** The river edges of a block. */
 export function riverShape(edges: readonly EdgeKey[]): Shape {
   const path = edges.flatMap((edge) => line(...(edgeVertices(edge).map(vertexPoint) as [Point, Point])));
   return { type: 'path', path, stroke: COLOR_STYLE.river, width: RIVER_WIDTH };
 }
 
 /**
- * Die Grenzkanten eines Blocks. Auf einem Fluss hat dieser Vorrang, die Grenze säumt ihn auf der
- * Seite des Auslands, wie im fertigen Plan.
+ * The border edges of a block. On a river the river has precedence, the border lines it on the side abroad,
+ * as in the finished plan.
  */
 export function borderShape(block: Block, { width, color }: { width: number; color: string }): Shape {
   const rivers = new Set(block.rivers);
@@ -87,7 +87,7 @@ export function borderShape(block: Block, { width, color }: { width: number; col
     const [a, b] = edgeVertices(edge).map(vertexPoint) as [Point, Point];
     if (!rivers.has(edge) || !block.abroad) return line(a, b);
     const [first, second] = edgeFields(edge);
-    // Eines der beiden Felder gehört sicher zu diesem Block; das andere liegt jeweils gegenüber.
+    // One of the two fields certainly belongs to this block; the other lies opposite in each case.
     const inside = blockOf(first).x === block.x && blockOf(first).y === block.y;
     const [own, other] = inside ? [first, second] : [second, first];
     const target = block.abroad[indexInBlock(own)] ? own : other;

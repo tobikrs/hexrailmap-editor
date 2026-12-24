@@ -51,13 +51,13 @@ function markup(shape: Shape): string {
   }
 }
 
-/** Inhalt für ein vorhandenes `<svg>`-Element. */
+/** Content for an existing `<svg>` element. */
 export const shapesToSvg = (shapes: readonly Shape[]): string => shapes.map(markup).join('');
 
 export const FONT_ATTRIBUTES =
   `font-family="'Fira Sans', sans-serif" style="font-kerning:none;font-variant-ligatures:none"`;
 
-/** Eigenständige SVG-Datei in Originalgröße. `css` kann eingebettete Schriften enthalten. */
+/** Standalone SVG file in original size. `css` may contain embedded fonts. */
 export function sheetToSvg(sheet: Sheet, css = ''): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(sheet.width)}mm" height="${n(sheet.height)}mm" ` +

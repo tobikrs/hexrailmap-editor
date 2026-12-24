@@ -33,7 +33,7 @@
       all.at((at + step) % all.length)?.focus();
     } else return;
     event.preventDefault();
-    // Sonst verschieben die Pfeiltasten auch die Karte.
+    // Otherwise the arrow keys move the map too.
     event.stopPropagation();
   }
 </script>

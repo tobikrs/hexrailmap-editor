@@ -3,17 +3,18 @@ import { allFields, planSize, terrainAt, type Place, type Plan } from '../core/p
 import { textWidth, type FontName } from './shapes.ts';
 
 export const LABEL_SIZE = 2.8;
-/** Städte außerhalb des Spiels treten zurück. */
+/** Towns outside the game recede. */
 const DOT_LABEL_SIZE = 2.3;
 const LINE_HEIGHT = 1.02;
 /**
- * Ortszeichen: ein dicker Rand, der innen am ganzen Feld umläuft. Maße von der Feldmitte zur Kante,
- * das Feld selbst misst 6 mm. Außen bleibt Platz für Umrisse, Flüsse und Grenzen auf der Kante.
+ * Place mark: a thick ring running all round the inside of the field. Measures are from the field centre to
+ * the edge, the field itself measures 6 mm. Outside, room remains for outlines, rivers and borders on the
+ * edge.
  */
 export const RING = { outer: 5.55, width: 1.4 } as const;
 export const DOT_RADIUS = 1.25;
 
-/** Halbe Breite und halbe Höhe des Zeichens. */
+/** Half width and half height of the mark. */
 export const symbolSize = ({ kind }: Pick<Place, 'kind'>): { half: number; radius: number } =>
   kind === 'dot'
     ? { half: DOT_RADIUS, radius: DOT_RADIUS }
@@ -21,12 +22,12 @@ export const symbolSize = ({ kind }: Pick<Place, 'kind'>): { half: number; radiu
 
 export interface PlacedLabel {
   lines: string[];
-  /** Waagerechte Mitte und Grundlinie der ersten Zeile. */
+  /** Horizontal centre and baseline of the first line. */
   x: number;
   y: number;
   font: FontName;
   size: number;
-  /** Belegte Fläche. */
+  /** Occupied area. */
   box: Box;
 }
 
@@ -40,7 +41,7 @@ export interface Box {
 interface Request {
   text: string;
   at: Point;
-  /** Halbe Breite und halbe Höhe des Zeichens, zu dem der Name gehört. */
+  /** Half width and half height of the mark the name belongs to. */
   half: number;
   radius: number;
   font: FontName;
@@ -50,7 +51,7 @@ interface Request {
 interface Obstacle {
   box: Box;
   weight: number;
-  /** Gilt nicht für den Namen, der zu diesem Punkt gehört. */
+  /** Does not apply to the name that belongs to this point. */
   except?: Point;
 }
 
@@ -71,7 +72,7 @@ const boxAround = (p: Point, w: number, h = w): Box => ({
   y2: p.y + h,
 });
 
-/** Eine Zeile, bei langen Namen zusätzlich ein Umbruch nahe der Mitte. */
+/** One line, for long names additionally a break near the middle. */
 function wrappings(text: string): string[][] {
   if (text.length < 11) return [[text]];
   const breaks = [...text.matchAll(/ |-(?=\S)|\/(?=\S)/g)].map((m) => m.index);
@@ -90,7 +91,7 @@ function options(request: Request, all: readonly Obstacle[], board: Box) {
     const height = lines.length * size * LINE_HEIGHT;
     const side = half + 0.9 + width / 2;
     const above = radius + 0.35 + height / 2;
-    // Bevorzugt rechts, dann oben und unten; Schrägen als Ausweg.
+    // Preferably to the right, then above and below; diagonals as a fallback.
     const spots: [number, number, number][] = [
       [side, 0, 0],
       [0, -above, 0.7],
@@ -134,12 +135,12 @@ const centerOf = (field: string): Point => {
   return fieldCenter(col, row);
 };
 
-/** Großbuchstaben wie auf dem Original; ß wird zum großen ẞ statt zu SS. */
+/** Capital letters as on the original; ß becomes the capital ẞ instead of SS. */
 export const mapName = (name: string): string => name.trim().replaceAll('ß', 'ẞ').toUpperCase();
 
 /**
- * Legt Namen so, dass sie keine Nummern und einander möglichst nicht verdecken. Jeder Name wählt
- * unter festen Lagen reihum die günstigste, bis sich nichts mehr bewegt.
+ * Places names so that they cover no numbers and each other as little as possible. Each name in turn picks
+ * the cheapest of fixed positions, until nothing moves any more.
  */
 export function placeLabels(plan: Plan): PlacedLabel[] {
   const { width, height } = planSize(plan);
@@ -151,7 +152,7 @@ export function placeLabels(plan: Plan): PlacedLabel[] {
     const at = centerOf(place.field);
     const { half, radius } = symbolSize(place);
     obstacles.push({ box: boxAround(at, half + 0.15, radius + 0.15), weight: 40 });
-    // Neben einem Punkt halten andere Namen Abstand, sonst wirken sie wie seiner.
+    // Other names keep their distance next to a point, otherwise they look like its name.
     if (place.kind === 'dot') obstacles.push({ box: boxAround(at, half + 1.6, radius), weight: 40, except: at });
     const text = mapName(place.name);
     const font = place.kind === 'special' ? 'bold' : 'medium';

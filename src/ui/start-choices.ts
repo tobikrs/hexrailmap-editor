@@ -16,13 +16,13 @@ const COLS = 7;
 const ROWS = 5;
 const SIGNS: Record<string, Terrain> = { '.': 'land', '^': 'hill', '~': 'sea', o: 'lake' };
 
-/** Kleiner Plan aus einer Textskizze, gezeichnet wie die echten. */
+/** Small plan from a text sketch, drawn like the real ones. */
 const sketch = (rows: string): Plan => ({
   ...createPlan(COLS, ROWS),
   terrain: [...rows.replaceAll(/\s/g, '')].map((sign) => SIGNS[sign] ?? 'land'),
 });
 
-/** Fluss entlang der Kanten von der Quelle bis zur Mündung. */
+/** River along the edges from source to mouth. */
 function withRiver(plan: Plan, from: VertexKey, to: VertexKey): Plan {
   const net = edgeNet(COLS, ROWS, (a, b) =>
     [a, b].every((f) => !isWater(terrainAt(plan, f.col, f.row))),
@@ -38,7 +38,7 @@ const landscape = () =>
     fieldVertices(1, 1)[2]!,
   );
 
-/** Der blaue Rahmen des Kartenmodus, über die Skizze gelegt. */
+/** The blue frame of map mode, laid over the sketch. */
 const FRAME = (() => {
   const { width, height } = boardSize(COLS, ROWS);
   const box = `x="${width * 0.18}" y="${height * 0.14}" width="${width * 0.64}" height="${height * 0.72}"`;
@@ -53,18 +53,18 @@ const example = () =>
     addFerry('1,1', '5,1'),
   ].reduce((plan, command) => command.apply(plan), sketch('.~~~~.. ..~~~.. ...~... .^..... ^^^....'));
 
-/** Größe der Skizzen in Millimetern. */
+/** Size of the sketches in millimetres. */
 export const SKETCH = boardSize(COLS, ROWS);
 
 export interface Choice {
   id: 'map' | 'blank' | 'example';
   title: string;
   text: string;
-  /** Skizze als SVG-Inhalt in Millimetern. */
+  /** Sketch as SVG content in millimetres. */
   drawing: string;
 }
 
-/** Die Anfänge, die jede Startansicht anbietet. */
+/** The beginnings that every start view offers. */
 export const startChoices = (): Choice[] => [
   {
     id: 'map',

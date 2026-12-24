@@ -5,7 +5,7 @@
   let { shell }: { shell: Shell } = $props();
 </script>
 
-<!-- Sieht wie eine Überschrift aus und wird erst beim Zeigen zum Feld. -->
+<!-- Looks like a heading and only becomes a field on hover. -->
 <input
   type="text"
   class="title"

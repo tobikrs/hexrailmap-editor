@@ -59,7 +59,7 @@ import { COLOR_STYLE, type MapStyle } from './style.ts';
 
 export interface SceneOptions {
   style?: MapStyle;
-  /** Unterbrochene Fähren rot andeuten (Editor); auf Papier entfallen sie. */
+  /** Hint at broken ferries in red (editor); on paper they are left out. */
   showBroken?: boolean;
   /** Font size of the field coordinates in mm; larger for a print shop. */
   coordinateSize?: number;
@@ -75,8 +75,8 @@ const centerOf = (field: FieldKey): Point => {
 };
 
 /**
- * Zeichnet den ganzen Plan im Stil des Originals: alles läuft gerade entlang der Feldkanten.
- * Nullpunkt ist die linke obere Ecke des Plans.
+ * Draws the whole plan in the style of the original: everything runs straight along the field edges. The
+ * origin is the top left corner of the plan.
  */
 export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const style = options.style ?? COLOR_STYLE;
@@ -91,7 +91,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const shared = new Set(lines.border.filter((edge) => plan.rivers.has(edge)));
   const rimShared = new Set(rimBorder.filter((edge) => tails.has(edge)));
   const pen = borderPen(plan, style);
-  // Nur wo sich beide eine Kante teilen, muss die Seite bestimmt werden.
+  // Only where both share an edge does the side have to be determined.
   const far = shared.size + rimShared.size > 0 ? farSides(plan, extensions) : () => false;
   const names = placeLabels(plan);
   const { width, height } = planSize(plan);
@@ -99,7 +99,10 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   const towns = plan.places.filter(inGame);
   const rivers = new Set([...plan.rivers, ...tails]);
   const borders = new Set([...lines.border, ...rimBorder]);
-  /** Wie weit Flüsse und Grenzen von der Feldkante ins Feld ragen, auch die blassen am Kartenrand. */
+  /**
+   * How far rivers and borders reach from the field edge into the field, including the pale ones on the map
+   * rim.
+   */
   const reach = (edge: EdgeKey): number => {
     const [river, border] = [rivers.has(edge), borders.has(edge)];
     if (river) return RIVER_WIDTH / 2 + (border ? pen.width : 0);
@@ -145,11 +148,11 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
 
 export const RIVER_WIDTH = 1.3;
 const BORDER_WIDTH = 0.95;
-/** Bis zu dieser Feldbreite in km sind Grenzen voll zu sehen, ab `BORDER_FAINT` nur noch ein Hauch. */
+/** Up to this field width in km borders are fully visible, from `BORDER_FAINT` only a trace. */
 const BORDER_FULL = 12;
 const BORDER_FAINT = 150;
 
-/** Wie stark Grenzen erscheinen, 1 = voll: Je größer der Maßstab, desto mehr lenken sie ab. */
+/** How strongly borders appear, 1 = full: the larger the scale, the more they distract. */
 export function borderStrength(geo: GeoReference | undefined): number {
   if (!geo) return 1;
   const km = nominalKm(worldPerMmOf(geo));
@@ -160,8 +163,8 @@ export function borderStrength(geo: GeoReference | undefined): number {
 export const borderShare = (geo: GeoReference | undefined): number => 0.15 + 0.85 * borderStrength(geo);
 
 /**
- * Strich der Grenze, im Spielfeld und am Kartenrand. Ganz verschwindet sie nie, denn über sie darf
- * nicht gebaut werden.
+ * Stroke of the border, in the playing area and on the map rim. It never disappears completely, because it
+ * must not be built across.
  */
 export function borderPen(plan: Pick<Plan, 'geo'>, style: MapStyle): { width: number; color: string; rim: string } {
   const strength = borderStrength(plan.geo);
@@ -173,7 +176,7 @@ export function borderPen(plan: Pick<Plan, 'geo'>, style: MapStyle): { width: nu
   };
 }
 
-/** Mischt zwei Farben `#rrggbb`. Druck und Bild brauchen so keine Durchsichtigkeit. */
+/** Mixes two colours `#rrggbb`. This way print and image need no transparency. */
 function mixed(color: string, paper: string, share: number): string {
   const parts = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const other = parts(paper);
@@ -182,12 +185,12 @@ function mixed(color: string, paper: string, share: number): string {
     .join('')}`;
 }
 
-/** Weißer Abstand zwischen einem Ortsrand und dem Fluss oder der Grenze daneben. */
+/** White gap between a place ring and the river or border next to it. */
 const RING_GAP = 0.3;
 
 /**
- * Abstand des Ortsrands vom Feldmittelpunkt je Seite, im Uhrzeigersinn ab rechts oben. Neben Fluss
- * und Grenze rückt der Rand nach innen, statt dort dünner zu werden.
+ * Distance of the place ring from the field centre per side, clockwise from top right. Next to a river and
+ * border the ring moves inwards instead of becoming thinner there.
  */
 type RingSides = readonly number[];
 const EVEN_RING: RingSides = Array.from({ length: 6 }, () => RING.outer);
@@ -200,7 +203,7 @@ function ringSides(field: FieldKey, reach: (edge: EdgeKey) => number): RingSides
   });
 }
 
-/** Sechseck um `at`, dessen Seiten je um `inset` innerhalb von `sides` liegen. */
+/** Hexagon around `at` whose sides each lie `inset` within `sides`. */
 function ringPath(at: Point, sides: RingSides, inset: number): Path {
   const normal = (d: number) => {
     const angle = ((d - 1) * Math.PI) / 3;
@@ -208,7 +211,7 @@ function ringPath(at: Point, sides: RingSides, inset: number): Path {
   };
   return polygon(
     sides.map((side, d) => {
-      // Schnittpunkt dieser Seite mit der nächsten.
+      // Intersection of this side with the next.
       const next = (d + 1) % 6;
       const [a, b] = [side - inset, sides[next]! - inset];
       const [n, m] = [normal(d), normal(next)];
@@ -223,16 +226,16 @@ const filled = (path: Path, fill: string): Shape[] =>
 const stroked = (path: Path, stroke: string, width: number): Shape[] =>
   path.length ? [{ type: 'path', path, stroke, width }] : [];
 
-/** Kanten als zusammenhängende gerade Linienzüge. */
+/** Edges as connected straight polylines. */
 const straight = (edges: Iterable<EdgeKey>): Path =>
   chains(edges).flatMap((chain) => line(...chain.map(vertexPoint)));
 
-/** Ob diese Seite einer Kante die abgeschnittene ist. */
+/** Whether this side of an edge is the cut-off one. */
 type FarSide = (side: Field, other: Field) => boolean;
 
 /**
- * Welche Seite einer Grenze man als jenseits sieht: die Fläche mit weniger Orten, sonst die
- * kleinere. Eine offene Linie trennt nichts, dann gilt die erste Seite.
+ * Which side of a border is seen as beyond it: the area with fewer places, otherwise the smaller one. An open
+ * line separates nothing, then the first side applies.
  */
 function farSides(plan: Plan, extensions: readonly EdgeKey[]): FarSide {
   const closed = new Set([...plan.borders, ...extensions]);
@@ -251,20 +254,23 @@ function farSides(plan: Plan, extensions: readonly EdgeKey[]): FarSide {
         const n = neighbor(col, row, d);
         const key = fieldKey(n.col, n.row);
         const edge = fieldEdge(col, row, d);
-        // Nur durch sichtbares Land, sonst führte der Weg hinter dem Rahmen um die Grenze herum.
+        // Only through visible land, otherwise the way would lead around the border behind the frame.
         if (seen.has(key) || closed.has(edge) || !canCarryBorder(plan, edge)) continue;
         seen.add(key);
         area.push(n);
       }
     }
-    // Ein Ort wiegt mehr als jede Zahl von Feldern.
+    // A place weighs more than any number of fields.
     const weight = [...seen].reduce((sum, key) => sum + (towns.has(key) ? plan.cols * plan.rows * 2 : 1), 0);
     for (const key of seen) rank.set(key, weight);
   }
   return (side, other) => rank.get(fieldKey(side.col, side.row))! <= rank.get(fieldKey(other.col, other.row))!;
 }
 
-/** Grenzen auf Flusskanten: Der Fluss hat Vorrang und bleibt, wo er ist, die Grenze säumt ihn jenseits. */
+/**
+ * Borders on river edges: the river has precedence and stays where it is, the border lines it on the far
+ * side.
+ */
 function besideRiver(edges: Iterable<EdgeKey>, far: FarSide, width: number): Path {
   const shift = (RIVER_WIDTH + width) / 2;
   return [...edges].flatMap((edge) => {
@@ -278,7 +284,7 @@ function besideRiver(edges: Iterable<EdgeKey>, far: FarSide, width: number): Pat
   });
 }
 
-/** Kanten rund um ein Gelände im Plan. Setzt es sich am Kartenrand fort oder endet am Rahmen, ist dort keine. */
+/** Edges around a terrain in the plan. If it continues on the map rim or ends at the frame, there is none. */
 function boundary(plan: Plan, inside: (t: Terrain) => boolean): EdgeKey[] {
   return allFields(plan).flatMap(({ col, row }) => {
     if (!inside(terrainAt(plan, col, row)!)) return [];
@@ -290,7 +296,7 @@ function boundary(plan: Plan, inside: (t: Terrain) => boolean): EdgeKey[] {
   });
 }
 
-/** Flächen des Kartenrands, blass und ohne Raster: Hier wird nicht gespielt. */
+/** Areas of the map rim, pale and without grid: there is no play here. */
 function rimAreas(plan: Plan, style: MapStyle): Shape[] {
   const paths = new Map<Terrain, Segment[]>();
   for (const field of rimFields(plan.cols, plan.rows)) {
@@ -302,7 +308,7 @@ function rimAreas(plan: Plan, style: MapStyle): Shape[] {
   return [...paths].map(([terrain, path]) => ({ type: 'path', path, fill: style.rim[terrain] }));
 }
 
-/** Umrisse und Grenzen, an denen ein Randfeld beteiligt ist, und die Linie zum Spielfeld (`limit`). */
+/** Outlines and borders in which a rim field is involved, and the line towards the playing area (`limit`). */
 function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: EdgeKey[] } {
   const { width, height } = boardSize(plan.cols, plan.rows);
   const lines = { outline: new Set<EdgeKey>(), border: new Set<EdgeKey>(), limit: new Set<EdgeKey>() };
@@ -315,7 +321,7 @@ function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: E
       const edge = fieldEdge(col, row, d);
       const { x, y } = edgeMidpoint(edge);
       if (inBoard(plan.cols, plan.rows, n.col, n.row)) lines.limit.add(edge);
-      // Zwischen zwei Randfeldern liegt die Kante meist hinter dem Rahmen.
+      // Between two rim fields the edge mostly lies beyond the frame.
       else if (x <= 0 || y <= 0 || x >= width || y >= height) continue;
       if (isWater(own) !== isWater(other) || (own === 'hill') !== (other === 'hill')) lines.outline.add(edge);
       if (plan.borders.has(edge)) lines.border.add(edge);
@@ -324,7 +330,7 @@ function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: E
   return { outline: [...lines.outline], border: [...lines.border], limit: [...lines.limit] };
 }
 
-/** Feldkoordinaten auf freien Landfeldern, wo kein Name und kein Zeichen steht. */
+/** Field coordinates on free land fields where there is no name and no mark. */
 function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle, size: number): Shape[] {
   const taken = new Set([...plan.places, ...plan.harbours].map((p) => p.field));
   return allFields(plan).flatMap(({ col, row }): Shape[] => {
@@ -352,7 +358,7 @@ function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle,
   });
 }
 
-/** Sortiert die inneren Kanten nach dem Gelände auf beiden Seiten. Umrisse kommen gesondert. */
+/** Sorts the inner edges by the terrain on both sides. Outlines come separately. */
 function classifyEdges(plan: Plan) {
   const lines = { land: [], hill: [], water: [], border: [] } as Record<
     'land' | 'hill' | 'water' | 'border',
@@ -373,11 +379,11 @@ function classifyEdges(plan: Plan) {
   return lines;
 }
 
-/** Schraffen an der Kante `a`–`b` eines Hügelfelds: kurze Striche nach innen, wie auf dem Original. */
+/** Hachures on the edge `a`–`b` of a hill field: short strokes inwards, as on the original. */
 export function hachureSegments(center: Point, a: Point, b: Point): Segment[] {
   const segments: Segment[] = [];
   const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  // Einheitsvektor vom Rand zur Feldmitte; der Abstand Rand–Mitte ist 6 mm.
+  // Unit vector from the edge to the field centre; the distance from edge to centre is 6 mm.
   const [nx, ny] = [(center.x - m.x) / 6, (center.y - m.y) / 6];
   for (let i = 0; i < 6; i++) {
     const t = (i + 0.5) / 6;
@@ -403,7 +409,7 @@ function hachures(plan: Plan): Path {
   return path;
 }
 
-/** Vier flache Wellenlinien eines Wasserfelds. */
+/** Four shallow wavy lines of a water field. */
 export function waveSegments({ x, y }: Point): Segment[] {
   return [-4.8, -1.6, 1.6, 4.8].flatMap((dy): Segment[] => {
     const count = Math.abs(dy) > 3 ? 2 : 4;
@@ -429,8 +435,8 @@ function waves(plan: Plan): Path {
 const BROKEN = '#d8232a';
 
 /**
- * Linie einer Fähre von Landmitte zu Landmitte: gerade Stücke, die nur über Wasser führen.
- * Ohne Verbindung die direkte Strecke.
+ * Line of a ferry from landing to landing: straight pieces that lead only across water. Without a connection,
+ * the direct route.
  */
 export function ferryPoints(plan: Plan, { from, to, path }: Ferry): Point[] {
   const points = [from, ...path, to].map(centerOf);
@@ -450,7 +456,7 @@ export function ferryPoints(plan: Plan, { from, to, path }: Ferry): Point[] {
   return result;
 }
 
-/** Bei einem Ort beginnt die Linie an seinem Rand, sonst liefe sie durch die Nummer. */
+/** At a place the line starts at its ring, otherwise it would run through the number. */
 function ferryEnd(plan: Plan, field: FieldKey, from: Point, towards: Point): Point {
   if (!plan.places.some((p) => p.field === field && inGame(p))) return from;
   const [dx, dy] = [towards.x - from.x, towards.y - from.y];
@@ -475,14 +481,14 @@ function ferries(plan: Plan, style: MapStyle, showBroken: boolean): Shape[] {
       return showBroken ? [{ type: 'path', path, stroke: BROKEN, width: 0.6, dash: [1, 1.6] }] : [];
     }
     return [
-      // Dunkler Saum, damit die weiße Linie auch über weißem Land zu sehen ist.
+      // Dark fringe, so that the white line is visible over white land too.
       { type: 'path', path, stroke: style.ferry, width: 1.7 },
       { type: 'path', path, stroke: '#ffffff', width: 1.05 },
     ];
   });
 }
 
-/** Hafenzeichen: kleines Dampfschiff. */
+/** Harbour mark: small steamship. */
 export function ship({ x, y }: Point, style: MapStyle): Shape[] {
   const at = (points: [number, number][]) => points.map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
   const hull = polygon(at([[-3.1, 0.5], [3.3, 0.5], [2.3, 2.2], [-2.4, 2.2]]));
@@ -496,7 +502,7 @@ export function ship({ x, y }: Point, style: MapStyle): Shape[] {
   ];
 }
 
-/** Sechseck wie ein Feld, nur kleiner. */
+/** Hexagon like a field, only smaller. */
 export const hexagon = ({ x, y }: Point, r: number): Path =>
   polygon(
     [-2, -1, 1, 2, 1, -1].map((dy, i) => ({
@@ -506,9 +512,8 @@ export const hexagon = ({ x, y }: Point, r: number): Path =>
   );
 
 /**
- * Nummern als Zeilen: eine oder zwei nebeneinander, drei auf zwei Zeilen („11/“, „12/13“).
- * Three digit numbers are too wide for that: they go one above the other, three in a row as
- * „222–“ over „224“.
+ * Numbers as lines: one or two side by side, three on two lines (“11/”, “12/13”). Three digit numbers are too
+ * wide for that: they go one above the other, three in a row as “222–” over “224”.
  */
 function numberLines(place: Pick<Place, 'kind' | 'numbers'>, dice: Dice): string[] {
   const texts = place.numbers.map((n) => numberLabel(dice, place.kind, n));
@@ -526,7 +531,7 @@ const STACKED_MM: Readonly<Record<number, number>> = { 2: 3.4, 3: 2.5 };
 /** The dash makes the upper line of „222–224“ wider, so its corners need a little more room. */
 const DASHED_MM = 3.1;
 
-/** Dicker roter Rand innen am ganzen Feld; Sonderziele sind ganz gefüllt. */
+/** Thick red ring inside the whole field; special destinations are filled completely. */
 function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle, sides = EVEN_RING): Shape[] {
   const special = kind === 'special';
   const solid = special && style.specialFilled;
@@ -542,7 +547,7 @@ function placeRing({ kind }: Pick<Place, 'kind'>, at: Point, style: MapStyle, si
   ];
 }
 
-/** Nummern in der Mitte des Rands, auch wenn er an einer Seite weiter innen liegt. */
+/** Numbers in the centre of the ring, even if it lies further inwards on one side. */
 function placeNumbers(
   place: Pick<Place, 'kind' | 'numbers'>,
   field: Point,
@@ -559,7 +564,7 @@ function placeNumbers(
   const fill = special && style.specialFilled ? '#ffffff' : style.ink;
   if (place.numbers.length === 0) return [{ type: 'path', path: circle(at.x, at.y, 0.9), fill }];
   const lines = numberLines(place, dice);
-  // Mehrere Nummern füllen die Breite innerhalb des Rands bis auf einen schmalen Abstand.
+  // Several numbers fill the width inside the ring up to a narrow gap.
   const room = left + right - 2 * RING.width - 0.8;
   const fitting = Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')));
   const stacked = dice.length !== 3 ? undefined : lines[0]!.endsWith('–') ? DASHED_MM : STACKED_MM[lines.length];
@@ -571,7 +576,7 @@ function placeNumbers(
   });
 }
 
-/** Ortszeichen in voller Feldgröße, für die Legende. */
+/** Place mark in full field size, for the legend. */
 export const placeSymbol = (
   place: Pick<Place, 'kind' | 'numbers'>,
   at: Point,
@@ -579,7 +584,7 @@ export const placeSymbol = (
   dice: Dice = DEFAULT_DICE,
 ): Shape[] => [...placeRing(place, at, style), ...placeNumbers(place, at, style, dice)];
 
-/** Stadt, die nicht mitspielt: roter Punkt in der Feldmitte. */
+/** Town that does not take part: red dot in the field centre. */
 export const townDot = ({ x, y }: Point, style: MapStyle): Shape[] => [
   { type: 'path', path: circle(x, y, DOT_RADIUS + 0.4), fill: style.halo },
   { type: 'path', path: circle(x, y, DOT_RADIUS), fill: style.town },
@@ -599,7 +604,7 @@ const labels = (names: readonly PlacedLabel[], style: MapStyle): Shape[] =>
     }));
     return [
       ...lines.map((line) => ({ ...line, halo: { color: style.halo, width: 0.55 } })),
-      // Der Saum um die Umlautpunkte einer Zeile verdeckt sonst den Fuß der Zeile darüber.
+      // The fringe around the umlaut dots of a line would otherwise cover the foot of the line above.
       ...lines.slice(0, -1),
     ];
   });

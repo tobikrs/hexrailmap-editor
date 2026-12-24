@@ -1,6 +1,6 @@
-/** Mausrad oder Trackpad? Der Browser sagt es nicht, beide melden sich als `wheel`. */
+/** Mouse wheel or trackpad? The browser does not say, both report as `wheel`. */
 
-/** Was davon in einem `WheelEvent` steht. `wheelDeltaY` fehlt in den Typen, die Browser liefern es. */
+/** What of it is in a `WheelEvent`. `wheelDeltaY` is missing in the types, the browsers deliver it. */
 export interface WheelInput {
   deltaX: number;
   deltaY: number;
@@ -8,16 +8,16 @@ export interface WheelInput {
   wheelDeltaY?: number;
 }
 
-/** Zuletzt erkanntes Gerät und wann es sich gemeldet hat. */
+/** Device recognised last and when it reported. */
 export interface WheelSource {
   mouse: boolean;
   time: number;
 }
 
-/** So lange nach der letzten Meldung bleibt es beim erkannten Gerät, in Millisekunden. */
+/** This long after the last report the recognised device stays, in milliseconds. */
 const SAME_SOURCE = 250;
 
-/** Ein Mausrad meldet ganze Rasten (Vielfache von 120) ohne seitlichen Anteil. */
+/** A mouse wheel reports whole notches (multiples of 120) without a sideways part. */
 export function wheelSource(input: WheelInput, now: number, last: WheelSource): WheelSource {
   if (now - last.time <= SAME_SOURCE) return { mouse: last.mouse, time: now };
   const notches = input.wheelDeltaY ?? 0;
@@ -27,5 +27,5 @@ export function wheelSource(input: WheelInput, now: number, last: WheelSource): 
   };
 }
 
-/** Vergrößerung beim Spreizen (Strg + Rad). */
+/** Enlargement when pinching (Ctrl + wheel). */
 export const spreadFactor = (deltaY: number): number => Math.exp(-Math.max(-60, Math.min(60, deltaY)) * 0.01);

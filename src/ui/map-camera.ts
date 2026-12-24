@@ -1,6 +1,6 @@
 /**
- * Kamera des Kartenmodus: Der Rahmen steht fest, die Karte wandert darunter und rückt in Ruhe auf
- * ganze Felder ein. Ohne Browser; die Zeit in Millisekunden kommt immer von außen.
+ * Camera of map mode: the frame stands still, the map moves beneath it and at rest snaps to whole fields.
+ * Without a browser; the time in milliseconds always comes from outside.
  */
 import { boardSize, fieldCenter, HEX_MM, HEX_RADIUS, type Field, type Point } from '../core/hex.ts';
 import {
@@ -18,32 +18,32 @@ import type { GeoReference } from '../core/plan.ts';
 import type { Insets } from './shell.ts';
 import { spreadFactor, wheelSource, type WheelInput, type WheelSource } from './wheel.ts';
 
-/** Weiteste und nächste Zoomstufe in km je Feld bei 50° Breite. */
+/** Furthest and closest zoom level in km per field at 50° latitude. */
 const FARTHEST = 213;
 const NEAREST = 0.15;
-/** So lange ruht die Karte, bevor sie einrückt, und so lange dauert das. */
+/** This long the map rests before it snaps in, and this long that takes. */
 const QUIET = 90;
 const GLIDE = 220;
-/** Zeitmaß, mit dem Zoom und Schwung auslaufen. */
+/** Time measure with which zoom and momentum die out. */
 const ZOOM_TIME = 67;
 const THROW_TIME = 259;
-/** Rest des Zooms (logarithmisch), der nicht mehr auffällt. */
+/** Remainder of the zoom (logarithmic) that is no longer noticeable. */
 const ZOOM_REST = 0.002;
-/** Mit diesem Tempo endet der Schwung, in Bildpunkten je Millisekunde. */
+/** At this speed the momentum ends, in pixels per millisecond. */
 const SLOWEST = 0.03;
-/** Aus dieser Zeit vor dem Loslassen ergibt sich das Tempo; wer länger innehält, wirft nicht. */
+/** The speed results from this time before release; whoever pauses longer does not throw. */
 const THROW_WINDOW = 80;
 const THROW_PAUSE = 60;
-/** Bildpunkte je Zeile, wenn der Browser das Rad in Zeilen meldet. */
+/** Pixels per line when the browser reports the wheel in lines. */
 const WHEEL_LINE = 40;
 
 const ROW_MM = 1.5 * HEX_RADIUS;
-/** Nördlichste Mitte, die sich in einem Plan noch als Breitengrad angeben lässt. */
+/** Northernmost centre that can still be given as a latitude in a plan. */
 const NORTH = lonLatToWorld(0, MAX_LATITUDE).y;
 
 const clamp = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 
-/** Planfläche (`boardSize`) auf dem Bildschirm in CSS-Pixeln; der blaue Rahmen. */
+/** Plan area (`boardSize`) on the screen in CSS pixels; the blue frame. */
 export interface FrameBox {
   x: number;
   y: number;
@@ -51,17 +51,17 @@ export interface FrameBox {
   height: number;
 }
 
-/** Größtes Rechteck im Seitenverhältnis des Plans, mittig in der Fläche zwischen den Leisten. */
+/** Largest rectangle in the aspect ratio of the plan, centred in the area between the bars. */
 export function fitFrame(screen: { width: number; height: number }, insets: Insets, cols: number, rows: number): FrameBox {
   const size = boardSize(cols, rows);
   const [across, down] = [screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom];
-  // Auch in einem winzigen Fenster bleibt ein Rahmen, sonst teilte die Kamera durch null.
+  // Even in a tiny window a frame remains, otherwise the camera would divide by zero.
   const fit = Math.max(1, Math.min(across, (down * size.width) / size.height)) / size.width;
   const [width, height] = [size.width * fit, size.height * fit];
   return { x: insets.left + (across - width) / 2, y: insets.top + (down - height) / 2, width, height };
 }
 
-/** Gitter und erstes Feld des Plans darauf. */
+/** Grid and first field of the plan on it. */
 export interface Excerpt {
   lattice: Lattice;
   corner: Field;
@@ -69,14 +69,14 @@ export interface Excerpt {
 
 export const excerptKey = ({ lattice, corner }: Excerpt): string => `${lattice.id}:${corner.col},${corner.row}`;
 
-/** Wo ein vorhandener Plan liegt: auf einer Zoomstufe, wenn er genau passt, sonst auf seinem eigenen Gitter. */
+/** Where an existing plan lies: on a zoom level if it fits exactly, otherwise on its own grid. */
 export function excerptOfFrame(frame: Frame): Excerpt {
   const { cols, rows } = frame;
   const worldPerMm = worldPerMmOf(frame);
   const lattice = latticeAt(stepFor(nominalKm(worldPerMm)));
   if (Math.abs(worldPerMm / lattice.worldPerMm - 1) < 1e-9) {
     const { x, y } = lonLatToWorld(frame.lon, frame.lat);
-    // Jenseits der Datumsgrenze geht das Gitter weiter und beginnt nicht von vorn.
+    // Beyond the date line the grid continues and does not start over.
     for (const turn of [0, 1, -1]) {
       const corner = cornerFor(lattice, { x: x + turn, y }, cols, rows);
       const middle = middleOf(lattice, corner, cols, rows);
@@ -86,12 +86,14 @@ export function excerptOfFrame(frame: Frame): Excerpt {
   return { lattice: latticeOfPlan(frame), corner: { col: 0, row: 0 } };
 }
 
-/** Maßstab und Verschiebung auf dem Bildschirm: Bildpunkt = (x, y) + Millimeter · pxPerMm. */
+/** Scale and offset on the screen: pixel = (x, y) + millimetres · pxPerMm. */
 export interface Placement extends Point {
   pxPerMm: number;
 }
 
-/** Was unter der Rahmenmitte liegt und wie groß. Vom Bildschirm unabhängig, darum ändert ein neues Fenster nichts. */
+/**
+ * What lies under the frame centre and how large. Independent of the screen, so a new window changes nothing.
+ */
 interface Position extends Point {
   worldPerMm: number;
 }
@@ -103,18 +105,20 @@ export class MapCamera {
   #width: number;
   readonly #calm: boolean;
   readonly #start: Excerpt;
-  /** Mitte des Anfangsausschnitts; die bleibt, auch wenn sich die Größe ändert. */
+  /** Centre of the initial excerpt; it stays even if the size changes. */
   readonly #home: Point;
-  /** Zoomstufen von weit nach nah. */
+  /** Zoom levels from far to near. */
   readonly #ladder: Lattice[];
-  /** Nord- und Südrand der Karte. */
+  /** North and south edge of the map. */
   readonly #world: { top: number; bottom: number };
 
   #box: FrameBox;
   #now: Position;
-  /** Mitte, die zuletzt eingestellt wurde. Das Einrücken ändert sie nicht, sonst wanderte die Karte beim Zoomen davon. */
+  /**
+   * Centre that was set last. Snapping does not change it, otherwise the map would drift away when zooming.
+   */
   #wish: Point;
-  /** Der Rahmen umfasst genau ganze Felder. */
+  /** The frame encloses exactly whole fields. */
   #rested = true;
   #changed = true;
   #clock = 0;
@@ -122,9 +126,12 @@ export class MapCamera {
   #wheel: WheelSource = { mouse: false, time: -Infinity };
 
   #drag: { at: Point; moves: { at: Point; time: number }[] } | null = null;
-  /** Der Weltpunkt `anchor` bleibt `offset` Millimeter neben der Rahmenmitte. `keepWish`: Zoom um die Mitte. */
+  /**
+   * The world point `anchor` stays `offset` millimetres from the frame centre. `keepWish`: zoom about the
+   * centre.
+   */
   #zoom: { to: number; anchor: Point; offset: Point; keepWish: boolean } | null = null;
-  /** Tempo in Welteinheiten je Millisekunde und verbleibende Zeit. */
+  /** Speed in world units per millisecond and remaining time. */
   #throw: { x: number; y: number; left: number } | null = null;
   #glide: { from: Position; to: Position; start: number } | null = null;
 
@@ -136,7 +143,7 @@ export class MapCamera {
     this.#start = start;
     this.#calm = calm;
 
-    // Der Maßstab eines vorhandenen Plans ersetzt die nächstliegende Stufe oder verlängert die Leiter.
+    // The scale of an existing plan replaces the nearest level or extends the ladder.
     const own = stepFor(nominalKm(start.lattice.worldPerMm));
     this.#ladder = [start.lattice];
     for (let step = stepFor(FARTHEST); step <= stepFor(NEAREST); step++) if (step !== own) this.#ladder.push(latticeAt(step));
@@ -145,39 +152,39 @@ export class MapCamera {
     this.#now = this.#positionOf(start);
     this.#wish = this.#now;
     this.#home = this.#now;
-    // Ein Plan aus dem Dialog kann über 85° hinausragen und soll trotzdem dort stehen bleiben.
+    // A plan from the dialog can protrude beyond 85° and should still stay there.
     const half = (this.#height / 2) * start.lattice.worldPerMm;
     this.#world = { top: Math.min(0, this.#now.y - half), bottom: Math.max(1, this.#now.y + half) };
   }
 
-  // ---------- Auskunft ----------
+  // ---------- Queries ----------
 
-  /** Weltpunkt unter der Rahmenmitte und Bildpunkte je Welteinheit. */
+  /** World point under the frame centre and pixels per world unit. */
   get view(): { x: number; y: number; scale: number } {
     return { x: this.#now.x, y: this.#now.y, scale: this.#fit / this.#now.worldPerMm };
   }
 
-  /** Zoomstufe, die jetzt gezeichnet und angefordert wird. */
+  /** Zoom level that is now drawn and requested. */
   get lattice(): Lattice {
     return this.#ladder[this.#levelOf(this.#now.worldPerMm)]!;
   }
 
-  /** Zug, Schwung, Animation oder noch nicht eingerückt. */
+  /** Drag, momentum, animation or not yet snapped in. */
   get moving(): boolean {
     return this.#drag !== null || !this.#rested;
   }
 
-  /** Ausschnitt unter dem Rahmen; in Bewegung der, auf den er jetzt einrücken würde. */
+  /** Excerpt under the frame; while moving, the one it would now snap to. */
   get excerpt(): Excerpt {
     return this.#excerptOn(this.lattice);
   }
 
-  /** Lage eines Gitters auf dem Bildschirm, auch eines anderen als des jetzigen. */
+  /** Position of a grid on the screen, also of another than the current one. */
   placement({ origin, worldPerMm }: Lattice): Placement {
     return { ...this.toScreen(origin), pxPerMm: this.view.scale * worldPerMm };
   }
 
-  /** Lage eines Plans auf dem Bildschirm, gemessen ab seiner linken oberen Ecke. */
+  /** Position of a plan on the screen, measured from its top left corner. */
   planPlacement({ lattice, corner }: Excerpt): Placement {
     const { x, y, pxPerMm } = this.placement(lattice);
     const first = fieldCenter(corner.col, corner.row);
@@ -196,22 +203,22 @@ export class MapCamera {
     return { x: middle.x + (world.x - x) * scale, y: middle.y + (world.y - y) * scale };
   }
 
-  /** Blöcke von `lattice`, die der ganze Bildschirm zeigt. */
+  /** Blocks of `lattice` that the whole screen shows. */
   visibleBlocks(screen: { width: number; height: number }): BlockRange {
     const a = this.toWorld({ x: 0, y: 0 });
     const b = this.toWorld({ x: screen.width, y: screen.height });
     return blocksIn(this.lattice, { left: a.x, top: a.y, right: b.x, bottom: b.y });
   }
 
-  // ---------- Eingaben ----------
+  // ---------- Input ----------
 
-  /** Neue Fenstergröße; Mitte und Stufe bleiben. */
+  /** New window size; centre and level stay. */
   resize(box: FrameBox): void {
     this.#box = box;
     this.#changed = true;
   }
 
-  /** Neue Plangröße bei gleicher eingestellter Mitte und Zoomstufe, mit dem Rahmen dazu. */
+  /** New plan size at the same set centre and zoom level, with the frame to go with it. */
   resizePlan(cols: number, rows: number, box: FrameBox, now: number): void {
     this.#advance(now);
     const lattice = this.#ladder[this.#levelOf(this.#goal)]!;
@@ -225,7 +232,7 @@ export class MapCamera {
 
   dragStart(at: Point, now: number): void {
     this.#advance(now);
-    // Anfassen hält alles an, auch auf halbem Weg zu einem anderen Feld.
+    // Grabbing stops everything, even halfway to another field.
     if (!this.#rested) this.#wish = this.#now;
     this.#stop();
     this.#drag = { at, moves: [{ at, time: this.#clock }] };
@@ -256,7 +263,10 @@ export class MapCamera {
     if (left > 0) this.#throw = { x: x / scale, y: y / scale, left };
   }
 
-  /** Mausrad zoomt um den Zeiger, Wischen auf dem Trackpad verschiebt, Spreizen (Strg + Rad) zoomt stufenlos. */
+  /**
+   * The mouse wheel zooms about the pointer, swiping on the trackpad pans, pinching (Ctrl + wheel) zooms
+   * continuously.
+   */
   wheel(input: WheelInput & { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }, at: Point, now: number): void {
     this.#advance(now);
     this.#wheel = wheelSource(input, now, this.#wheel);
@@ -265,7 +275,7 @@ export class MapCamera {
     if (input.ctrlKey || input.metaKey) {
       this.#spread(spreadFactor(deltaY), at);
     } else if (this.#wheel.mouse && !shiftKey) {
-      // Schnelles Drehen fasst der Browser zu mehreren Rasten zusammen.
+      // The browser combines fast turning into several notches.
       const notches = Math.max(1, Math.round(Math.abs(input.wheelDeltaY ?? 0) / 120));
       if (deltaY !== 0) this.zoom(-Math.sign(deltaY) * notches, at, now);
     } else if (shiftKey && deltaX === 0) {
@@ -275,7 +285,7 @@ export class MapCamera {
     }
   }
 
-  /** Um ganze Stufen näher (> 0) oder weiter weg; `at: null` zoomt um die Rahmenmitte. */
+  /** Whole levels closer (> 0) or further away; `at: null` zooms about the frame centre. */
   zoom(steps: number, at: Point | null, now: number): void {
     this.#advance(now);
     const from = this.#now;
@@ -289,7 +299,7 @@ export class MapCamera {
     if (at) {
       this.#zoom = { to, anchor: this.toWorld(at), offset: this.#offsetOf(at), keepWish: false };
     } else {
-      // Das Einrücken geht dabei wieder auf: Am Ende steht die eingestellte Mitte unter der Rahmenmitte.
+      // The snapping is undone in the process: at the end the set centre stands under the frame centre.
       const change = to - from.worldPerMm;
       const offset = { x: (from.x - this.#wish.x) / change, y: (from.y - this.#wish.y) / change };
       const anchor = { x: from.x + offset.x * from.worldPerMm, y: from.y + offset.y * from.worldPerMm };
@@ -303,7 +313,7 @@ export class MapCamera {
     }
   }
 
-  /** Tastatur: um ganze Felder. Eine einzelne Reihe rückt ein halbes Feld zur Seite, die nächste wieder zurück. */
+  /** Keyboard: by whole fields. A single row shifts half a field to the side, the next one back again. */
   pan(cols: number, rows: number, now: number): void {
     this.#advance(now);
     if (this.#drag) return;
@@ -315,18 +325,18 @@ export class MapCamera {
     this.#settle(lattice);
   }
 
-  /** Sprung an einen Ort, auf die Stufe, die dem Maßstab am nächsten liegt. */
+  /** Jump to a place, to the level closest to the scale. */
   show(target: GeoReference, now: number): void {
     const lattice = this.#ladder[this.#levelOf(worldPerMmOf(target))]!;
     this.#jump(lattice, lonLatToWorld(target.lon, target.lat), now);
   }
 
-  /** Zurück zum Anfangsausschnitt. */
+  /** Back to the initial excerpt. */
   reset(now: number): void {
     this.#jump(this.#start.lattice, this.#home, now);
   }
 
-  /** Führt Animationen weiter; wahr, wenn neu gezeichnet werden muss. */
+  /** Advances animations; true if it has to be redrawn. */
   update(now: number): boolean {
     this.#advance(now);
     const changed = this.#changed;
@@ -334,9 +344,9 @@ export class MapCamera {
     return changed;
   }
 
-  // ---------- Bewegung ----------
+  // ---------- Movement ----------
 
-  /** Bringt die Karte auf den Stand von `now`. Jede Eingabe ruft das zuerst auf, so zählt nie die Zeit davor mit. */
+  /** Brings the map to the state of `now`. Every input calls this first, so the time before never counts. */
   #advance(now: number): void {
     const passed = Math.max(0, now - this.#clock);
     this.#clock += passed;
@@ -372,7 +382,7 @@ export class MapCamera {
     }
   }
 
-  /** Rückt auf ganze Felder ein. */
+  /** Snaps to whole fields. */
   #settle(lattice = this.lattice): void {
     const to = this.#positionOf(this.#excerptOn(lattice));
     if (this.#calm) return this.#rest(to);
@@ -397,7 +407,7 @@ export class MapCamera {
     this.#zoom = this.#throw = this.#glide = null;
   }
 
-  /** Verschiebt die Karte um Bildpunkte. Ein laufender Zoom geht dabei weiter. */
+  /** Shifts the map by pixels. A running zoom continues in the process. */
   #shift(dx: number, dy: number): void {
     if (dx === 0 && dy === 0) return;
     this.#throw = this.#glide = null;
@@ -420,7 +430,7 @@ export class MapCamera {
     this.#zoom = null;
   }
 
-  /** Setzt den Maßstab des laufenden Zooms. */
+  /** Sets the scale of the running zoom. */
   #zoomTo(worldPerMm: number): void {
     const { anchor, offset, keepWish } = this.#zoom!;
     this.#place(anchor.x - offset.x * worldPerMm, anchor.y - offset.y * worldPerMm, worldPerMm);
@@ -435,9 +445,9 @@ export class MapCamera {
     this.#lastMove = this.#clock;
   }
 
-  // ---------- Rechnen ----------
+  // ---------- Computing ----------
 
-  /** Bildpunkte je Millimeter in der Ruhelage. */
+  /** Pixels per millimetre at rest. */
   get #fit(): number {
     return this.#box.width / this.#width;
   }
@@ -452,12 +462,12 @@ export class MapCamera {
     return { x: (at.x - middle.x) / this.#fit, y: (at.y - middle.y) / this.#fit };
   }
 
-  /** Maßstab, auf den eine laufende Animation zusteuert. */
+  /** Scale that a running animation is heading for. */
   get #goal(): number {
     return this.#zoom?.to ?? this.#glide?.to.worldPerMm ?? this.#now.worldPerMm;
   }
 
-  /** Nächstliegende Stufe der Leiter. */
+  /** Nearest level of the ladder. */
   #levelOf(worldPerMm: number): number {
     const off = this.#ladder.map((l) => Math.abs(Math.log(l.worldPerMm / worldPerMm)));
     return off.indexOf(Math.min(...off));
@@ -467,7 +477,7 @@ export class MapCamera {
     return { ...middleOf(lattice, corner, this.#cols, this.#rows), worldPerMm: lattice.worldPerMm };
   }
 
-  /** Ausschnitt dieser Stufe, der der eingestellten Mitte am nächsten liegt und nicht über den Kartenrand ragt. */
+  /** Excerpt of this level that is closest to the set centre and does not protrude beyond the map edge. */
   #excerptOn(lattice: Lattice): Excerpt {
     const corner = cornerFor(lattice, this.#wish, this.#cols, this.#rows);
     const row = this.#rowWithin(lattice, corner.row);
@@ -480,11 +490,11 @@ export class MapCamera {
     const { least, most } = this.#limits(lattice.worldPerMm);
     const top = this.#positionOf({ lattice, corner: { col: 0, row: 0 } }).y;
     const rowAt = (y: number) => (y - top) / (ROW_MM * lattice.worldPerMm);
-    // Spielraum für Rundung; `+ 0` macht aus -0 eine 0.
+    // Leeway for rounding; `+ 0` turns -0 into 0.
     return clamp(row, Math.ceil(rowAt(least) - 1e-6), Math.floor(rowAt(most) + 1e-6)) + 0;
   }
 
-  /** Grenzen für die Mitte, damit der Rahmen auf der Karte bleibt. */
+  /** Limits for the centre, so that the frame stays on the map. */
   #limits(worldPerMm: number): { least: number; most: number } {
     const { top, bottom } = this.#world;
     const half = Math.min((this.#height / 2) * worldPerMm, (bottom - top) / 2);

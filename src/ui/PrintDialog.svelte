@@ -25,7 +25,7 @@
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  // Der Plan ändert sich nicht, solange der Dialog offen ist.
+  // The plan does not change while the dialog is open.
   // svelte-ignore state_referenced_locally
   const plan = editor.plan;
   const broken = brokenFerries(plan).length;
@@ -36,7 +36,7 @@
   const home = (['A3', 'A4'] as Paper[]).flatMap((paper) =>
     [false, true]
       .map((fit) => ({ id: `${paper}${fit ? '-klein' : ''}`, paper, fit, layout: layoutPages(plan, { paper, fit }) }))
-      // „Verkleinert“ nur anbieten, wenn es etwas ändert.
+      // Only offer “Verkleinert” (scaled down) if it changes anything.
       .filter(({ fit, layout }) => !fit || layout.scale < 1),
   );
   const paper = shopPaper(plan);
@@ -72,7 +72,7 @@
       : `${format}. Gestrichelt: Schnittkante, ohne Beschnitt`;
   });
 
-  // Vorschau: alle Seiten im selben Maßstab, die Kartenblätter so angeordnet, wie man sie klebt.
+  // Preview: all pages at the same scale, the map sheets arranged as they are glued.
   const GAP = 16;
   const CAPTION = 24;
   let boxWidth = $state(0);
@@ -91,7 +91,7 @@
       (boxHeight - 2 * GAP - rows * CAPTION - (rows - 1) * GAP) / (rows * height),
       (boxHeight - 2 * GAP - CAPTION) / (extras[0]?.height ?? 1),
     );
-    // Bei vielen Blättern lieber blättern als Briefmarken zeigen.
+    // With many sheets, rather page through than show postage stamps.
     return Math.max(150 / width, fitted);
   });
 

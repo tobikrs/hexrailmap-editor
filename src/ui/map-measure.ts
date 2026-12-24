@@ -1,15 +1,17 @@
-/** Messanzeige des Kartenmodus: Bilder je Sekunde beim Bewegen und Rechenzeit je Block im Worker. */
+/**
+ * Measuring display of map mode: frames per second while moving and computing time per block in the worker.
+ */
 import { nominalKm } from '../geo/mercator.ts';
 import type { MapSession } from './map-session.svelte.ts';
 
-/** Gegenden des Messlaufs: Stadt, Gebirge weit und Hochgebirge nah. */
+/** Regions of the measuring run: city, mountains far out and high mountains close up. */
 const REGIONS = [
   { name: 'Hamburg', lat: 53.55, lon: 10, metersPerField: 1300 },
   { name: 'Schweiz', lat: 46.8, lon: 8.25, metersPerField: 11_500 },
   { name: 'Tirol', lat: 47.15, lon: 11.3, metersPerField: 6700 },
 ] as const;
 
-/** So lange wartet der Messlauf höchstens auf Kartendaten, in ms. */
+/** This long the measuring run waits for map data at most, in ms. */
 const PATIENCE = 90_000;
 
 const at = (sorted: readonly number[], share: number): number => sorted[Math.floor(share * (sorted.length - 1))] ?? NaN;
@@ -46,7 +48,7 @@ async function until(done: () => boolean, signal: AbortSignal): Promise<boolean>
   return true;
 }
 
-/** Immer dieselbe Fahrt von zwölf Sekunden: ziehen, zurück, heraus- und hineinzoomen. */
+/** Always the same trip of twelve seconds: drag, back, zoom out and in. */
 async function drive(session: MapSession, signal: AbortSignal): Promise<number[]> {
   const { camera } = session;
   const intervals: number[] = [];
@@ -63,7 +65,7 @@ async function drive(session: MapSession, signal: AbortSignal): Promise<number[]
       last = now;
       const t = (now - start) / 1000;
       if (session.held) {
-        // Vier Sekunden nach Osten, drei zurück und etwas nach Süden.
+        // Four seconds to the east, three back and slightly south.
         const x = t < 4 ? -450 * t : -1800 + 700 * Math.min(3, t - 4);
         const y = t < 4 ? 0 : -150 * Math.min(3, t - 4);
         camera.dragMove({ x, y }, now);
@@ -80,7 +82,7 @@ async function drive(session: MapSession, signal: AbortSignal): Promise<number[]
   return intervals;
 }
 
-/** Besucht drei Gegenden mit frischen Workern und fasst Zeiten und Bildraten in Zeilen. */
+/** Visits three regions with fresh workers and summarises times and frame rates in lines. */
 export async function measureRun(session: MapSession, progress: (text: string) => void, signal: AbortSignal): Promise<string> {
   const lines = [`Messlauf Kartenmodus, Fenster ${innerWidth} × ${innerHeight}, ${number(devicePixelRatio, 2)} Bildpunkte je Punkt`];
   for (const region of REGIONS) {

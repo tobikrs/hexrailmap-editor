@@ -31,7 +31,7 @@
   const ferry = $derived(editor.selectedFerry);
   const dice = $derived(diceOf(editor.plan));
 
-  /** Orte ohne Nummer stehen oben, dort fällt auf, dass etwas fehlt. */
+  /** Places without a number stand at the top, where it shows that something is missing. */
   const byNumber = (a: Place, b: Place) =>
     (a.numbers[0] ?? -1) - (b.numbers[0] ?? -1) || a.name.localeCompare(b.name, 'de');
   const towns = $derived(editor.plan.places.filter((p) => p.kind === 'town').sort(byNumber));
@@ -42,10 +42,10 @@
     return numbersFor(editor.plan, kind).filter((n) => !owners.has(n));
   };
   const freeTowns = $derived(freeOf('town'));
-  /** So viele freie Nummern lassen sich noch überblicken; am Anfang sind fast alle frei. */
+  /** This many free numbers can still be surveyed; at the start almost all are free. */
   const MOST_SHOWN = 12;
 
-  // Auswahl für die Nummern des gewählten Ortes.
+  // Choice for the numbers of the selected place.
   const owners = $derived(numberOwners(editor.plan, place?.kind ?? 'town'));
   const free = $derived(freeOf(place?.kind ?? 'town'));
   const taken = $derived([...owners].filter(([, owner]) => owner !== place));
@@ -78,7 +78,7 @@
     }
   }
 
-  /** Was dem bisherigen Besitzer einer übernommenen Nummer bleibt. */
+  /** What remains to the previous owner of a number that was taken over. */
   function lossOf(owner: Place, number: number): string {
     const left = editor.plan.places.find((p) => p.id === owner.id)!;
     const rest = left.numbers.length ? `nur noch ${placeLabel(dice, left)}` : 'keine Nummer mehr';
@@ -124,7 +124,7 @@
   {/if}
 {/snippet}
 
-<!-- Freie Nummern als Knöpfe, solange der Ort noch eine aufnehmen kann. -->
+<!-- Free numbers as buttons while the place can still take one. -->
 {#snippet freeNumbers(kind: Place['kind'], numbers: number[], target: Place | null)}
   {#if numbers.length && numbers.length <= MOST_SHOWN}
     <p class="free">
@@ -145,7 +145,7 @@
   {/if}
 {/snippet}
 
-<!-- Freie Nummern zuerst, dann die anderer Orte mit deren Namen. -->
+<!-- Free numbers first, then those of other places with their names. -->
 {#snippet numberOptions(target: Place)}
   {#if free.length}
     <optgroup label="Frei">
@@ -354,7 +354,7 @@
     flex-direction: column;
     min-height: 0;
   }
-  /* Neben den Eigenschaften bleiben einige Zeilen der Liste sichtbar. */
+  /* Some lines of the list stay visible next to the properties. */
   section + .open {
     flex-shrink: 1;
     min-height: min(17rem, 60%);

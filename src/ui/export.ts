@@ -25,7 +25,7 @@ async function loadFonts(): Promise<Record<FontName, Uint8Array>> {
 }
 
 export async function exportPdf(plan: Plan, options: PrintOptions): Promise<Uint8Array> {
-  // Die PDF-Bibliothek ist groß und wird erst beim Drucken geladen.
+  // The PDF library is large and only loaded when printing.
   const [{ renderPdf }, fonts] = await Promise.all([import('../render/pdf.ts'), loadFonts()]);
   return renderPdf(buildPages(plan, options), fonts, plan.title);
 }
@@ -47,7 +47,7 @@ export async function exportShopPdf(
   return renderPdf(sheets, fonts, plan.title, { cmyk: cmykColors(plan, options) });
 }
 
-/** SVG mit eingebetteter Schrift, damit es überall gleich aussieht. */
+/** SVG with an embedded font, so that it looks the same everywhere. */
 async function standaloneSvg(sheet: Sheet): Promise<string> {
   const fonts = await loadFonts();
   const css = NAMES.map((name) => {
@@ -71,7 +71,7 @@ function toBase64(bytes: Uint8Array): string {
 export const exportSvg = (plan: Plan, inkSaving: boolean): Promise<string> =>
   standaloneSvg(buildImage(plan, { inkSaving }));
 
-/** Grenzen der Zeichenfläche in Chrome und Firefox, mit etwas Abstand. */
+/** Limits of the drawing area in Chrome and Firefox, with some margin. */
 const MAX_SIDE = 16_000;
 const MAX_AREA = 200_000_000;
 

@@ -1,6 +1,6 @@
 @import './tokens.css';
 
-/* Winkel des Lichtsaums um das Suchfeld. */
+/* Angle of the light fringe around the search field. */
 @property --turn {
   syntax: '<angle>';
   inherits: true;
@@ -103,7 +103,7 @@ button.primary:disabled {
   background: var(--hover);
   color: var(--muted);
 }
-/* Ohne Rahmen, für Leisten und Listen. */
+/* Without a border, for bars and lists. */
 button.quiet {
   border-color: transparent;
   background: none;
@@ -151,7 +151,7 @@ input[type='range'] {
   outline-offset: 2px;
 }
 
-/* Hinweis, Warnung und Fehler. Warnung und Fehler stehen immer hinter einem Zeichen. */
+/* Note, warning and error. Warning and error always stand behind a symbol. */
 .note {
   color: var(--muted);
 }
@@ -173,7 +173,7 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Nur für Vorleseprogramme. */
+/* Only for screen readers. */
 .unseen,
 button.icon > .label {
   position: absolute;

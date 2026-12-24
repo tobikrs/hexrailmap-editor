@@ -1,36 +1,36 @@
 import type { Terrain } from '../core/plan.ts';
 
-/** Farben der Karte, angelehnt an den Original-Spielplan. */
+/** Colours of the map, modelled on the original game plan. */
 export interface MapStyle {
   land: string;
   hill: string;
-  /** Kurze Striche innen am Rand der Hügel. */
+  /** Short strokes on the inside of the edge of hills. */
   hachure: string;
   sea: string;
   lake: string;
   waves: string;
-  /** Kartenrand außerhalb des Spiels: dieselben Gelände, blass und angegraut. */
+  /** Map rim outside the game: the same terrains, pale and greyed. */
   rim: Record<Terrain, string>;
   rimOutline: string;
   rimBorder: string;
   rimRiver: string;
-  /** Linie zwischen Spielfeldern und Kartenrand. */
+  /** Line between playing fields and map rim. */
   limit: string;
   gridLand: string;
   gridHill: string;
   gridWater: string;
-  /** Umriss von Hügeln und Wasser. */
+  /** Outline of hills and water. */
   outline: string;
   border: string;
-  /** Rechteckiger Rahmen um den Plan. */
+  /** Rectangular frame around the plan. */
   frame: string;
-  /** Kleine Feldkoordinaten auf freien Landfeldern. */
+  /** Small field coordinates on free land fields. */
   coordinates: string;
   river: string;
   ink: string;
   halo: string;
   town: string;
-  /** Sonderziele gefüllt (weiße Schrift) oder nur doppelt umrandet. */
+  /** Special destinations filled (white lettering) or only double outlined. */
   specialFilled: boolean;
   ferry: string;
 }
@@ -62,7 +62,7 @@ export const COLOR_STYLE: MapStyle = {
   ferry: '#14274a',
 };
 
-/** Tintensparend: Flächen bleiben weiß, Umrisse, Schraffen und Wellen tragen die Aussage. */
+/** Ink saving: areas stay white, outlines, hachures and waves carry the meaning. */
 export const INK_SAVING_STYLE: MapStyle = {
   ...COLOR_STYLE,
   hill: '#fbeee0',

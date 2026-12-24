@@ -1,26 +1,29 @@
-/** Sicherung im Browser. Kein Plan verschwindet ohne Spur: Verdrängte liegen unter „Frühere Pläne“. */
+/**
+ * Saved copy in the browser. No plan vanishes without a trace: displaced ones are under “Frühere Pläne”
+ * (earlier plans).
+ */
 import { get, set, update } from 'idb-keyval';
 import { parsePlan, serializePlan } from '../core/file.ts';
 import type { Plan } from '../core/plan.ts';
 
 const CURRENT = 'aktueller-plan';
 const EARLIER = 'fruehere-plaene';
-/** Im `localStorage`, weil es beim Schließen der Seite sofort schreibt. */
+/** In `localStorage`, because it writes immediately when the page is closed. */
 const URGENT = 'dampfross-ungesichert';
 const MAX_EARLIER = 10;
 
-/** Ein verdrängter Plan als Dateiinhalt; er kann unlesbar sein. */
+/** A displaced plan as file content; it may be unreadable. */
 export interface EarlierPlan {
   text: string;
-  /** Zeitpunkt des Verdrängens in Millisekunden. */
+  /** Time of displacement in milliseconds. */
   at: number;
-  /** Fenster, das die Sicherung eines anderen verdrängt hat. */
+  /** Window that has displaced another's saved copy. */
   window?: string;
 }
 
-/** Letzter Stand einer Seite, die vor dem Sichern geschlossen wurde. */
+/** Last state of a page that was closed before saving. */
 interface Urgent {
-  /** Sicherung, auf der er aufbaut. */
+  /** Saved copy it builds on. */
   base: string | undefined;
   text: string;
   replaced: string[];
@@ -32,31 +35,31 @@ async function keep(texts: readonly string[], owner?: string): Promise<void> {
   if (texts.length === 0) return;
   const added = texts.map((text) => ({ text, at: Date.now(), ...(owner && { window: owner }) }));
   await update<EarlierPlan[]>(EARLIER, (old = []) => {
-    // Wechseln sich zwei Fenster ab, bleibt je Fenster nur der letzte verdrängte Stand.
+    // If two windows alternate, only the last displaced state remains per window.
     const others = old.filter((e) => !texts.includes(e.text) && !(owner && e.window === owner));
     return [...added.reverse(), ...others].slice(0, MAX_EARLIER);
   });
 }
 
-/** Ein leerer Plan ist mit zwei Klicks wieder da und braucht keinen Platz in der Liste. */
+/** An empty plan is back with two clicks and needs no place in the list. */
 const isBlank = (plan: Plan): boolean =>
   plan.places.length + plan.ferries.length + plan.rivers.size + plan.borders.size + plan.rim.size === 0 &&
   plan.terrain.every((t) => t === plan.terrain[0]);
 
 export class Autosave {
-  // `crypto.randomUUID` fehlt, wenn die App nicht über localhost oder https läuft.
+  // `crypto.randomUUID` is missing when the app does not run over localhost or https.
   readonly #window = `${Date.now()}-${Math.random()}`;
-  /** Was dieses Fenster zuletzt in der Sicherung gesehen oder dorthin geschrieben hat. */
+  /** What this window last saw in the saved copy or wrote there. */
   #seen: string | undefined;
 
-  /** Stand vom letzten Mal, `null` beim ersten Besuch. Wirft bei unlesbarer Sicherung. */
+  /** State from last time, `null` on the first visit. Throws if the saved copy is unreadable. */
   async load(): Promise<Plan | null> {
     this.#seen = await get<string>(CURRENT);
     const urgent = takeUrgent();
     if (urgent) await keep(urgent.replaced);
     if (urgent && urgent.text !== this.#seen) {
       if (urgent.base === this.#seen) return parsePlan(urgent.text);
-      // Inzwischen hat ein anderes Fenster gesichert, dessen Stand ist neuer.
+      // Meanwhile another window has saved, its state is newer.
       await keep([urgent.text]);
     }
     if (this.#seen === undefined) return null;
@@ -69,8 +72,8 @@ export class Autosave {
   }
 
   /**
-   * Sichert den Plan. `replaced` sind Pläne, die er ersetzt hat. `true`, wenn ein anderes Fenster
-   * dazwischen gesichert hatte; dessen Stand kommt zu den früheren Plänen.
+   * Saves the plan. `replaced` are plans it has replaced. `true` if another window had saved in between; its
+   * state goes to the earlier plans.
    */
   async write(plan: Plan, replaced: readonly Plan[]): Promise<boolean> {
     const text = serializePlan(plan);
@@ -84,7 +87,7 @@ export class Autosave {
     return foreign;
   }
 
-  /** Beim Schließen der Seite: Das übliche Sichern käme nicht mehr zum Ende. */
+  /** When the page is closed: the usual saving would no longer finish. */
   writeNow(plan: Plan, replaced: readonly Plan[]): void {
     const urgent: Urgent = {
       base: this.#seen,
@@ -115,7 +118,7 @@ function clearUrgent(): void {
   try {
     localStorage.removeItem(URGENT);
   } catch {
-    // Ohne `localStorage` steht dort auch nichts.
+    // Without `localStorage` there is nothing there either.
   }
 }
 

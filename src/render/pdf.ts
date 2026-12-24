@@ -64,7 +64,7 @@ const cmykPaint = (color: (hex: string) => Cmyk): Paint => {
   };
 };
 
-/** Vektor-PDF, eine Seite je Bogen, Schriften eingebettet. With `cmyk` the file holds no RGB. */
+/** Vector PDF, one page per sheet, fonts embedded. With `cmyk` the file holds no RGB. */
 export async function renderPdf(
   sheets: readonly Sheet[],
   files: FontFiles,
@@ -77,8 +77,8 @@ export async function renderPdf(
   document.setTitle(title || 'Dampfross-Spielplan');
   document.setCreator('Dampfross Map-Editor');
   document.setLanguage('de-DE');
-  // Schriften ganz einbetten: Mit `subset` verliert pdf-lib bei Fira Sans einzelne Buchstaben.
-  // Ohne Ligaturen und Unterschneidung, damit die Breiten zu `textWidth` passen.
+  // Embed fonts completely: with `subset`, pdf-lib loses individual letters in Fira Sans.
+  // Without ligatures and kerning, so that the widths match `textWidth`.
   const used = new Set(sheets.flatMap((s) => [...fontsIn(s.shapes)]));
   const embedded = new Map<FontName, PDFFont>();
   for (const name of used) {
@@ -95,7 +95,7 @@ export async function renderPdf(
     }
     const out: PDFOperator[] = [
       pushGraphicsState(),
-      // Ab hier Millimeter mit y nach unten, wie in der Szene.
+      // From here on millimetres with y downwards, as in the scene.
       concatTransformationMatrix(
         POINTS_PER_MM, 0, 0, -POINTS_PER_MM, 0, sheet.height * POINTS_PER_MM,
       ),
@@ -103,7 +103,7 @@ export async function renderPdf(
     ];
     for (const shape of sheet.shapes) draw(shape, fonts, paint, out);
     out.push(popGraphicsState());
-    // Einzeln, weil zehntausende Argumente den Aufrufstapel sprengen.
+    // One at a time, because tens of thousands of arguments blow up the call stack.
     for (const operator of out) page.pushOperators(operator);
   }
   return document.save();

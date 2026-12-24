@@ -2,10 +2,10 @@ import atlasUrl from 'world-atlas/countries-10m.json?url';
 import type { WorldAtlas } from '../geo/borders.ts';
 import { GeoLoadError, type Services } from '../geo/load.ts';
 
-/** Zuletzt geladene Dateien, damit ein leicht verschobener Ausschnitt schnell bereitsteht. */
+/** Files loaded last, so that a slightly shifted excerpt is ready quickly. */
 const CACHE_SIZE = 250;
 const cache = new Map<string, Uint8Array | null>();
-/** Länger wartet niemand gern auf eine einzelne Kachel. */
+/** Nobody likes to wait longer for a single tile. */
 const TIMEOUT = 20_000;
 
 export const browserServices: Services = {
@@ -22,7 +22,7 @@ export const browserServices: Services = {
   },
 
   async decodePng(bytes) {
-    // Ohne Farbanpassung, denn die Farben sind hier Zahlen.
+    // Without colour adjustment, because the colours are numbers here.
     const bitmap = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
@@ -37,7 +37,7 @@ export const browserServices: Services = {
 
 let atlas: Promise<WorldAtlas> | null = null;
 
-/** Ländergrenzen, erst geladen, wenn sie gebraucht werden (rund 3,6 MB, liegen der App bei). */
+/** Country borders, only loaded when needed (around 3.6 MB, shipped with the app). */
 export function loadAtlas(): Promise<WorldAtlas> {
   atlas ??= fetch(atlasUrl)
     .then((response) => {

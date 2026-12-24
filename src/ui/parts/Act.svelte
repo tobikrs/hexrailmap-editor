@@ -5,7 +5,7 @@
   let { action, class: look = '' }: { action: Action; class?: string } = $props();
 </script>
 
-<!-- Der Name steht immer im Text; `icon` blendet ihn nur aus. -->
+<!-- The name is always in the text; `icon` only hides it. -->
 <button
   type="button"
   class={look}

@@ -1,8 +1,8 @@
 /**
- * Die fertigen Blöcke der Vorschau je Zoomstufe und ihre Bilder. Ein Bild entsteht erst, wenn es
- * gebraucht wird, und je Bildschirmbild nur, soweit die Zeit reicht; so bleibt das Schieben flüssig.
- * Beim Schieben werden nur fertige Bilder verrückt, Flüsse eingeschlossen. Neue Bilder blenden ein,
- * das deckt auch den Wechsel der Zoomstufe weich ab.
+ * The finished blocks of the preview per zoom level and their images. An image is only created when it is
+ * needed, and per screen frame only as far as the time allows; this keeps panning smooth. While panning only
+ * finished images are moved, rivers included. New images fade in, which also covers the change of zoom level
+ * softly.
  */
 import {
   BLOCK_FIELDS,
@@ -26,18 +26,18 @@ import { COLOR_STYLE } from '../render/style.ts';
 import type { FrameBox } from './map-camera.ts';
 import { paintShapes, tracePath, type Context } from './paint.ts';
 
-/** Lage eines Gitters auf dem Bildschirm: Punkt = (x, y) + Millimeter · pxPerMm. */
+/** Position of a grid on the screen: point = (x, y) + millimetres · pxPerMm. */
 export interface Placement {
   x: number;
   y: number;
   pxPerMm: number;
 }
 
-/** Überstand der Bilder in mm, damit Linien am Blockrand vollständig sind. */
+/** Overhang of the images in mm, so that lines at the block edge are complete. */
 const OVER = 1;
 const KEEP_LEVELS = 4;
 const KEEP_IMAGES = 260;
-/** So lange blendet ein neues Blockbild ein, in ms. */
+/** This long a new block image fades in, in ms. */
 export const FADE_IN = 260;
 const BLANK_FILL = '#ffffff';
 const BLANK_LINE = '#d9d9e1';
@@ -45,46 +45,48 @@ const BLANK_LINE = '#d9d9e1';
 interface Entry {
   block: Block;
   image: ImageBitmap | null;
-  /** Bildpunkte je Millimeter, mit denen `image` entstand. */
+  /** Pixels per millimetre with which `image` was created. */
   scale: number;
-  /** Ein Nachbar kam dazu, Umrisse, Schraffen und Flüsse am Rand stimmen noch nicht. */
+  /** A neighbour was added, outlines, hachures and rivers at the edge are not right yet. */
   stale: boolean;
-  /** Seit wann der Block zu sehen ist (`performance.now`), zum Einblenden. */
+  /** Since when the block is visible (`performance.now`), for fading in. */
   since: number | null;
   rivers: Path2D;
   borders: Path2D;
   pen: Pen;
-  /** Mit alten Einstellungen gerechnet: Das Bild bleibt, bis der neue Block da ist, für den Plan zählt er nicht. */
+  /**
+   * Computed with old settings: the image stays until the new block is there, for the plan it does not count.
+   */
   expired: boolean;
 }
 
-/** Strich der Grenze auf dieser Zoomstufe. */
+/** Stroke of the border at this zoom level. */
 export interface Pen {
   width: number;
   color: string;
 }
 
 export class BlockLayers {
-  /** Zuletzt benutzte Stufe zuletzt. */
+  /** Level used last comes last. */
   readonly #levels = new Map<string, Map<string, Entry>>();
   readonly #forget: (lattice: string) => void;
-  /** Zeichenfläche, auf der jedes Blockbild entsteht. */
+  /** Drawing area on which every block image is created. */
   #canvas: OffscreenCanvas | null = null;
   #scale = 1;
   #images = 0;
-  /** Gezeichnete Blockbilder, für den Messlauf. */
+  /** Block images drawn, for the measuring run. */
   rendered = 0;
-  /** Ob neue Bilder einblenden; nicht, wenn das System weniger Bewegung wünscht. */
+  /** Whether new images fade in; not if the system wants less motion. */
   fade = true;
-  /** Leeres Feldraster eines Blocks, für alles, was noch kommt. */
+  /** Empty field grid of a block, for everything still to come. */
   #blank: { scale: number; image: ImageBitmap } | null = null;
 
-  /** `forget` meldet verworfene Stufen, damit sie beim nächsten Mal wieder geschickt werden. */
+  /** `forget` reports discarded levels, so that they are sent again next time. */
   constructor(forget: (lattice: string) => void) {
     this.#forget = forget;
   }
 
-  /** Bildpunkte je Millimeter der Blockbilder. */
+  /** Pixels per millimetre of the block images. */
   set scale(value: number) {
     if (value === this.#scale) return;
     this.#scale = value;
@@ -94,7 +96,7 @@ export class BlockLayers {
   add(lattice: string, block: Block, pen: Pen): void {
     const level = this.#level(lattice);
     const old = level.get(blockKey(block));
-    // Das bisherige Bild bleibt, bis das neue gezeichnet ist, sonst stünde dort kurz eine Lücke.
+    // The previous image stays until the new one is drawn, otherwise there would briefly be a gap.
     level.set(blockKey(block), {
       block,
       image: old?.image ?? null,
@@ -114,15 +116,15 @@ export class BlockLayers {
     }
   }
 
-  /** Der gültige Block, für den fertigen Plan. */
+  /** The valid block, for the finished plan. */
   blockAt(lattice: string, id: BlockId): Block | undefined {
     const entry = this.#levels.get(lattice)?.get(blockKey(id));
     return entry && !entry.expired ? entry.block : undefined;
   }
 
   /**
-   * Die Einstellungen haben sich geändert: Was auf dieser Stufe zu sehen ist, bleibt stehen, bis der
-   * neue Block kommt. Alles Verdeckte entfällt, sonst erschiene es später mit alten Einstellungen.
+   * The settings have changed: what is visible on this level stays until the new block arrives. Everything
+   * covered is dropped, otherwise it would appear later with old settings.
    */
   expire(shown: string, { from, to }: BlockRange): void {
     for (const [id, level] of this.#levels) {
@@ -138,7 +140,7 @@ export class BlockLayers {
     }
   }
 
-  /** Ob jeder Block des Ausschnitts deckend gezeichnet ist. */
+  /** Whether every block of the excerpt is drawn opaquely. */
   covers(lattice: string, range: BlockRange, now: number): boolean {
     const level = this.#levels.get(lattice);
     if (!level) return false;
@@ -146,15 +148,15 @@ export class BlockLayers {
     return true;
   }
 
-  /** Deckkraft eines Blocks: 0 ohne Bild, 1, sobald er eingeblendet ist. */
+  /** Opacity of a block: 0 without an image, 1 as soon as it has faded in. */
   #opacity(entry: Entry | undefined, now: number): number {
     if (!entry?.image || entry.since === null) return 0;
     return this.fade ? Math.min(1, Math.max(0, now - entry.since) / FADE_IN) : 1;
   }
 
   /**
-   * Blasses Feldraster, wo noch kein Block deckt. Gibt die Kacheln dieser Stellen zurück, ohne
-   * Überstand, damit sie sich nicht überschneiden.
+   * Pale field grid where no block covers yet. Returns the tiles of these places, without overhang, so that
+   * they do not overlap.
    */
   blanks(context: Context, lattice: Lattice, range: BlockRange, at: Placement, now: number): FrameBox[] {
     const holes: FrameBox[] = [];
@@ -207,9 +209,9 @@ export class BlockLayers {
   }
 
   /**
-   * Zeichnet Gelände und Flüsse einer Stufe zur Zeit `now`. Neue Blockbilder entstehen bis
-   * `deadline` (`performance.now`); `true`, solange noch welche fehlen oder einblenden. `snap` sind
-   * die Bildpunkte je CSS-Punkt, um in Ruhe scharf zu zeichnen.
+   * Draws terrain and rivers of a level at time `now`. New block images are created until `deadline`
+   * (`performance.now`); `true` while some are still missing or fading in. `snap` is the pixels per CSS
+   * point, to draw sharply at rest.
    */
   draw(context: Context, lattice: Lattice, range: BlockRange, at: Placement, deadline: number, snap: number | null, now: number): boolean {
     const level = this.#levels.get(lattice.id);
@@ -221,7 +223,7 @@ export class BlockLayers {
       if (entry) entries.push([id, entry]);
     }
     let pending = false;
-    // Fehlende Bilder vor veralteten.
+    // Missing images before outdated ones.
     for (const missing of [true, false]) {
       for (const [, entry] of entries) {
         if (!entry.stale || !entry.image !== missing) continue;
@@ -249,7 +251,7 @@ export class BlockLayers {
     return pending;
   }
 
-  /** Größe eines Blockbilds in Bildpunkten. */
+  /** Size of a block image in pixels. */
   #size(): [number, number] {
     const scale = this.#scale;
     return [Math.ceil((BLOCK_WIDTH + HEX_MM / 2 + 2 * OVER) * scale), Math.ceil((BLOCK_HEIGHT + HEX_RADIUS / 2 + 2 * OVER) * scale)];
@@ -261,8 +263,8 @@ export class BlockLayers {
     const [width, height] = this.#size();
     const canvas = (this.#canvas ??= new OffscreenCanvas(width, height));
     if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
-    // Ohne Grafikkarte gezeichnet: Sie braucht für Tausende kurze Striche lange und meldet sich erst
-    // nachher, dann griffe die Frist je Bildschirmbild nicht.
+    // Drawn without the graphics card: it takes long for thousands of short strokes and only reports
+    // afterwards, then the deadline per screen frame would not work.
     const context = canvas.getContext('2d', { willReadFrequently: true })!;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, width, height);
@@ -270,7 +272,8 @@ export class BlockLayers {
     const terrain = (col: number, row: number) =>
       level.get(blockKey(blockOf({ col, row })))?.block.terrain[indexInBlock({ col, row })];
     paintShapes(context, blockShapes(entry.block, terrain));
-    // Flüsse liegen über dem Gelände. Die der Nachbarn gehören dazu, sonst deckte dieses Bild sie zu.
+    // Rivers lie above the terrain. Those of the neighbours belong to it, otherwise this image would cover
+    // them.
     context.strokeStyle = COLOR_STYLE.river;
     context.lineWidth = RIVER_WIDTH;
     context.lineCap = context.lineJoin = 'round';
@@ -281,7 +284,7 @@ export class BlockLayers {
         if (near) context.stroke(near.rivers);
       }
     }
-    // Grenzen liegen darüber, auch die der Nachbarn.
+    // Borders lie above, those of the neighbours too.
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const near = level.get(blockKey({ x: x + dx, y: y + dy }));
@@ -319,7 +322,7 @@ export class BlockLayers {
     this.#levels.set(lattice, level);
   }
 
-  /** Zu viele Bilder: die außerhalb des Ausschnitts verwerfen; die Blöcke selbst bleiben. */
+  /** Too many images: discard those outside the excerpt; the blocks themselves stay. */
   trim(shown: string, { from, to }: BlockRange): void {
     if (this.#images <= KEEP_IMAGES) return;
     for (const [id, level] of this.#levels) {

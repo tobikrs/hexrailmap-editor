@@ -26,18 +26,18 @@
 
   interface Props {
     editor: Editor;
-    /** Was Leisten und Eigenschaftenbereich je Seite verdecken können. Beim Einpassen bleibt es frei. */
+    /** What bars and properties area can cover on each side. It stays free when fitting. */
     inset: Insets;
-    /** Freier Tisch um das Papier in Bildpunkten. */
+    /** Free table around the paper in pixels. */
     margin?: number | undefined;
-    /** Was eine offene Liste rechts zusätzlich verdeckt. Ein Sprung zu einem Ort weicht ihr aus. */
+    /** What an open list on the right covers in addition. A jump to a place avoids it. */
     cover?: number | undefined;
-    /** Feld unter dem Zeiger, für die Statuszeile. */
+    /** Field under the pointer, for the status line. */
     hoverField: FieldKey | null;
-    /** Was ein Klick treffen würde. */
+    /** What a click would hit. */
     preview: Preview | null;
     zoom: number;
-    /** Wo die Auswahl auf dem Bildschirm steht, für Eigenschaften direkt daneben. */
+    /** Where the selection is on the screen, for properties right next to it. */
     anchor?: Anchor | null;
   }
   let {
@@ -51,15 +51,15 @@
     anchor = $bindable(null),
   }: Props = $props();
 
-  /** Bildpunkte je Millimeter in CSS (96 dpi). */
+  /** Pixels per millimetre in CSS (96 dpi). */
   const CSS_MM = 96 / 25.4;
-  /** Weißer Papierrand um den Plan in Millimetern. */
+  /** White paper margin around the plan in millimetres. */
   const PAPER = 5;
 
   let svg: SVGSVGElement;
   let width = $state(0);
   let height = $state(0);
-  /** Linke obere Ecke des Ausschnitts in mm und Bildpunkte je mm. */
+  /** Top left corner of the view in mm and pixels per mm. */
   let view = $state.raw({ x: 0, y: 0, scale: 3 });
   let pointer = $state.raw<Point | null>(null);
   let panning = $state(false);
@@ -87,7 +87,7 @@
       ),
     );
 
-  /** Hält immer ein Stück des Plans im Bild. */
+  /** Always keeps a piece of the plan in the picture. */
   function setView(x: number, y: number, scale: number): void {
     const w = width / scale;
     const h = height / scale;
@@ -99,10 +99,10 @@
     };
   }
 
-  /** Der eingepasste Ausschnitt, solange ihn niemand verändert hat. */
+  /** The fitted view, as long as nobody has changed it. */
   let fittedView: typeof view | null = null;
 
-  /** Mittig, aber nur so weit am Rand, dass Leisten und Eigenschaften nichts verdecken. */
+  /** Centred, but only as far towards the edge that bars and properties cover nothing. */
   const settle = (space: number, paper: number, before: number, after: number): number =>
     Math.max(before + margin, Math.min((space - paper) / 2, space - after - margin - paper));
 
@@ -127,7 +127,7 @@
     setView(view.x + dx / view.scale, view.y + dy / view.scale, view.scale);
   }
 
-  // Einpassen beim Start, auf Wunsch und wenn sich Fenster oder Leisten ändern, solange der Ausschnitt noch passt.
+  // Fit at start, on request and when window or bars change, as long as the view still fits.
   let fitSeen = 0;
   $effect(() => {
     if (width === 0 || height === 0) return;
@@ -170,7 +170,7 @@
 
   function onpointerdown(event: PointerEvent): void {
     if (event.button > 2 || drag || panFrom) return;
-    // Ein offenes Namensfeld zuerst übernehmen.
+    // Take over an open name field first.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     event.preventDefault();
     svg.setPointerCapture(event.pointerId);
@@ -217,7 +217,7 @@
 
   let wheel: WheelSource = { mouse: false, time: 0 };
 
-  /** Mausrad zoomt, Wischen auf dem Trackpad verschiebt, Spreizen (Strg + Rad) zoomt. */
+  /** The mouse wheel zooms, swiping on the trackpad pans, pinching (Ctrl + wheel) zooms. */
   function onwheel(event: WheelEvent): void {
     event.preventDefault();
     const box = svg.getBoundingClientRect();
@@ -234,7 +234,7 @@
     }
   }
 
-  // Als nicht-passiver Listener, sonst zoomt der Browser die ganze Seite mit.
+  // As a non-passive listener, otherwise the browser zooms the whole page along.
   $effect(() => {
     svg.addEventListener('wheel', onwheel, { passive: false });
     return () => svg.removeEventListener('wheel', onwheel);
@@ -243,7 +243,7 @@
   const typing = () => document.activeElement?.matches('input, select, textarea, dialog *') ?? false;
 
   function onkeydown(event: KeyboardEvent): void {
-    // Ist der Zeiger nicht über der Karte, löst die Leertaste wie üblich die gewählte Schaltfläche aus.
+    // If the pointer is not over the map, the space bar triggers the selected button as usual.
     const onButton = !pointer && document.activeElement?.matches('button, summary');
     if (event.key === ' ' && !typing() && !onButton) {
       event.preventDefault();
@@ -267,7 +267,7 @@
       .join(' ');
 
   $effect(() => {
-    // Während eines Zugs zeigt die Karte selbst das Ergebnis; nur Pinsel und Radierer zielen weiter.
+    // During a drag the map itself shows the result; only brush and eraser keep aiming.
     const steady = !dragging || editor.tool === 'brush' || editor.tool === 'eraser';
     if (panning || spaceHeld || !steady) preview = null;
     else if (aimsAtPoint(editor.tool)) preview = pointer && previewPoint(editor, pointer, shiftHeld);
@@ -275,7 +275,7 @@
   });
 
   const line = (points: readonly Point[]): string => points.map((p) => `${p.x},${p.y}`).join(' ');
-  /** Offene Linien der Vorschau: eine Kante oder der Weg einer Fähre. */
+  /** Open lines of the preview: an edge or the path of a ferry. */
   const previewLines = $derived(
     [preview?.edge && edgeVertices(preview.edge).map(vertexPoint), preview?.route]
       .filter((points) => !!points)
@@ -287,12 +287,12 @@
     return fieldCenter(col, row);
   };
 
-  /** Linie zum Zeiger, solange für die neue Fähre noch kein Weg feststeht. */
+  /** Line to the pointer while no path is settled yet for the new ferry. */
   const lead = $derived(
     editor.ferryStart && pointer && !preview?.route ? line([center(editor.ferryStart), pointer]) : null,
   );
 
-  // Auswahl: Umriss mit Anfassern an den Ecken, damit sie keinem Ortsring und keiner Grenze gleicht.
+  // Selection: outline with handles at the vertices, so that it resembles no place ring and no border.
   const selectedField = $derived(editor.selectedPlace?.field ?? editor.ferryStart);
   const selectedRoute = $derived(editor.selectedFerry && ferryPoints(editor.plan, editor.selectedFerry));
   const handles = $derived.by((): Point[] => {
@@ -340,7 +340,7 @@
   bind:clientWidth={width}
   bind:clientHeight={height}
 >
-  <!-- Schatten des Papiers; als Schatten im SVG würde er beim Schieben bremsen. -->
+  <!-- Shadow of the paper; as a shadow in the SVG it would slow down panning. -->
   <div
     class="cast"
     style:width="{(board.width + 2 * PAPER) * view.scale}px"
@@ -356,7 +356,7 @@
       onproblem={(text) => editor.notify(text, 'error')}
     />
   {/if}
-  <!-- Die Karte wird mit Zeiger und Tastenkürzeln bedient; alle Orte stehen zusätzlich in der Liste. -->
+  <!-- The map is operated with pointer and keyboard shortcuts; all places are also in the list. -->
   <svg
     bind:this={svg}
     role="application"
@@ -432,7 +432,7 @@
     inset: 0;
     overflow: hidden;
   }
-  /* Die Quellenangabe der echten Karte darf unter keiner Leiste verschwinden. */
+  /* The source credit of the real map must not disappear under any bar. */
   .canvas :global(.maplibregl-ctrl-bottom-left) {
     bottom: var(--free-bottom);
     left: var(--free-left);
@@ -466,7 +466,7 @@
     stroke-linejoin: round;
     stroke-linecap: round;
   }
-  /* Strichbreiten in Bildpunkten, unabhängig vom Zoom. */
+  /* Stroke widths in pixels, independent of the zoom. */
   .overlay * {
     vector-effect: non-scaling-stroke;
   }
@@ -489,7 +489,7 @@
   .add .line {
     stroke-width: 4;
   }
-  /* Löschen: Was getroffen wird, verblasst schon. */
+  /* Deleting: what is hit already fades. */
   .remove .field {
     fill: var(--paper);
     fill-opacity: 0.65;
