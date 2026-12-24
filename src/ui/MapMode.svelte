@@ -17,6 +17,7 @@
   import { excerptKey, excerptOfFrame, fitFrame, MapCamera, type Excerpt } from './map-camera.ts';
   import { blockSummary, frameSummary, measureRun } from './map-measure.ts';
   import MapSettings from './MapSettings.svelte';
+  import Overview from './Overview.svelte';
   import type { MapStart } from './shell.ts';
   import { MapSession, pointIn } from './map-session.svelte.ts';
 
@@ -31,6 +32,8 @@
   /** Links die Spalte mit den Einstellungen (272 Punkte samt Rand), rechts die Zoomknöpfe; wie im CSS. */
   const SIDE_LEFT = 296;
   const SIDE_RIGHT = 64;
+  /** From this scale on, coasts and countries are recognisable on the map itself. */
+  const OVERVIEW_BELOW = 15_000;
 
   // Der Rahmen beginnt mit der Größe des Plans; ändert sich der Plan, ist der Modus längst zu.
   let cols = $state(untrack(() => editor.plan.cols));
@@ -72,6 +75,8 @@
   let taking = $state(false);
   /** Ob die vollständige Liste der Quellen offen ist. */
   let showSources = $state(false);
+  /** The overview starts folded in low windows, where the column needs the height. */
+  let showOverview = $state(innerHeight >= 800);
 
   let query = $state('');
   let hits = $state.raw<SearchHit[] | null>(null);
@@ -589,6 +594,11 @@
         onabroad={setAbroad}
       />
     </div>
+    {#if here && here.frame.metersPerField < OVERVIEW_BELOW}
+      <div class="overview">
+        <Overview frame={here.frame} bind:open={showOverview} />
+      </div>
+    {/if}
   </div>
 
   <div class="card zoom" role="group" aria-label="Zoom">
@@ -754,6 +764,13 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
+    pointer-events: auto;
+  }
+  .overview {
+    flex: none;
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: var(--s2);
     pointer-events: auto;
   }
   form {
