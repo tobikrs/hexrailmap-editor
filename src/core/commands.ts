@@ -11,6 +11,7 @@ import { nextNumber, numberPlaces } from './numbering.ts';
 import {
   canBuildOn,
   canCarryRiver,
+  diceOf,
   maxNumbers,
   numberOwners,
   numbersFor,
@@ -264,7 +265,8 @@ export const removePlaces = (ids: Iterable<string>): Command => ({
 
 export const renumberPlaces = (): Command => ({
   label: 'Orte nummerieren',
-  apply: (plan) => (plan.places.length ? { ...plan, places: numberPlaces(plan.places) } : plan),
+  apply: (plan) =>
+    plan.places.length ? { ...plan, places: numberPlaces(plan.places, undefined, diceOf(plan)) } : plan,
 });
 
 /** Ohne Wasserverbindung oder bei doppelter Strecke ändert sich nichts. */
