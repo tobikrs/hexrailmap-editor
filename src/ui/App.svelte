@@ -8,7 +8,6 @@
   import { Editor } from './editor.svelte.ts';
   import EarlierDialog from './EarlierDialog.svelte';
   import ExampleDialog from './ExampleDialog.svelte';
-  import GenerateDialog from './GenerateDialog.svelte';
   import HelpDialog from './HelpDialog.svelte';
   import Lotse from './layouts/Lotse.svelte';
   import MapCanvas from './MapCanvas.svelte';
@@ -23,7 +22,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'generate' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'print' | 'help' | null>(null);
   /** Womit der Kartenmodus beim Öffnen beginnt. */
   let mapStart = $state.raw<MapStart>({});
   let hoverField = $state<string | null>(null);
@@ -93,8 +92,6 @@
     }
     savedPlan = editor.plan;
     restored = true;
-    // Rückfall auf den früheren Dialog, ohne Weg in der Oberfläche; entfällt mit ihm.
-    if (new URLSearchParams(location.search).get('dialog') === 'generieren') dialog = 'generate';
   });
 
   const storage = new Autosave();
@@ -398,8 +395,6 @@
   <ExampleDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'map'}
   <MapMode {editor} start={mapStart} onclose={() => (dialog = null)} />
-{:else if dialog === 'generate'}
-  <GenerateDialog {editor} place="" onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
 {:else if dialog === 'help'}

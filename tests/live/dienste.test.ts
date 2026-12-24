@@ -21,18 +21,24 @@ afterAll(async () => {
 
 test('Suche und Erzeugung mit echten Daten', async () => {
   const { page } = app;
-  await page.goto(`${app.url}?dialog=generieren`);
+  const mode = page.getByTestId('kartenmodus');
+  const ready = page.locator('[data-testid=kartenmodus][data-state=ready]');
+  await page.getByRole('button', { name: /^Plan aus echter Landschaft/ }).click();
+  await ready.waitFor({ timeout: 30_000 });
+  const start = await mode.getAttribute('data-lat');
   await page.getByLabel('Ort suchen').fill('Fehmarn');
   await page.keyboard.press('Enter');
   await page.getByRole('list', { name: 'Treffer' }).getByRole('button').first().click({ timeout: 15_000 });
-  await page.getByRole('button', { name: 'Plan generieren' }).click();
   const begin = performance.now();
-  await page.getByTestId('ergebnis').waitFor({ timeout: 30_000 });
+  // Erst gilt noch der Plan von vorher.
+  await expect.poll(() => mode.getAttribute('data-lat'), { timeout: 15_000 }).not.toBe(start);
+  await ready.waitFor({ timeout: 30_000 });
   const seconds = (performance.now() - begin) / 1000;
-  console.log(`Erzeugt in ${seconds.toFixed(1)} s: ${await page.getByTestId('ergebnis').innerText()}`);
+  console.log(`Erzeugt in ${seconds.toFixed(1)} s: ${await page.getByTestId('kartenstatus').innerText()}`);
   expect(seconds).toBeLessThan(15);
   await app.screenshot('live-vorschau');
-  await page.getByRole('button', { name: 'In den Editor übernehmen' }).click();
+  await page.getByRole('button', { name: 'Neuen Plan anlegen' }).click();
+  await mode.waitFor({ state: 'detached', timeout: 30_000 });
   plan = await savedPlan(page);
   expect(plan.places.length).toBeGreaterThan(6);
   expect(app.errors).toEqual([]);

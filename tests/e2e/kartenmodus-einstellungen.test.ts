@@ -45,6 +45,8 @@ test('Regler wirken auf den Plan, der Rahmen bleibt stehen', async () => {
   await recomputed(before);
   await slider('Hügel').fill('0');
   await slider('Flüsse').fill('0');
+  // Städte ohne Nummer sind eine Option, anfangs an.
+  expect(await page.getByLabel('Weitere Städte als rote Punkte').isChecked()).toBe(true);
   await page.getByLabel('Weitere Städte als rote Punkte').uncheck();
   await page.getByText('keine', { exact: true }).first().waitFor();
   expect(await frame()).toBe(box);
@@ -109,6 +111,7 @@ test('Heimatland: das Land in der Mitte ist vorgewählt, die Wahl bleibt beim Ve
   const plan = await savedPlan(page);
   expect(plan.settings).toMatchObject({ home: ['276'], neighbours: 'countries' });
   expect(plan.borders.size).toBeGreaterThan(0);
+  expect(plan.sources!.join()).toMatch(/OpenStreetMap.*Natural Earth/);
   expect(plan.places.filter((p) => p.kind === 'special').map((p) => p.name)).toContain('Niederlande');
 
   // Liegt das gewählte Land nicht mehr im Rahmen, sagt es die Spalte.

@@ -40,8 +40,6 @@ export interface Services {
 
 export interface LoadOptions {
   signal?: AbortSignal;
-  /** Fortschritt 0..1. */
-  onProgress?: (done: number) => void;
   countries?: readonly Country[];
   /** Heimatländer (`Country.id`), falls das Ausland abgegrenzt wird. */
   home?: readonly string[] | null;
@@ -85,7 +83,7 @@ export async function loadGeoData(
   services: Services,
   options: LoadOptions = {},
 ): Promise<GeoData> {
-  const { signal, onProgress, heights: wantsHeights = true } = options;
+  const { signal, heights: wantsHeights = true } = options;
   const projection = projectionOf(frame);
   const near = frameRect(frame, MARGIN);
   const zoom = tileZoom(frame);
@@ -99,17 +97,11 @@ export async function loadGeoData(
   const wideTiles = tilesIn(frameRect(frame, 0.6 * Math.max(size.width, size.height)), wideZoom);
   const heightTiles = wantsHeights ? tilesIn(near, elevationZoom(frame)) : [];
 
-  const total = mainTiles.length + middleTiles.length + wideTiles.length + heightTiles.length;
-  let done = 0;
-  const step = () => {
-    if (!signal?.aborted) onProgress?.(Math.min(1, ++done / total));
-  };
   const limit = limiter(PARALLEL_REQUESTS);
 
   const vector = (tile: TileId): Promise<TileBytes> =>
     limit(async () => {
       const bytes = await request(services, tileUrl(template, tile), signal);
-      step();
       return { ...tile, bytes: bytes ?? new Uint8Array() };
     });
   const height = (tile: TileId) =>
@@ -121,8 +113,6 @@ export async function loadGeoData(
         // Ohne Höhen gibt es immer noch einen brauchbaren Plan, nur ohne Hügel.
         if (signal?.aborted) throw error;
         return null;
-      } finally {
-        step();
       }
     });
 
@@ -154,9 +144,9 @@ export async function loadGeoData(
 
 /**
  * Lädt Orte aus feineren Zoomstufen nach, bis genug zur Wahl stehen. Mit Heimatländern zählen nur
- * die dortigen Orte; wechselt die Auswahl, ist der Aufruf zu wiederholen.
+ * die dortigen Orte.
  */
-export async function addSettlements(
+async function addSettlements(
   frame: Frame,
   data: GeoData,
   services: Services,
