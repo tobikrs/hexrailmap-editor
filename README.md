@@ -75,7 +75,7 @@ A new plan, a file or an example replaces the plan in the editor without asking.
 
 1. Choose the paper. “Mit Beiblatt” (with supplement sheet) appends the list of places, building costs and legend on A4: one page up to 36 numbers, several above that. The dialog states how many.
 2. Click “PDF speichern” (save PDF) and open the file.
-3. In the print window, select **“Actual size”** or 100 %, not “Fit to page”.
+3. In the print window, select **“Actual size”** (“Tatsächliche Größe”) or 100 %, not “Fit to page” (“An Seite anpassen”).
 4. Measure the control bar: it must be 100 mm long, and a field then measures 12 mm (slightly less when scaled down).
 
 Trim A4 sheets at the cut marks and glue them onto the marked glue edge; the order is printed at the bottom of each sheet. If the supplement sheet goes into the same file as A3, your printer needs both formats. Otherwise, print the pages one by one.
