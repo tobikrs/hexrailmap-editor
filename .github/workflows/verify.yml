@@ -1,0 +1,68 @@
+name: Verify
+
+# The same checks as `npm run verify`. The live map services are left out on purpose.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit makes the run of the previous one pointless.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Types, unit tests, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install poppler, the tests measure PDFs with it
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test
+      - run: npm run build
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install poppler, the tests measure PDFs with it
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+      - run: npm ci
+      - name: Browser tests
+        run: npm run test:e2e
+        env:
+          # Chrome and Chromium come with the image, nothing is downloaded.
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          # Runners have two to four cores, every worker starts a server and a browser.
+          E2E_WORKERS: 2
+          # Without a graphics card saving a plan can take longer than the usual 6 seconds.
+          E2E_TIMEOUT: 20000
+      - name: Keep the screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: tests/e2e/screenshots/
+          retention-days: 7
+          if-no-files-found: ignore
