@@ -30,19 +30,21 @@ export async function exportPdf(plan: Plan, options: PrintOptions): Promise<Uint
   return renderPdf(buildPages(plan, options), fonts, plan.title);
 }
 
-/** The print shop variant: one page with bleed per sheet, colours in CMYK. */
+/**
+ * The print shop variant: one page with bleed, colours in CMYK. The supplement is a file of its own,
+ * because it is printed on other paper.
+ */
 export async function exportShopPdf(
   plan: Plan,
-  options: ShopOptions & { supplement: boolean },
+  options: ShopOptions & { part: 'map' | 'supplement' },
 ): Promise<Uint8Array> {
   const [{ renderPdf }, { cmykColors }, fonts] = await Promise.all([
     import('../render/pdf.ts'),
     import('../render/cmyk.ts'),
     loadFonts(),
   ]);
-  const sheets = [buildShopSheet(plan, options)];
-  if (options.supplement) sheets.push(buildShopSupplement(plan, options));
-  return renderPdf(sheets, fonts, plan.title, { cmyk: cmykColors(plan, options) });
+  const build = options.part === 'map' ? buildShopSheet : buildShopSupplement;
+  return renderPdf([build(plan, options)], fonts, plan.title, { cmyk: cmykColors(plan, options) });
 }
 
 /** SVG mit eingebetteter Schrift, damit es überall gleich aussieht. */

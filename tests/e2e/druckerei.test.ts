@@ -87,6 +87,28 @@ test('the bleed can be set from 0 to 20 mm', async () => {
   await closeDialog();
 });
 
+test('the supplement is a file of its own for the print shop, and the last page at home', async () => {
+  const { page } = app;
+  await openDialog();
+  const extra = page.getByRole('button', { name: 'Beiblatt speichern' });
+  await page.getByRole('checkbox', { name: 'Mit Beiblatt' }).check();
+  expect(await extra.count()).toBe(0);
+  const home = await save('PDF speichern');
+  expect(execFileSync('pdfinfo', [home.path], { encoding: 'utf8' })).toMatch(/Pages:\s+2\n/);
+
+  await group('Für die Druckerei').getByRole('radio', { name: /^A3, ein Bogen/ }).check();
+  expect(await page.getByTestId('druckseite').count()).toBe(2);
+  const map = await save('PDF speichern');
+  expect(map.name).toBe('Nordmark und Harzvorland Druckerei A3.pdf');
+  expect(execFileSync('pdfinfo', [map.path], { encoding: 'utf8' })).toMatch(/Pages:\s+1\n/);
+  const sheet = await save('Beiblatt speichern');
+  expect(sheet.name).toBe('Nordmark und Harzvorland Druckerei Beiblatt.pdf');
+  expect(box(sheet.path, 'Media')).toEqual([216, 303]);
+  expect(box(sheet.path, 'Trim')).toEqual([210, 297]);
+  expect(execFileSync('pdftotext', [sheet.path, '-'], { encoding: 'utf8' })).toContain('Orte nach Würfelnummern');
+  await closeDialog();
+});
+
 test('a plan bigger than A1 gets one sentence instead of a sheet', async () => {
   const { page } = app;
   await fileMenu(page, 'Neuer leerer Plan');

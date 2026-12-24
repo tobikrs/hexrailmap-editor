@@ -44,7 +44,8 @@
   let bleed = $state<number | null>(DEFAULT_BLEED);
   let inkSaving = $state(false);
   let supplement = $state(false);
-  let busy = $state<'pdf' | 'png' | 'svg' | null>(null);
+  type Kind = 'pdf' | 'beiblatt' | 'png' | 'svg';
+  let busy = $state<Kind | null>(null);
   let error = $state('');
 
   const forShop = $derived(choice === 'druckerei');
@@ -96,16 +97,17 @@
     return `${count} Blätter zum Zusammenkleben, ${field}`;
   };
 
-  async function run(kind: 'pdf' | 'png' | 'svg'): Promise<void> {
+  async function run(kind: Kind): Promise<void> {
     busy = kind;
     error = '';
     try {
       const name = fileName(plan, `.${kind}`);
-      if (kind === 'pdf') {
+      if (kind === 'pdf' || kind === 'beiblatt') {
         const { paper, fit } = variant;
-        const file = forShop ? fileName(plan, ` Druckerei ${paper}.pdf`) : name;
+        const part = kind === 'pdf' ? 'map' : 'supplement';
+        const file = forShop ? fileName(plan, ` Druckerei ${part === 'map' ? paper : 'Beiblatt'}.pdf`) : name;
         const bytes = forShop
-          ? await exportShopPdf(plan, { bleed: cut, inkSaving, supplement })
+          ? await exportShopPdf(plan, { bleed: cut, inkSaving, part })
           : await exportPdf(plan, { paper, fit, inkSaving, supplement });
         download(bytes as Uint8Array<ArrayBuffer>, file, 'application/pdf');
         done = `„${file}“ liegt im Download-Ordner.`;
@@ -228,6 +230,12 @@
         <button type="button" class="primary" disabled={busy !== null} onclick={() => run('pdf')}>
           {busy === 'pdf' ? 'PDF wird erzeugt …' : 'PDF speichern'}
         </button>
+        {#if forShop && supplement}
+          <!-- A button of its own: a browser may silently drop a second file saved by one click. -->
+          <button type="button" disabled={busy !== null} onclick={() => run('beiblatt')}>
+            {busy === 'beiblatt' ? 'PDF wird erzeugt …' : 'Beiblatt speichern'}
+          </button>
+        {/if}
         <p class="note">
           {forShop
             ? 'Farben in CMYK, Schriften eingebettet, ohne Schnittmarken. Vor dem Bestellen das Datenblatt vergleichen.'
