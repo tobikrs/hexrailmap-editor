@@ -5,7 +5,7 @@ import { sheetToSvg } from '../render/svg.ts';
 import {
   buildPages,
   buildShopSheet,
-  buildShopSupplement,
+  buildShopSupplements,
   type PrintOptions,
   type ShopOptions,
 } from '../render/tiling.ts';
@@ -43,8 +43,8 @@ export async function exportShopPdf(
     import('../render/cmyk.ts'),
     loadFonts(),
   ]);
-  const build = options.part === 'map' ? buildShopSheet : buildShopSupplement;
-  return renderPdf([build(plan, options)], fonts, plan.title, { cmyk: cmykColors(plan, options) });
+  const sheets = options.part === 'map' ? [buildShopSheet(plan, options)] : buildShopSupplements(plan, options);
+  return renderPdf(sheets, fonts, plan.title, { cmyk: cmykColors(plan, options) });
 }
 
 /** SVG mit eingebetteter Schrift, damit es überall gleich aussieht. */

@@ -7,7 +7,7 @@
   import {
     buildPages,
     buildShopSheet,
-    buildShopSupplement,
+    buildShopSupplements,
     DEFAULT_BLEED,
     layoutPages,
     MAX_BLEED,
@@ -55,7 +55,7 @@
     forShop
       ? [
           buildShopSheet(plan, { bleed: cut, inkSaving }),
-          ...(supplement ? [buildShopSupplement(plan, { bleed: cut, inkSaving })] : []),
+          ...(supplement ? buildShopSupplements(plan, { bleed: cut, inkSaving }) : []),
         ]
       : buildPages(plan, { paper: variant.paper, fit: variant.fit, inkSaving, supplement }),
   );
@@ -74,17 +74,19 @@
   const CAPTION = 24;
   let boxWidth = $state(0);
   let boxHeight = $state(0);
-  const mapPages = $derived(supplement ? pages.slice(0, -1) : pages);
-  const extra = $derived(supplement ? pages.at(-1) : undefined);
+  const mapCount = $derived(forShop ? 1 : pageCount(variant.layout));
+  const mapPages = $derived(pages.slice(0, mapCount));
+  /** The pages of the supplement, more than one with many numbers. */
+  const extras = $derived(pages.slice(mapCount));
   const pxPerMm = $derived.by(() => {
     const { columns, rows } = variant.layout;
     const { width, height } = pages[0]!;
-    const across = columns * width + (extra ? extra.width : 0);
-    const gaps = columns - 1 + (extra ? 1 : 0);
+    const across = columns * width + extras.reduce((sum, page) => sum + page.width, 0);
+    const gaps = columns - 1 + extras.length;
     const fitted = Math.min(
       (boxWidth - 2 * GAP - gaps * GAP) / across,
       (boxHeight - 2 * GAP - rows * CAPTION - (rows - 1) * GAP) / (rows * height),
-      (boxHeight - 2 * GAP - CAPTION) / (extra?.height ?? 1),
+      (boxHeight - 2 * GAP - CAPTION) / (extras[0]?.height ?? 1),
     );
     // Bei vielen Blättern lieber blättern als Briefmarken zeigen.
     return Math.max(150 / width, fitted);
@@ -277,7 +279,9 @@
             )}
           {/each}
         </div>
-        {#if extra}{@render sheet(extra, pages.length, 'Beiblatt, A4')}{/if}
+        {#each extras as page, i (i)}
+          {@render sheet(page, mapCount + i + 1, extras.length === 1 ? 'Beiblatt, A4' : `Beiblatt ${i + 1} von ${extras.length}, A4`)}
+        {/each}
       </div>
     </div>
   </div>

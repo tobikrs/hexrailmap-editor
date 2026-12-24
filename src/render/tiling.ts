@@ -1,7 +1,7 @@
 import { formatFor, PAPERS, type PaperSize } from '../core/formats.ts';
 import { createPlan, type Plan } from '../core/plan.ts';
 import { SHOP_COORDINATE_MM } from './scene.ts';
-import { buildCanvas, buildSupplement, canvasSize } from './sheet.ts';
+import { buildCanvas, buildSupplements, canvasSize } from './sheet.ts';
 import { line, polygon, rect, textWidth, type Shape, type Sheet } from './shapes.ts';
 
 export type Paper = 'A4' | PaperSize;
@@ -25,7 +25,7 @@ export interface PrintOptions {
   /** Karte so weit verkleinern, dass sie auf 1 × A3 bzw. 2 × A4 passt. */
   fit: boolean;
   inkSaving?: boolean;
-  /** Beiblatt als letzte Seite (A4 hoch), unabhängig vom Papier der Karte. */
+  /** Beiblatt als letzte Seiten (A4 hoch), unabhängig vom Papier der Karte. */
   supplement?: boolean;
   coordinateSize?: number;
 }
@@ -163,7 +163,7 @@ export function buildPages(plan: Plan, options: PrintOptions): Sheet[] {
     };
   });
   if (!options.supplement) return map;
-  return [...map, buildSupplement(plan, { inkSaving: options.inkSaving === true })];
+  return [...map, ...buildSupplements(plan, { inkSaving: options.inkSaving === true })];
 }
 
 export const DEFAULT_BLEED = 3;
@@ -193,8 +193,8 @@ export function buildShopSheet(plan: Plan, { bleed, inkSaving = false }: ShopOpt
   return withBleed(buildPages(plan, options)[0]!, bleed);
 }
 
-export function buildShopSupplement(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet {
-  return withBleed(buildSupplement(plan, { inkSaving }), bleed);
+export function buildShopSupplements(plan: Plan, { bleed, inkSaving = false }: ShopOptions): Sheet[] {
+  return buildSupplements(plan, { inkSaving }).map((sheet) => withBleed(sheet, bleed));
 }
 
 const INK = '#222222';

@@ -11,7 +11,7 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
-import { numberLabel, townNumbers } from '../core/dice.ts';
+import { isDefaultDice, numberLabel, regionNumbers, townNumbers, type Dice } from '../core/dice.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
 import { borderPen, buildScene, hexagon, placeSymbol, ship, townDot } from './scene.ts';
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
@@ -333,9 +333,31 @@ const COLUMN = (TEXT_WIDTH - COLUMN_GAP) / 2;
 const ENTRY_ROW = 5.3;
 const ENTRY_SIZE = 3.6;
 
-/** Beiblatt auf A4 hoch: Orte nach Würfelnummern, Sonderziele, Legende, Baukosten, Quellen. */
-export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {}): Sheet {
-  const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
+/** Up to this many numbers the whole supplement is one page. */
+const ONE_PAGE_NUMBERS = 36;
+/** Above that the list of towns has pages of its own, three columns of at most this many rows. */
+const LIST_COLUMNS = 3;
+const LIST_ROWS = 40;
+const LIST_GAP = 6;
+/** Extra room between two regions in a column. */
+const REGION_GAP = 2.5;
+
+/** Which die counts first. Nothing for two six sided ones: that is what the rules say anyway. */
+function diceNote(dice: Dice): string {
+  if (isDefaultDice(dice)) return '';
+  const [front, back] = dice.slice(-2) as [number, number];
+  let note: string;
+  if (dice.length === 3) {
+    const rest = front === back ? `dann die beiden W${back} in fester Folge` : `dann der W${front}, dann der W${back}`;
+    note = `Drei Würfel: Der kleinste zählt vorn und nur halb (untere Hälfte 1, obere 2), ${rest}.`;
+  } else if (front === back) {
+    note = `Würfel: 2 × W${front}. Vor dem Wurf festlegen, welcher vorn zählt, etwa nach der Farbe.`;
+  } else note = `Würfel: W${front} und W${back}. Der W${front} zählt vorn.`;
+  return dice.includes(10) ? `${note} Die 10 zählt als 0.` : note;
+}
+
+/** One A4 page of the supplement, filled from top to bottom. */
+function supplementPage(plan: Plan, style: MapStyle, pageName = '') {
   const shapes: Shape[] = [];
   const text = (
     x: number,
@@ -362,7 +384,7 @@ export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {
   };
 
   /** Eine Zeile der Ortsliste: Nummer, Name, Feld. Lange Namen werden kleiner gesetzt. */
-  const entry = (x: number, baseline: number, kind: PlaceKind, number: number, place?: Place) => {
+  const entry = (x: number, baseline: number, width: number, kind: PlaceKind, number: number, place?: Place) => {
     text(x + 9, baseline, numberLabel(diceOf(plan), kind, number), ENTRY_SIZE, 'bold', 'end');
     if (!place) {
       text(x + 12, baseline, 'nicht vergeben', 3, 'italic');
@@ -370,66 +392,111 @@ export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {
     }
     const name = place.name || 'ohne Namen';
     const font = place.name ? 'medium' : 'italic';
-    text(x + 12, baseline, name, fitted(name, ENTRY_SIZE, font, COLUMN - 22), font);
-    text(x + COLUMN, baseline, fieldName(place.field), 2.8, 'medium', 'end');
+    text(x + 12, baseline, name, fitted(name, ENTRY_SIZE, font, width - 22), font);
+    text(x + width, baseline, fieldName(place.field), 2.8, 'medium', 'end');
   };
 
   const title = plan.title || 'Dampfross-Spielplan';
   y += 7;
   text(PAGE_MARGIN, y, title, fitted(title, 7, 'bold', TEXT_WIDTH), 'bold');
   y += 5;
-  text(PAGE_MARGIN, y, 'Beiblatt zum Spielplan', 3.2);
-
-  heading('Orte nach Würfelnummern');
-  const towns = numberOwners(plan, 'town');
-  // Links die Zehner 1 bis 3, rechts 4 bis 6, zwischen den Gegenden etwas Luft.
-  const top = y;
-  const groupHeight = 6 * ENTRY_ROW + 2.5;
-  numbersFor(plan, 'town').forEach((number, i) => {
-    const column = Math.floor(i / 18);
-    const inColumn = i % 18;
-    const baseline = top + 4.6 + Math.floor(inColumn / 6) * groupHeight + (inColumn % 6) * ENTRY_ROW;
-    entry(PAGE_MARGIN + column * (COLUMN + COLUMN_GAP), baseline, 'town', number, towns.get(number));
-  });
-  y = top + 3 * groupHeight - 2;
-
-  heading('Sonderziele');
-  const specials = numberOwners(plan, 'special');
-  numbersFor(plan, 'special').forEach((number, i) => {
-    const x = PAGE_MARGIN + Math.floor(i / 3) * (COLUMN + COLUMN_GAP);
-    entry(x, y + 4.6 + (i % 3) * ENTRY_ROW, 'special', number, specials.get(number));
-  });
-  y += 3 * ENTRY_ROW;
-
-  heading('Baukosten');
-  const costs: [string, number][] = [
-    [TERRAIN_NAMES.land, BUILD_COSTS.land],
-    ['Ort oder Sonderziel', BUILD_COSTS.place],
-    [TERRAIN_NAMES.hill, BUILD_COSTS.hill],
-    ['Von Hügel zu Hügel', BUILD_COSTS.hillToHill],
-    ['Fluss', BUILD_COSTS.river],
-    ['Hügel mit Fluss', BUILD_COSTS.hillWithRiver],
-    ['Fähre kaufen', FERRY_PURCHASE],
-    ['Fremde Fähre nutzen, je Fahrt', FERRY_USE],
-  ];
-  costs.forEach(([name, cost], i) => {
-    const x = PAGE_MARGIN + Math.floor(i / 4) * (COLUMN + COLUMN_GAP);
-    const baseline = y + 4.2 + (i % 4) * 4.8;
-    text(x, baseline, name, 3.2);
-    text(x + COLUMN, baseline, `${cost}`, 3.2, 'bold', 'end');
-  });
-  y += 4 * 4.8;
-
-  heading('Legende');
-  const legend = legendBlock(plan, TEXT_WIDTH, style, false);
-  shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 1.5, children: legend.shapes });
-  y += 1.5 + legend.height;
-
-  if (plan.sources?.length) {
-    const sources = sourceBlock(plan, TEXT_WIDTH, style, 2.6);
-    shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 4, children: sources.shapes });
+  text(PAGE_MARGIN, y, `Beiblatt zum Spielplan${pageName}`, 3.2);
+  const note = diceNote(diceOf(plan));
+  if (note) {
+    for (const part of wrap(note, TEXT_WIDTH, 3.2, 'bold')) {
+      y += 4.4;
+      text(PAGE_MARGIN, y, part, 3.2, 'bold');
+    }
   }
-  return { ...A4, shapes };
+
+  /** The towns of some regions in columns side by side; a region is never split. */
+  const townList = (regions: readonly (readonly number[])[], columns: number, gap: number) => {
+    heading('Orte nach Würfelnummern');
+    const towns = numberOwners(plan, 'town');
+    const width = (TEXT_WIDTH - (columns - 1) * gap) / columns;
+    const perColumn = Math.ceil(regions.length / columns);
+    const top = y;
+    const groupHeight = regions[0]!.length * ENTRY_ROW + REGION_GAP;
+    regions.forEach((region, i) => {
+      const x = PAGE_MARGIN + Math.floor(i / perColumn) * (width + gap);
+      region.forEach((number, j) => {
+        const baseline = top + 4.6 + (i % perColumn) * groupHeight + j * ENTRY_ROW;
+        entry(x, baseline, width, 'town', number, towns.get(number));
+      });
+    });
+    y = top + perColumn * groupHeight - 2;
+  };
+
+  /** Special goals, building costs, legend and sources. */
+  const rest = () => {
+    heading('Sonderziele');
+    const specials = numberOwners(plan, 'special');
+    numbersFor(plan, 'special').forEach((number, i) => {
+      const x = PAGE_MARGIN + Math.floor(i / 3) * (COLUMN + COLUMN_GAP);
+      entry(x, y + 4.6 + (i % 3) * ENTRY_ROW, COLUMN, 'special', number, specials.get(number));
+    });
+    y += 3 * ENTRY_ROW;
+
+    heading('Baukosten');
+    const costs: [string, number][] = [
+      [TERRAIN_NAMES.land, BUILD_COSTS.land],
+      ['Ort oder Sonderziel', BUILD_COSTS.place],
+      [TERRAIN_NAMES.hill, BUILD_COSTS.hill],
+      ['Von Hügel zu Hügel', BUILD_COSTS.hillToHill],
+      ['Fluss', BUILD_COSTS.river],
+      ['Hügel mit Fluss', BUILD_COSTS.hillWithRiver],
+      ['Fähre kaufen', FERRY_PURCHASE],
+      ['Fremde Fähre nutzen, je Fahrt', FERRY_USE],
+    ];
+    costs.forEach(([name, cost], i) => {
+      const x = PAGE_MARGIN + Math.floor(i / 4) * (COLUMN + COLUMN_GAP);
+      const baseline = y + 4.2 + (i % 4) * 4.8;
+      text(x, baseline, name, 3.2);
+      text(x + COLUMN, baseline, `${cost}`, 3.2, 'bold', 'end');
+    });
+    y += 4 * 4.8;
+
+    heading('Legende');
+    const legend = legendBlock(plan, TEXT_WIDTH, style, false);
+    shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 1.5, children: legend.shapes });
+    y += 1.5 + legend.height;
+
+    if (plan.sources?.length) {
+      const sources = sourceBlock(plan, TEXT_WIDTH, style, 2.6);
+      shapes.push({ type: 'group', x: PAGE_MARGIN, y: y + 4, children: sources.shapes });
+    }
+  };
+
+  return { sheet: { ...A4, shapes } as Sheet, townList, rest };
+}
+
+/**
+ * Beiblatt auf A4 hoch: Orte nach Würfelnummern, Sonderziele, Legende, Baukosten, Quellen. Up to
+ * 36 numbers on one page, above that the towns on pages of their own and everything else last.
+ */
+export function buildSupplements(plan: Plan, options: { inkSaving?: boolean } = {}): Sheet[] {
+  const style = options.inkSaving ? INK_SAVING_STYLE : COLOR_STYLE;
+  const regions = regionNumbers(diceOf(plan));
+  const size = regions[0]!.length;
+  if (regions.length * size <= ONE_PAGE_NUMBERS) {
+    const page = supplementPage(plan, style);
+    page.townList(regions, 2, COLUMN_GAP);
+    page.rest();
+    return [page.sheet];
+  }
+  const perPage = LIST_COLUMNS * Math.floor(LIST_ROWS / size);
+  const lists = Array.from({ length: Math.ceil(regions.length / perPage) }, (_, i) =>
+    regions.slice(i * perPage, (i + 1) * perPage),
+  );
+  const name = (i: number) => `, Seite ${i + 1} von ${lists.length + 1}`;
+  const pages = lists.map((list, i) => {
+    const page = supplementPage(plan, style, name(i));
+    page.townList(list, LIST_COLUMNS, LIST_GAP);
+    return page.sheet;
+  });
+  const last = supplementPage(plan, style, name(lists.length));
+  last.rest();
+  return [...pages, last.sheet];
 }
 
 /** Zeichenfläche mit weißem Rand, für PNG und SVG. */

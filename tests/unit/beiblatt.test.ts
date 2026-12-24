@@ -7,7 +7,7 @@ import { parsePlan } from '../../src/core/file.ts';
 import { createPlan, type Plan } from '../../src/core/plan.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../../src/core/rules.ts';
 import { renderPdf, type FontFiles } from '../../src/render/pdf.ts';
-import { buildSupplement } from '../../src/render/sheet.ts';
+import { buildSupplements } from '../../src/render/sheet.ts';
 import { textWidth, type Shape, type TextShape } from '../../src/render/shapes.ts';
 import { buildPages } from '../../src/render/tiling.ts';
 
@@ -35,7 +35,7 @@ const busy: Plan = {
 
 describe('Beiblatt', () => {
   test('A4 hoch mit allen Nummern, Sonderzielen und Kosten aus rules.ts', () => {
-    const sheet = buildSupplement(plan);
+    const sheet = buildSupplements(plan)[0]!;
     expect([sheet.width, sheet.height]).toEqual([210, 297]);
     const all = texts(sheet.shapes).map((t) => t.text);
     for (let tens = 1; tens <= 6; tens++) {
@@ -50,12 +50,12 @@ describe('Beiblatt', () => {
   });
 
   test('fehlende Nummern sind als nicht vergeben gekennzeichnet', () => {
-    const all = texts(buildSupplement(createPlan(8, 8)).shapes).map((t) => t.text);
+    const all = texts(buildSupplements(createPlan(8, 8))[0]!.shapes).map((t) => t.text);
     expect(all.filter((t) => t === 'nicht vergeben')).toHaveLength(42);
   });
 
   test('lange Namen bleiben in ihrer Spalte, alles auf der Seite', () => {
-    const sheet = buildSupplement(busy);
+    const sheet = buildSupplements(busy)[0]!;
     const long = texts(sheet.shapes).filter((t) => t.text === LONG);
     expect(long.length).toBeGreaterThanOrEqual(3);
     for (const t of long) {
