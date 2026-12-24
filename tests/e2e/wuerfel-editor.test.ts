@@ -147,3 +147,17 @@ test('cancelling and unchanged dice leave no step; a plan without numbers has no
   await takeOver();
   expect((await savedPlan(page)).dice).toEqual([6, 6, 8]);
 });
+
+test('names the pages of the supplement in the print dialog', async () => {
+  const { page } = app;
+  const about = async (plan: Plan): Promise<string> => {
+    await load(plan);
+    await page.getByRole('button', { name: 'Drucken', exact: true }).click();
+    const text = await page.getByRole('dialog').getByText(/Ortsliste und Baukosten/).innerText();
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({ state: 'detached' });
+    return text;
+  };
+  expect(await about(drawn)).toBe('Ortsliste und Baukosten als A4-Seite im PDF');
+  expect(await about({ ...drawn, dice: [8, 8] })).toBe('Ortsliste und Baukosten als 2 A4-Seiten im PDF');
+});
