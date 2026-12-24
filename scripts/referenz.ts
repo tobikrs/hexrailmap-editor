@@ -1,11 +1,11 @@
 /**
- * Erzeugt die fünf Referenzpläne, gibt Kennzahlen aus und legt je Gegend den Plan neben der echten
- * Karte in `referenz/` ab (von Git ignoriert).
+ * Creates the five reference plans, prints key figures and stores for each region the plan next to the real
+ * map in `referenz/` (ignored by Git).
  *
- *   node scripts/referenz.ts                  alle Gegenden
- *   node scripts/referenz.ts israel --zahlen  eine Gegend, nur Kennzahlen
- *   node scripts/referenz.ts 55.6,11.3,9000   beliebiger Ausschnitt: Breite, Länge, Meter je Feld[, Spalten, Zeilen]
- *   node scripts/referenz.ts --neu           Zwischenspeicher umgehen und Ladezeit messen
+ *   node scripts/referenz.ts                  all regions
+ *   node scripts/referenz.ts israel --zahlen  one region, key figures only
+ *   node scripts/referenz.ts 55.6,11.3,9000   any excerpt: latitude, longitude, metres per field[, columns, rows]
+ *   node scripts/referenz.ts --neu           bypass the cache and measure loading time
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';

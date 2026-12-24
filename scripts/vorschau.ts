@@ -1,12 +1,12 @@
 /**
- * Vorschau neben fertigem Plan: misst die Zeit je Block, zählt Abweichungen und legt je Gegend ein
- * Bild in `referenz/` ab (von Git ignoriert). Fehlende Kacheln kommen aus dem Netz.
+ * Preview next to finished plan: measures the time per block, counts deviations and stores one image per
+ * region in `referenz/` (ignored by Git). Missing tiles come from the network.
  *
- *   node scripts/vorschau.ts                       die Gegenden der Tests
- *   node scripts/vorschau.ts schweiz --zahlen      eine Gegend, nur Kennzahlen
- *   node scripts/vorschau.ts 51.2,10.3,38,22,34    Breite, Länge, km je Feld[, Spalten, Zeilen]
- *   node scripts/vorschau.ts schweiz --heimat=Schweiz    mit Ausland, mehrere Länder mit Komma
- *   node scripts/vorschau.ts hamburg --huegel=50 --fluesse=200    Mengen in Prozent
+ *   node scripts/vorschau.ts                       the regions of the tests
+ *   node scripts/vorschau.ts schweiz --zahlen      one region, key figures only
+ *   node scripts/vorschau.ts 51.2,10.3,38,22,34    latitude, longitude, km per field[, columns, rows]
+ *   node scripts/vorschau.ts schweiz --heimat=Schweiz    with abroad, several countries separated by commas
+ *   node scripts/vorschau.ts hamburg --huegel=50 --fluesse=200    amounts in percent
  */
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -42,13 +42,13 @@ const homeNames = process.argv.find((a) => a.startsWith('--heimat='))?.slice('--
 const home = homeNames?.map(countryId) ?? null;
 const percent = (name: string) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? 100) / 100;
 const settings = { home, hillDensity: percent('huegel'), riverDensity: percent('fluesse') };
-/** Gehört zum Namen des Bilds, damit sich die Fassungen nebeneinanderlegen lassen. */
+/** Part of the image name, so that the versions can be laid side by side. */
 const variant = [...(homeNames ?? []), ...process.argv.filter((a) => /^--(huegel|fluesse)=/.test(a)).map((a) => a.slice(2).replace('=', ''))];
 const at = (list: readonly number[], q: number) => list.toSorted((a, b) => a - b)[Math.floor(q * (list.length - 1))]!;
 
 const missingIn = (known: ReadonlySet<string>, edges: ReadonlySet<string>) => [...edges].filter((e) => !known.has(e)).length;
 
-/** Die Vorschau als Plan ohne Orte, damit sie gleich gezeichnet wird. */
+/** The preview as a plan without places, so that it is drawn the same way. */
 function previewPlan({ corner, cols, rows }: PreviewRegion, part: PlanPart, blocks: ReadonlyMap<string, Block>): Plan {
   const terrain = part.hills.map((_, f) => {
     const under = fieldUnder(corner, f % cols, Math.floor(f / cols));
@@ -58,7 +58,7 @@ function previewPlan({ corner, cols, rows }: PreviewRegion, part: PlanPart, bloc
   return { ...plan, geo: part.frame, rivers: new Set(part.rivers.filter((edge) => canCarryRiver(plan, edge))) };
 }
 
-/** Rechnet dieselben Blöcke auf frischen Karten, wenn alle Kacheln schon gelesen sind. */
+/** Computes the same blocks on fresh maps once all tiles have been read. */
 async function timePerBlock({ lattice }: PreviewRegion, blocks: readonly Block[]): Promise<number[]> {
   let wake = () => {};
   const store = new TileStore(services, () => wake());
@@ -74,7 +74,7 @@ async function timePerBlock({ lattice }: PreviewRegion, blocks: readonly Block[]
     for (const b of blocks) {
       const start = performance.now();
       map.block(b, homeland);
-      // Der erste Durchlauf wärmt nur auf.
+      // The first pass only warms up.
       if (run > 0) times.push(performance.now() - start);
     }
   }
