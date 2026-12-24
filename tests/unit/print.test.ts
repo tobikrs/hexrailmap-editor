@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
@@ -16,11 +15,12 @@ import {
   tiles,
   type PrintOptions,
 } from '../../src/render/tiling.ts';
+import { tempFolder } from './temp-folder.ts';
 
 const plan = parsePlan(
   readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8'),
 );
-const folder = mkdtempSync(join(tmpdir(), 'dampfross-'));
+const folder = tempFolder();
 const font = (path: string) =>
   readFileSync(new URL(`../../node_modules/@expo-google-fonts/fira-sans/${path}.ttf`, import.meta.url));
 const fonts: FontFiles = {

@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parsePlan } from '../../src/core/file.ts';
@@ -10,7 +9,9 @@ import { renderPdf, type FontFiles } from '../../src/render/pdf.ts';
 import { buildSupplements } from '../../src/render/sheet.ts';
 import { textWidth, type Shape, type TextShape } from '../../src/render/shapes.ts';
 import { buildPages } from '../../src/render/tiling.ts';
+import { tempFolder } from './temp-folder.ts';
 
+const folder = tempFolder();
 const plan = parsePlan(
   readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8'),
 );
@@ -71,7 +72,7 @@ describe('Beiblatt', () => {
   test('wird als letzte Seite ins PDF übernommen, Umlaute und ß lesbar', async () => {
     const pages = buildPages(busy, { paper: 'A3', fit: false, supplement: true });
     expect(pages).toHaveLength(2);
-    const file = join(mkdtempSync(join(tmpdir(), 'dampfross-')), 'beiblatt.pdf');
+    const file = join(folder, 'beiblatt.pdf');
     writeFileSync(file, await renderPdf(pages, fonts, busy.title));
     const text = execFileSync('pdftotext', ['-f', '2', '-layout', file, '-'], { encoding: 'utf8' });
     for (const word of [LONG, 'Würfelnummern', 'Von Hügel zu Hügel', 'Fähre kaufen', 'Natural Earth']) {

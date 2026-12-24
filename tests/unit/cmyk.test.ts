@@ -1,7 +1,6 @@
 /** The print shop PDF holds CMYK only, embedded fonts and text in pure black or white. */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream, PDFRef } from 'pdf-lib';
 import { describe, expect, test } from 'vitest';
@@ -14,8 +13,9 @@ import type { Sheet } from '../../src/render/shapes.ts';
 import { COLOR_STYLE, INK_SAVING_STYLE } from '../../src/render/style.ts';
 import { buildShopSheet, buildShopSupplements } from '../../src/render/tiling.ts';
 import { busy, fonts } from './druck-helfer.ts';
+import { tempFolder } from './temp-folder.ts';
 
-const folder = mkdtempSync(join(tmpdir(), 'dampfross-cmyk-'));
+const folder = tempFolder();
 const example = (name: string): Plan =>
   parsePlan(readFileSync(new URL(`../../beispiele/${name}.dampfross.json`, import.meta.url), 'utf8'));
 

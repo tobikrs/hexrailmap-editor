@@ -1,7 +1,6 @@
 /** The PDF for a print shop: bleed, page boxes, safety distance. */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { FORMATS, formatName } from '../../src/core/formats.ts';
@@ -16,8 +15,9 @@ import {
   shopPaper,
 } from '../../src/render/tiling.ts';
 import { busy, fonts, raster } from './druck-helfer.ts';
+import { tempFolder } from './temp-folder.ts';
 
-const folder = mkdtempSync(join(tmpdir(), 'dampfross-shop-'));
+const folder = tempFolder();
 
 async function pdf(name: string, sheet: Sheet): Promise<string> {
   const file = join(folder, `${name}.pdf`);
