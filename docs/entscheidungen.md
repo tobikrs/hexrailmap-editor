@@ -296,3 +296,23 @@ Umsetzung am 24.12.2026 nach freigegebenem Plan.
 - **Die Klebekante zwischen Blättern untereinander steht hochkant** im linken Blattrand, weil dort kein Platz für eine waagerechte Zeile ist.
 - **Die Befehlssuche kennt „Neuer Plan A2 hoch“ und so weiter,** zeigt diese Einträge aber nur beim Suchen.
 - **Das Beispiel Deutschland** hat 31 km je Feld, damit das ganze Land im Rahmen liegt.
+
+## Druckerei-PDF
+
+Umsetzung am 24.12.2026 nach freigegebenem Plan.
+
+- **Seite im Endformat plus Beschnitt,** `TrimBox` und `BleedBox`, außen nur weißes Papier, keine Schnittmarken. Vorgabe 3 mm, 0 bis 20 mm.
+- **Feste CMYK-Werte für gestrichenes Papier,** keine Umrechnung. Schrift und graue Linien sind reines Schwarz ohne Buntfarben.
+- **Koordinaten in 2,12 mm (6 pt).** „AA46“ und „BW46“ passen ins Feld, auch neben Fluss und Grenze.
+- **Die PDFs zum Selbstdrucken bleiben in RGB und unverändert.**
+- **Kein PDF/X versprochen.**
+
+### Selbst entschieden
+
+- **Eigener Knopf „Beiblatt speichern“** statt zwei Dateien auf einen Klick, die ein Browser still verschlucken kann.
+- **Das Beiblatt für die Druckerei** ist A4 mit demselben Beschnitt wie die Karte, ebenfalls in CMYK.
+- **Die gestrichelte Linie der Vorschau ist die Schnittkante;** außen davon liegt der Beschnitt.
+- **Die Dateien heißen** „Titel Druckerei A2.pdf“ und „Titel Druckerei Beiblatt.pdf“, damit sie nicht mit dem PDF zum Selbstdrucken verwechselt werden.
+- **Das Beschnittfeld erscheint nur,** wenn die Druckerei gewählt ist.
+- **Verkleinerte Fassungen zum Selbstdrucken bleiben alle im Dialog,** auch A4 verkleinert bei großen Plänen.
+- **PNG und SVG bleiben in Bildschirmfarben,** auch wenn die Druckerei gewählt ist.

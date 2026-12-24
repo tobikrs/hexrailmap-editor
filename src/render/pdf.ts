@@ -17,11 +17,13 @@ import {
   popGraphicsState,
   pushGraphicsState,
   setDashPattern,
+  setFillingCmykColor,
   setFillingRgbColor,
   setFontAndSize,
   setLineCap,
   setLineJoin,
   setLineWidth,
+  setStrokingCmykColor,
   setStrokingRgbColor,
   setTextMatrix,
   setTextRenderingMode,
@@ -31,6 +33,7 @@ import {
   type PDFFont,
   type PDFName,
   type PDFOperator,
+  type PDFPage,
 } from 'pdf-lib';
 import { textWidth, type FontName, type Path, type Shape, type Sheet, type TextShape } from './shapes.ts';
 
@@ -39,12 +42,36 @@ const POINTS_PER_MM = 72 / 25.4;
 export type FontFiles = Record<FontName, Uint8Array | ArrayBuffer>;
 type Fonts = Record<FontName, { font: PDFFont; key: PDFName }>;
 
-/** Vektor-PDF, eine Seite je Bogen, Schriften eingebettet. */
+/** Cyan, magenta, yellow and black in percent. */
+export type Cmyk = readonly [c: number, m: number, y: number, k: number];
+
+/** How the colours of the shapes are written: as they are, or as CMYK values. */
+interface Paint {
+  fill(hex: string): PDFOperator;
+  stroke(hex: string): PDFOperator;
+}
+
+const RGB_PAINT: Paint = {
+  fill: (hex) => setFillingRgbColor(...rgb(hex)),
+  stroke: (hex) => setStrokingRgbColor(...rgb(hex)),
+};
+
+const cmykPaint = (color: (hex: string) => Cmyk): Paint => {
+  const parts = (hex: string) => color(hex).map((percent) => percent / 100) as [number, number, number, number];
+  return {
+    fill: (hex) => setFillingCmykColor(...parts(hex)),
+    stroke: (hex) => setStrokingCmykColor(...parts(hex)),
+  };
+};
+
+/** Vektor-PDF, eine Seite je Bogen, Schriften eingebettet. With `cmyk` the file holds no RGB. */
 export async function renderPdf(
   sheets: readonly Sheet[],
   files: FontFiles,
   title: string,
+  options: { cmyk?: (hex: string) => Cmyk } = {},
 ): Promise<Uint8Array> {
+  const paint = options.cmyk ? cmykPaint(options.cmyk) : RGB_PAINT;
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
   document.setTitle(title || 'Dampfross-Spielplan');
@@ -61,6 +88,7 @@ export async function renderPdf(
   }
   for (const sheet of sheets) {
     const page = document.addPage([sheet.width * POINTS_PER_MM, sheet.height * POINTS_PER_MM]);
+    if (sheet.bleed !== undefined) setBoxes(page, sheet.width, sheet.height, sheet.bleed);
     const fonts = {} as Fonts;
     for (const [name, font] of embedded) {
       fonts[name] = { font, key: page.node.newFontDictionary(font.name, font.ref) };
@@ -73,12 +101,19 @@ export async function renderPdf(
       ),
       setLineJoin(LineJoinStyle.Round),
     ];
-    for (const shape of sheet.shapes) draw(shape, fonts, out);
+    for (const shape of sheet.shapes) draw(shape, fonts, paint, out);
     out.push(popGraphicsState());
     // Einzeln, weil zehntausende Argumente den Aufrufstapel sprengen.
     for (const operator of out) page.pushOperators(operator);
   }
   return document.save();
+}
+
+/** The trim box is the final format; media and bleed box are the whole page. */
+function setBoxes(page: PDFPage, width: number, height: number, bleed: number): void {
+  const pt = (mm: number) => mm * POINTS_PER_MM;
+  page.setBleedBox(0, 0, pt(width), pt(height));
+  page.setTrimBox(pt(bleed), pt(bleed), pt(width - 2 * bleed), pt(height - 2 * bleed));
 }
 
 function* fontsIn(shapes: readonly Shape[]): Generator<FontName> {
@@ -109,14 +144,14 @@ function trace(path: Path, out: PDFOperator[]): void {
   }
 }
 
-function draw(shape: Shape, fonts: Fonts, out: PDFOperator[]): void {
+function draw(shape: Shape, fonts: Fonts, paint: Paint, out: PDFOperator[]): void {
   switch (shape.type) {
     case 'path': {
       if (!shape.fill && !shape.stroke) return;
-      if (shape.fill) out.push(setFillingRgbColor(...rgb(shape.fill)));
+      if (shape.fill) out.push(paint.fill(shape.fill));
       if (shape.stroke) {
         out.push(
-          setStrokingRgbColor(...rgb(shape.stroke)),
+          paint.stroke(shape.stroke),
           setLineWidth(shape.width ?? 0.2),
           setLineCap(shape.butt ? LineCapStyle.Butt : LineCapStyle.Round),
           setDashPattern([...(shape.dash ?? [])], 0),
@@ -127,7 +162,7 @@ function draw(shape: Shape, fonts: Fonts, out: PDFOperator[]): void {
       return;
     }
     case 'text':
-      drawText(shape, fonts, out);
+      drawText(shape, fonts, paint, out);
       return;
     case 'group': {
       const { x = 0, y = 0, scale = 1 } = shape;
@@ -136,13 +171,13 @@ function draw(shape: Shape, fonts: Fonts, out: PDFOperator[]): void {
         trace(shape.clip, out);
         out.push(clip(), endPath());
       }
-      for (const child of shape.children) draw(child, fonts, out);
+      for (const child of shape.children) draw(child, fonts, paint, out);
       out.push(popGraphicsState());
     }
   }
 }
 
-function drawText(shape: TextShape, fonts: Fonts, out: PDFOperator[]): void {
+function drawText(shape: TextShape, fonts: Fonts, paint: Paint, out: PDFOperator[]): void {
   const { font, key } = fonts[shape.font];
   const { anchor = 'start', halo } = shape;
   const width = anchor === 'start' ? 0 : textWidth(shape.text, shape.size, shape.font);
@@ -164,12 +199,12 @@ function drawText(shape: TextShape, fonts: Fonts, out: PDFOperator[]): void {
   };
   if (halo) {
     out.push(
-      setStrokingRgbColor(...rgb(halo.color)),
+      paint.stroke(halo.color),
       setLineWidth(halo.width * 2),
       setDashPattern([], 0),
     );
     show(TextRenderingMode.Outline);
   }
-  out.push(setFillingRgbColor(...rgb(shape.fill)));
+  out.push(paint.fill(shape.fill));
   show(TextRenderingMode.Fill);
 }

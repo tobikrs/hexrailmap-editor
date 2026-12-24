@@ -60,7 +60,13 @@ export interface SceneOptions {
   style?: MapStyle;
   /** Unterbrochene Fähren rot andeuten (Editor); auf Papier entfallen sie. */
   showBroken?: boolean;
+  /** Font size of the field coordinates in mm; larger for a print shop. */
+  coordinateSize?: number;
 }
+
+export const COORDINATE_MM = 1.7;
+/** 6 pt, the smallest type print shops ask for. */
+export const SHOP_COORDINATE_MM = 2.12;
 
 const centerOf = (field: FieldKey): Point => {
   const { col, row } = parseField(field);
@@ -122,7 +128,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
     ...stroked(besideRiver(shared, far, pen.width), pen.color, pen.width),
     ...stroked(straight(plan.rivers), style.river, RIVER_WIDTH),
     ...stroked(rect(-0.4, -0.4, width + 0.8, height + 0.8), style.frame, 0.8),
-    ...coordinates(plan, names, style),
+    ...coordinates(plan, names, style, options.coordinateSize ?? COORDINATE_MM),
     ...ferries(plan, style, options.showBroken ?? false),
   ];
   for (const harbour of plan.harbours) shapes.push(...ship(centerOf(harbour.field), style));
@@ -149,13 +155,16 @@ export function borderStrength(geo: GeoReference | undefined): number {
   return Math.max(0, Math.min(1, 1 - Math.log(km / BORDER_FULL) / Math.log(BORDER_FAINT / BORDER_FULL)));
 }
 
+/** Share of the border colour in the mix with the paper below it; the print colours mix alike. */
+export const borderShare = (geo: GeoReference | undefined): number => 0.15 + 0.85 * borderStrength(geo);
+
 /**
  * Strich der Grenze, im Spielfeld und am Kartenrand. Ganz verschwindet sie nie, denn über sie darf
  * nicht gebaut werden.
  */
 export function borderPen(plan: Pick<Plan, 'geo'>, style: MapStyle): { width: number; color: string; rim: string } {
   const strength = borderStrength(plan.geo);
-  const share = 0.15 + 0.85 * strength;
+  const share = borderShare(plan.geo);
   return {
     width: BORDER_WIDTH * (0.4 + 0.6 * strength),
     color: mixed(style.border, style.land, share),
@@ -315,15 +324,17 @@ function rimLines(plan: Plan): { outline: EdgeKey[]; border: EdgeKey[]; limit: E
 }
 
 /** Feldkoordinaten auf freien Landfeldern, wo kein Name und kein Zeichen steht. */
-function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle): Shape[] {
+function coordinates(plan: Plan, names: readonly PlacedLabel[], style: MapStyle, size: number): Shape[] {
   const taken = new Set([...plan.places, ...plan.harbours].map((p) => p.field));
-  const size = 1.7;
   return allFields(plan).flatMap(({ col, row }): Shape[] => {
     const terrain = terrainAt(plan, col, row);
     const field = fieldKey(col, row);
     if (terrain !== 'land' || taken.has(field)) return [];
     const { x, y } = fieldCenter(col, row);
-    const box = { x1: x - 2.2, y1: y - 1, x2: x + 2.2, y2: y + 1 };
+    // Room that no name may enter; larger type gets the room its own text needs.
+    const half = size === COORDINATE_MM ? 2.2 : textWidth(fieldName(field), size, 'medium') / 2 + 0.2;
+    const tall = size / COORDINATE_MM;
+    const box = { x1: x - half, y1: y - tall, x2: x + half, y2: y + tall };
     if (names.some((name) => overlap(name.box, box) > 0)) return [];
     return [
       {

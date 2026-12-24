@@ -2,7 +2,13 @@ import type { Plan } from '../core/plan.ts';
 import type { FontName, Sheet } from '../render/shapes.ts';
 import { buildImage } from '../render/sheet.ts';
 import { sheetToSvg } from '../render/svg.ts';
-import { buildPages, type PrintOptions } from '../render/tiling.ts';
+import {
+  buildPages,
+  buildShopSheet,
+  buildShopSupplement,
+  type PrintOptions,
+  type ShopOptions,
+} from '../render/tiling.ts';
 import { FONT_FACES, FONT_URLS } from './fonts.ts';
 
 const NAMES = Object.keys(FONT_URLS) as FontName[];
@@ -22,6 +28,23 @@ export async function exportPdf(plan: Plan, options: PrintOptions): Promise<Uint
   // Die PDF-Bibliothek ist groß und wird erst beim Drucken geladen.
   const [{ renderPdf }, fonts] = await Promise.all([import('../render/pdf.ts'), loadFonts()]);
   return renderPdf(buildPages(plan, options), fonts, plan.title);
+}
+
+/**
+ * The print shop variant: one page with bleed, colours in CMYK. The supplement is a file of its own,
+ * because it is printed on other paper.
+ */
+export async function exportShopPdf(
+  plan: Plan,
+  options: ShopOptions & { part: 'map' | 'supplement' },
+): Promise<Uint8Array> {
+  const [{ renderPdf }, { cmykColors }, fonts] = await Promise.all([
+    import('../render/pdf.ts'),
+    import('../render/cmyk.ts'),
+    loadFonts(),
+  ]);
+  const build = options.part === 'map' ? buildShopSheet : buildShopSupplement;
+  return renderPdf([build(plan, options)], fonts, plan.title, { cmyk: cmykColors(plan, options) });
 }
 
 /** SVG mit eingebetteter Schrift, damit es überall gleich aussieht. */

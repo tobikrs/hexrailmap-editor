@@ -16,7 +16,10 @@
   $effect(() => {
     dialog.showModal();
     // Muss der Inhalt rollen, bekäme sonst der rollende Bereich den Fokus.
-    const first = body.querySelector<HTMLElement>(':is(input, select, button):not(:disabled)');
+    // `data-focus` names the control to start on where the first one would be the wrong one.
+    const first =
+      body.querySelector<HTMLElement>('[data-focus]') ??
+      body.querySelector<HTMLElement>(':is(input, select, button):not(:disabled)');
     (first ?? closeButton).focus();
   });
 </script>

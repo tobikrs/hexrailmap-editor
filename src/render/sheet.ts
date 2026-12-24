@@ -33,6 +33,7 @@ export interface CanvasOptions {
   inkSaving?: boolean;
   /** 1 = Originalgröße. Nur die Karte wird verkleinert, nie der Streifen darunter. */
   scale?: number;
+  coordinateSize?: number;
 }
 
 /** Karte mit Rahmen und dem Streifen darunter, ohne Papierrand. */
@@ -45,7 +46,10 @@ export function buildCanvas(plan: Plan, options: CanvasOptions = {}): Sheet {
   return {
     ...size,
     shapes: [
-      { type: 'group', x, y: FRAME_MM * scale, scale, children: buildScene(plan, { style }) },
+      { type: 'group', x, y: FRAME_MM * scale, scale, children: buildScene(plan, {
+        style,
+        ...(options.coordinateSize !== undefined && { coordinateSize: options.coordinateSize }),
+      }) },
       { type: 'group', y: map.height + GAP, children: strip(plan, size.width, scale, style).shapes },
     ],
   };
