@@ -3,6 +3,7 @@
   import { townNumbers } from '../core/dice.ts';
   import type { GenerateOptions } from '../geo/generate/types.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
+  import DiceRow from './DiceRow.svelte';
   import Icon from './Icon.svelte';
   import SizeChoice from './SizeChoice.svelte';
 
@@ -13,6 +14,8 @@
     inFrame,
     names,
     notes,
+    given,
+    ondice,
     cols,
     rows,
     onsize,
@@ -33,6 +36,10 @@
     names: ReadonlyMap<string, string>;
     /** Hinweise des Generators zum letzten Plan. */
     notes: readonly string[];
+    /** Numbers on the finished plan, `null` while there is none for these settings. */
+    given: number | null;
+    /** Opens the dice panel. */
+    ondice: () => void;
     /** Die Größe des Rahmens. */
     cols: number;
     rows: number;
@@ -105,9 +112,13 @@
   </div>
 
   <div class="group">
-    <!-- Hier kommt später die Zeile für die Würfel dazu, rund 70 Punkte. -->
+    <DiceRow dice={options.dice} onchange={ondice} />
     <label class="slider">
-      <span>Ortsnummern <b class="tabular">{options.numbers}</b></span>
+      <!-- Without a finished plan only the aim is known, never the number. -->
+      <span>
+        Ortsnummern
+        <b class="tabular" data-testid="nummernzahl">{given === null ? `höchstens ${options.numbers}` : `${given} von ${most}`}</b>
+      </span>
       <input
         type="range"
         aria-label="Ortsnummern"

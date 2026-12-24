@@ -3,7 +3,7 @@
   import { turnedFor } from '../core/formats.ts';
   import { boardSize, HEX_MM, type Point } from '../core/hex.ts';
   import { cornerFor, fieldUnder, frameAt, latticeAt, stepFor } from '../geo/live/grid.ts';
-  import { DEFAULT_DICE, townNumbers } from '../core/dice.ts';
+  import { DEFAULT_DICE, townNumbers, wishFor, type Dice } from '../core/dice.ts';
   import { diceOf } from '../core/plan.ts';
   import { DEFAULT_OPTIONS, type GenerateOptions } from '../geo/generate/types.ts';
   import { needs } from '../geo/live/live-map.ts';
@@ -13,6 +13,7 @@
   import { BORDER_SOURCE, MAP_SOURCE, planSources, SEARCH_SOURCE } from '../geo/sources.ts';
   import type { CountryChoice } from '../geo/live/preview.ts';
   import { browserServices } from './browser-services.ts';
+  import DiceDialog from './DiceDialog.svelte';
   import type { Editor } from './editor.svelte.ts';
   import { isBlank } from './hand-work.ts';
   import Icon from './Icon.svelte';
@@ -311,6 +312,34 @@
     });
   });
 
+  // ---------- Dice ----------
+
+  let showDice = $state(false);
+
+  function openDice(): void {
+    taking = false;
+    showDice = true;
+  }
+
+  function setDice(dice: Dice): void {
+    change({ dice, numbers: wishFor(options.numbers, options.dice, dice) });
+    commit();
+  }
+
+  /**
+   * The numbers the finished plan really carries; `null` as long as there is none for exactly what
+   * the column and the frame show.
+   */
+  const given = $derived(
+    status === 'ready' &&
+      settled &&
+      settled.plan.cols === cols &&
+      settled.plan.rows === rows &&
+      JSON.stringify(settled.options) === JSON.stringify(options)
+      ? settled.stats.numbers
+      : null,
+  );
+
   // ---------- Bewegen ----------
 
   /** Jede Bewegung hebt ein wartendes „Übernehmen“ auf. */
@@ -594,6 +623,8 @@
         {inFrame}
         {names}
         {notes}
+        {given}
+        ondice={openDice}
         {cols}
         {rows}
         onsize={setSize}
@@ -692,6 +723,11 @@
     </div>
   </footer>
 </dialog>
+
+<!-- Beside the map dialog, not inside it: its keys must not steer the map. -->
+{#if showDice}
+  <DiceDialog dice={options.dice} {cols} {rows} onapply={setDice} onclose={() => (showDice = false)} />
+{/if}
 
 <style>
   .mapmode {
