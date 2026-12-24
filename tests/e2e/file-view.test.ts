@@ -107,10 +107,10 @@ test('operate menu and dialog with the keyboard', async () => {
   const menu = page.getByRole('button', { name: 'Datei', exact: true });
   await menu.focus();
   await press('ArrowDown');
-  await page.getByRole('menuitem', { name: 'Neuer leerer Plan' }).waitFor();
-  await page.waitForTimeout(100);
-  await press('ArrowUp');
   const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim());
+  // The first entry only gets the focus with the next frame.
+  await expect.poll(focused).toBe('Neuer leerer Plan');
+  await press('ArrowUp');
   expect(await focused()).toBe('Beispiel öffnen');
   await press('Escape');
   expect(await page.getByRole('menu').count()).toBe(0);
