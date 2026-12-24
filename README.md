@@ -48,9 +48,18 @@ Danach blendet der Regler „Echte Karte“ unten rechts im Editor die Landschaf
 - Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
 - Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
 - Rechts stehen Ausschnitt ändern bzw. Echte Landschaft, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
-- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt die Nummern (bei zwei W6 11–66) nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
+- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt die Nummern der [Würfel](#würfel) neu nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
 - „Prüfung“ nennt, was dem Spielen im Weg steht, etwa doppelte Nummern oder unerreichbare Orte; freie Nummern sind nur ein Hinweis. Ein Klick auf einen Befund springt zur Stelle.
 - Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
+
+### Würfel
+
+Neue Pläne spielt man mit zwei W6, also mit den Ortsnummern 11 bis 66. Wer andere Würfel nimmt, klickt neben „Würfel“ auf „Ändern“, im Kartenmodus über dem Regler „Ortsnummern“, im Editor unten in der Ortsliste.
+
+- Mit Plus und Minus stellst du ein, wie viele W4, W6, W8 und W10 ihr verwendet: zwei oder drei Würfel. Jeder liefert eine Stelle der Nummer, bei drei Würfeln zählt der erste nur halb.
+- Darunter stehen sofort die Obergrenze, der Nummernbereich, ein Beispielwurf und ob so viele Nummern zum Format passen. Der Hinweis sperrt nichts.
+- Im Kartenmodus wird der Plan neu gerechnet. Stand „Ortsnummern“ am Anschlag, bleibt der Regler dort. Über ihm steht, wie viele Nummern wirklich vergeben sind.
+- Im Editor wählst du, was mit vergebenen Nummern geschieht: „Behalten“ oder „Neu verteilen“. Fallen dabei Nummern weg, nennt das Panel vorher die betroffenen Orte. Orte, Gelände und Handarbeit bleiben, ein `Strg + Z` holt den alten Stand zurück. Neue Orte entstehen nicht von selbst.
 
 ### Speichern
 
@@ -64,7 +73,7 @@ Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan im Editor ohne Rü
 
 **Selbst drucken** (A3, A4 auf mehreren Blättern, auch verkleinert):
 
-1. Papier wählen. „Mit Beiblatt“ hängt eine A4-Seite mit Ortsliste, Baukosten und Legende an.
+1. Papier wählen. „Mit Beiblatt“ hängt Ortsliste, Baukosten und Legende auf A4 an: eine Seite bis 36 Nummern, darüber mehrere. Der Dialog nennt die Zahl.
 2. „PDF speichern“ und die Datei öffnen.
 3. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.
 4. Kontrollstrecke nachmessen: Sie muss 100 mm lang sein, ein Feld misst dann 12 mm (verkleinert etwas weniger).
