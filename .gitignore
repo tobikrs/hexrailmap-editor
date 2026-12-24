@@ -9,7 +9,7 @@ dist/
 tests/e2e/screenshots/
 referenz/
 
-# Planungsdokumente liegen außerhalb des Repositorys, siehe CLAUDE.md
+# Planning documents live outside the repository, see CLAUDE.md
 planung/
 docs/plan*.md
 docs/fortschritt*.md

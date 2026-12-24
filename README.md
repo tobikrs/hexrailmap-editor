@@ -1,93 +1,93 @@
-# Dampfross Map-Editor
+# Dampfross Map Editor
 
-Spielpläne für Dampfross (Railway Rivals) zeichnen, aus echter Geografie erzeugen und drucken. Die App läuft nur im Browser, ohne Server und ohne Konto.
+Draw, generate from real geography and print maps for Dampfross (Railway Rivals). The app runs entirely in your browser, with no server and no account.
 
-## Starten
+## Getting started
 
-Voraussetzung: Node 26. Im Ordner dieses Repositorys:
+You need Node 26. In the folder of this repository:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Dann im Windows-Browser `http://localhost:5173` öffnen. Beenden mit `Strg + C` im Terminal.
+Then open `http://localhost:5173` in your Windows browser. Press `Ctrl + C` in the terminal to stop.
 
-## Rundgang
+## A tour
 
-### Beginnen
+### First steps
 
-Beim ersten Start einen Ort eintippen, dann sucht ihn der Generator auf der echten Karte. Oder einen der drei Wege wählen: „Plan aus echter Landschaft“, „Leerer Plan“ und „Beispiel öffnen“. Danach öffnet die App immer den zuletzt bearbeiteten Plan. Neue Pläne, Dateien und Beispiele gibt es jederzeit im Menü „Datei“ oben links.
+On the first start, type the name of a place, and the generator looks for it on the real map. Or choose one of three ways: “Plan aus echter Landschaft” (plan from real landscape), “Leerer Plan” (empty plan) and “Beispiel öffnen” (open example). After that, the app always opens the plan you edited last. New plans, files and examples are available at any time in the “Datei” (file) menu at the top left.
 
-### Ansehen
+### Looking around
 
-„Datei“ > „Beispiel öffnen“ lädt Deutschland (A3 hoch), die Nordseeküste oder die Schweiz (beide A3 quer). Dieselben Pläne liegen samt PDF in [`beispiele/`](beispiele/).
+“Datei” > “Beispiel öffnen” loads Germany (A3 portrait), the North Sea coast or Switzerland (both A3 landscape). The same plans are in [`beispiele/`](beispiele/), together with their PDFs.
 
-### Aus echter Landschaft
+### From real landscape
 
-„Echte Landschaft“ (Taste K) zeigt die Welt im Vollbild: Der blaue Rahmen steht fest, darunter liegt die Landschaft. Liegt der Plan schon auf der Karte, heißt der Knopf „Ausschnitt ändern“ und öffnet genau an seiner Stelle mit seinen Einstellungen. Im Menü „Datei“ führt „Neuer Plan aus Landschaft“ gleich in die Ortssuche.
+“Echte Landschaft” (real landscape, key K) shows the world in full screen: the blue frame stays put, and the landscape lies underneath. If the plan is already on the map, the button reads “Ausschnitt ändern” (change excerpt) and opens exactly at its position, with its settings. In the “Datei” menu, “Neuer Plan aus Landschaft” (new plan from landscape) takes you straight to the place search.
 
-- Oben einen Ort suchen, mit der Maus ziehen, mit dem Mausrad oder den Knöpfen zoomen.
-- Unter „Größe“ wählst du A3, A2, A1 oder „Eigene“, jeweils quer oder hoch; A3 quer ist die Vorgabe. Mitte und Zoomstufe bleiben beim Wechsel. Ist ein gesuchtes Gebiet deutlich höher oder breiter als der Rahmen, bietet die App das andere Format an.
-- Nah dran (unter 15 km je Feld) zeigt eine Übersichtskarte unten links, wo der Rahmen liegt. Sie lässt sich ausblenden.
-- Links stehen Größe, Regler für Hügel, Flüsse und Ortsnummern und „Weitere Städte als rote Punkte“. 100 % ist die übliche Menge; wie viele Hügel es werden, bestimmt das Gelände.
-- „Ausland abgrenzen“ und ein oder mehrere Heimatländer wählen: Um sie liegt eine rote Grenze. Die Sonderziele an der Grenze heißen nach wichtigen Städten der Nachbarländer oder nach den Ländern selbst.
-- Gelände und Flüsse erscheinen sofort. Orte, Fähren und Sonderziele kommen dazu, sobald die Karte ruht.
-- „Neuen Plan anlegen“ oder „Ausschnitt übernehmen“ ersetzt den Plan, `Strg + Z` holt den alten zurück. „Abbrechen“ oder `Esc` lässt alles, wie es war.
-- Tastatur: Pfeile verschieben (mit Umschalt weiter), `+` und `-` zoomen, `0` springt zum Anfang, `/` sucht, Eingabetaste übernimmt.
-- Woher die Daten stammen, zeigt „Alle Quellen“ unten rechts.
+- Search for a place at the top, drag with the mouse, zoom with the mouse wheel or the buttons.
+- Under “Größe” (size) you choose A3, A2, A1 or “Eigene” (custom), each in landscape or portrait; A3 landscape is the default. Centre and zoom step stay the same when you switch. If an area you searched for is much taller or wider than the frame, the app offers the other format.
+- Up close (under 15 km per field), an overview map at the bottom left shows where the frame lies. You can hide it.
+- On the left are the size, sliders for hills, rivers and place numbers, and “Weitere Städte als rote Punkte” (more cities as red dots). 100 % is the usual amount; the terrain decides how many hills you get.
+- Choose “Ausland abgrenzen” (mark off other countries) and one or more home countries: a red border runs around them. The special destinations at the border are named after major cities of the neighbouring countries or after the countries themselves.
+- Terrain and rivers appear at once. Places, ferries and special destinations follow as soon as the map is at rest.
+- “Neuen Plan anlegen” (create new plan) or “Ausschnitt übernehmen” (apply excerpt) replaces the plan, and `Ctrl + Z` brings the old one back. “Abbrechen” (cancel) or `Esc` leaves everything as it was.
+- Keyboard: arrows move (further with Shift), `+` and `-` zoom, `0` jumps to the start, `/` searches, Enter applies.
+- “Alle Quellen” (all sources) at the bottom right shows where the data comes from.
 
-Danach blendet der Regler „Echte Karte“ unten rechts im Editor die Landschaft hinter dem Plan ein. Suche und Kartenmodus brauchen Internet, alles andere nicht.
+Afterwards, the “Echte Karte” (real map) slider at the bottom right of the editor fades in the landscape behind the plan. Search and map mode need an internet connection, nothing else does.
 
-### Bearbeiten
+### Editing
 
-- Links die Werkzeuge: Gelände malen und füllen, Flüsse und Grenzen entlang der Kanten ziehen, Orte, Sonderziele und Städte ohne Nummer (rote Punkte) setzen, Fähren zwischen zwei Küstenfeldern anlegen. Der Radierer entfernt Eingezeichnetes und macht Gelände wieder zu Flachland. Unter dem Zeiger zeigt die Karte, was der Klick trifft.
-- Über eine Grenze (Werkzeug „Grenze“, Taste L) wird nicht gebaut. Riegelt sie zusammen mit Wasser und Kartenrand ein Gebiet ab, ist es unerreichbar, und die Prüfung nennt die Orte darin; eine offene Linie trennt nichts ab. Fluss und Grenze dürfen auf derselben Kante liegen.
-- Der blasse Streifen am Kartenrand gehört nicht zum Spiel. Er übernimmt das Gelände der Nachbarfelder; mit Pinsel, Füllen und Radierer lässt er sich ändern. Grenzen lassen sich auch dort ziehen und radieren.
-- Oben in der Mitte steht immer der nächste Schritt, etwa „Zweiten Hafen anklicken“.
-- Dasselbe Feld ist die Suche: anklicken oder Taste `/`, dann ein Stichwort wie „Meer“, „Berlin“ oder „drucken“ eintippen und die Eingabetaste drücken. Leer zeigt es, was sich als Nächstes anbietet.
-- Wer einen Ort oder eine Fähre auswählt, bekommt daneben die Angaben dazu. Große Städte können bis zu drei Würfelnummern tragen.
-- Rechts stehen Ausschnitt ändern bzw. Echte Landschaft, Ortsliste, Prüfung, Speichern und Drucken, darunter Zoom und „Echte Karte“.
-- „Ortsliste“ zeigt alle Orte nach Nummern. „Neu nummerieren“ darunter vergibt die Nummern der [Würfel](#würfel) neu nach Gegenden. Wer einem Ort eine vergebene Nummer gibt, nimmt sie dem anderen weg; frei gewordene Nummern zeigt die Liste.
-- „Prüfung“ nennt, was dem Spielen im Weg steht, etwa doppelte Nummern oder unerreichbare Orte; freie Nummern sind nur ein Hinweis. Ein Klick auf einen Befund springt zur Stelle.
-- Rückgängig mit `Strg + Z`. Alle Kürzel zeigt das Fragezeichen oben rechts (Taste `?`).
+- The tools are on the left: paint and fill terrain, draw rivers and borders along the edges, set places, special destinations and towns without a number (red dots), and create ferries between two coastal fields. The eraser removes what you have drawn and turns terrain back into flat land. Under the pointer, the map shows what a click would hit.
+- Nobody may build across a border (“Grenze” (border) tool, key L). If a border, together with water and the map rim, seals off an area, that area is unreachable, and the check names the places in it; an open line separates nothing. A river and a border may share an edge.
+- The pale strip at the map rim is not part of the game. It takes over the terrain of the neighbouring fields; you can change it with the brush, fill and eraser. You can draw and erase borders there, too.
+- The next step is always shown at the top centre, for example “Zweiten Hafen anklicken” (click the second harbour).
+- The same box is the search: click it or press `/`, then type a keyword such as “Meer” (sea), “Berlin” or “drucken” (print) and press Enter. Left empty, it shows what you might do next.
+- Select a place or a ferry to see its details next to it. Large cities can carry up to three dice numbers.
+- On the right are “Ausschnitt ändern” or “Echte Landschaft”, “Ortsliste” (list of places), “Prüfung” (check), “Speichern” (save) and “Drucken” (print), with zoom and “Echte Karte” below.
+- “Ortsliste” lists all places by number. “Neu nummerieren” (renumber) below it hands out the numbers of the [dice](#dice) again, region by region. If you give a place a number that is already taken, you take it away from the other place; the list shows the numbers that have become free.
+- “Prüfung” names whatever gets in the way of playing, such as duplicate numbers or unreachable places; free numbers are only a hint. Click a finding to jump to the spot.
+- Undo with `Ctrl + Z`. The question mark at the top right (key `?`) shows all shortcuts.
 
-### Würfel
+### Dice
 
-Neue Pläne spielt man mit zwei W6, also mit den Ortsnummern 11 bis 66. Wer andere Würfel nimmt, klickt neben „Würfel“ auf „Ändern“, im Kartenmodus über dem Regler „Ortsnummern“, im Editor unten in der Ortsliste.
+New plans are played with two d6, that is, with the place numbers 11 to 66. To use other dice, click “Ändern” (change) next to “Würfel” (dice): in map mode above the “Ortsnummern” (place numbers) slider, in the editor at the bottom of the list of places.
 
-- Mit Plus und Minus stellst du ein, wie viele W4, W6, W8 und W10 ihr verwendet: zwei oder drei Würfel. Jeder liefert eine Stelle der Nummer, bei drei Würfeln zählt der erste nur halb.
-- Darunter stehen sofort die Obergrenze, der Nummernbereich, ein Beispielwurf und ob so viele Nummern zum Format passen. Der Hinweis sperrt nichts.
-- Im Kartenmodus wird der Plan neu gerechnet. Stand „Ortsnummern“ am Anschlag, bleibt der Regler dort. Über ihm steht, wie viele Nummern wirklich vergeben sind.
-- Im Editor wählst du, was mit vergebenen Nummern geschieht: „Behalten“ oder „Neu verteilen“. Fallen dabei Nummern weg, nennt das Panel vorher die betroffenen Orte. Orte, Gelände und Handarbeit bleiben, ein `Strg + Z` holt den alten Stand zurück. Neue Orte entstehen nicht von selbst.
+- Use plus and minus to set how many d4, d6, d8 and d10 you play with: two or three dice. Each one gives one digit of the number; with three dice, the first counts only half.
+- Right below you see the upper limit, the number range, an example roll and whether that many numbers suit the format. The hint does not block anything.
+- In map mode, the plan is computed again. If “Ortsnummern” was at its maximum, the slider stays there. Above it you see how many numbers are actually assigned.
+- In the editor, you choose what happens to assigned numbers: “Behalten” (keep) or “Neu verteilen” (redistribute). If numbers are dropped, the panel names the affected places beforehand. Places, terrain and manual work remain, and one `Ctrl + Z` restores the previous state. New places do not appear by themselves.
 
-### Speichern
+### Saving
 
-Die App sichert laufend im Browser. „Speichern“ (`Strg + S`) legt eine Datei `*.dampfross.json` im Download-Ordner ab. Zum Weitergeben und als Sicherung die Datei nehmen: Die Browser-Sicherung verschwindet, wenn die Browserdaten gelöscht werden. „Datei“ > „Datei öffnen“ (`Strg + O`) lädt die Datei wieder, ebenso das Ziehen ins Fenster.
+The app keeps saving in the browser as you work. “Speichern” (`Ctrl + S`) puts a `*.dampfross.json` file into your download folder. Use the file to share a plan and as a backup: the browser copy is lost when you clear your browser data. “Datei” > “Datei öffnen” (open file, `Ctrl + O`) loads the file again, and so does dragging it into the window.
 
-Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan im Editor ohne Rückfrage. Der bisherige geht nicht verloren: „Datei“ > „Frühere Pläne“ zeigt die letzten zehn. Den Editor am besten nur in einem Fenster öffnen, gesichert wird immer nur der letzte Stand.
+A new plan, a file or an example replaces the plan in the editor without asking. The previous one is not lost: “Datei” > “Frühere Pläne” (earlier plans) shows the last ten. Preferably open the editor in one window only, as only the latest state is saved.
 
-### Drucken
+### Printing
 
-„Drucken“ (`Strg + P`) öffnet den Dialog. Links wählst du, für wen die Datei ist, rechts siehst du die fertigen Seiten.
+“Drucken” (`Ctrl + P`) opens the dialog. On the left you choose who the file is for, on the right you see the finished pages.
 
-**Selbst drucken** (A3, A4 auf mehreren Blättern, auch verkleinert):
+**Printing yourself** (A3, A4 on several sheets, also scaled down):
 
-1. Papier wählen. „Mit Beiblatt“ hängt Ortsliste, Baukosten und Legende auf A4 an: eine Seite bis 36 Nummern, darüber mehrere. Der Dialog nennt die Zahl.
-2. „PDF speichern“ und die Datei öffnen.
-3. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.
-4. Kontrollstrecke nachmessen: Sie muss 100 mm lang sein, ein Feld misst dann 12 mm (verkleinert etwas weniger).
+1. Choose the paper. “Mit Beiblatt” (with supplement sheet) appends the list of places, building costs and legend on A4: one page up to 36 numbers, several above that. The dialog states how many.
+2. Click “PDF speichern” (save PDF) and open the file.
+3. In the print window, select **“Actual size”** (“Tatsächliche Größe”) or 100 %, not “Fit to page” (“An Seite anpassen”).
+4. Measure the control bar: it must be 100 mm long, and a field then measures 12 mm (slightly less when scaled down).
 
-A4-Blätter an den Schnittmarken beschneiden und auf die markierte Klebekante kleben; die Reihenfolge steht unten auf jedem Blatt. Kommt das Beiblatt mit A3 in dieselbe Datei, braucht der Drucker beide Formate. Sonst die Seiten einzeln drucken.
+Trim A4 sheets at the cut marks and glue them onto the marked glue edge; the order is printed at the bottom of each sheet. If the supplement sheet goes into the same file as A3, your printer needs both formats. Otherwise, print the pages one by one.
 
-**Für die Druckerei** (ein Bogen A3, A2 oder A1, das kleinste, auf das der Plan passt):
+**For a print shop** (one A3, A2 or A1 sheet, the smallest the plan fits on):
 
-1. „A3, ein Bogen“ bzw. A2 oder A1 wählen. Für Pläne, die größer als A3 sind, ist das schon gewählt. Pläne größer als A1 passen auf keinen Bogen.
-2. „Beschnitt je Seite“ aus dem Datenblatt der Druckerei eintragen (Vorgabe 3 mm, 0 bis 20 mm). Darunter steht, wie groß die Datei wird. Die gestrichelte Linie in der Vorschau ist die Schnittkante.
-3. „PDF speichern“. Mit „Mit Beiblatt“ kommt der Knopf „Beiblatt speichern“ dazu, denn das Beiblatt ist eine eigene Datei auf A4.
+1. Choose “A3, ein Bogen” (A3, one sheet), or A2 or A1. For plans larger than A3, this is already selected. Plans larger than A1 do not fit on any single sheet.
+2. Enter “Beschnitt je Seite” (bleed per side) from the print shop's data sheet (default 3 mm, 0 to 20 mm). Below it you see how large the file will be. The dashed line in the preview is the trim edge.
+3. Click “PDF speichern”. With “Mit Beiblatt”, a “Beiblatt speichern” (save supplement sheet) button appears, because the supplement sheet is a separate A4 file.
 
-Die Datei hat die Farben in CMYK, eingebettete Schriften, `TrimBox` und `BleedBox` und keine Schnittmarken. Sie ist kein PDF/X. Vor dem Bestellen das Datenblatt der Druckerei vergleichen: Bei A3 bleiben zwischen Schnittkante und Karte 10 mm, manche verlangen 15 mm. Quellenangaben und die Erläuterungen der Legende sind kleiner als die 6 pt, die manche als Mindestgröße nennen.
+The file has CMYK colours, embedded fonts, `TrimBox` and `BleedBox` and no cut marks. It is not PDF/X. Compare it with the print shop's data sheet before ordering: on A3, there are 10 mm between trim edge and map, and some shops require 15 mm. Source credits and the legend's explanations are smaller than the 6 pt that some name as the minimum size.
 
-## Weiteres
+## More
 
-Baukosten stehen in `src/core/rules.ts` und folgen den englischen Railway-Rivals-Regeln. Weicht das eigene Regelheft ab, dort ändern. Aufbau und Befehle für die Entwicklung: [`CLAUDE.md`](CLAUDE.md).
+Building costs are in `src/core/rules.ts` and follow the English Railway Rivals rules. If your rule book differs, change them there. For the structure and development commands, see [`CLAUDE.md`](CLAUDE.md).
