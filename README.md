@@ -60,13 +60,24 @@ Ein neuer Plan, eine Datei oder ein Beispiel ersetzt den Plan im Editor ohne Rü
 
 ### Drucken
 
-1. „Drucken“ (`Strg + P`), Papier wählen: A3, A4 auf 3 Blättern oder verkleinert auf 2. Passt der Plan nicht auf A3, steht zuerst A2 oder A1 als ein Bogen für die Druckerei. Die Vorschau zeigt die fertigen Seiten.
-2. „Mit Beiblatt“ hängt eine A4-Seite mit Ortsliste, Baukosten und Legende an.
-3. „PDF speichern“ und die Datei öffnen.
-4. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.
-5. Kontrollstrecke nachmessen: Sie muss 100 mm lang sein, ein Feld misst dann 12 mm (verkleinert etwas weniger).
+„Drucken“ (`Strg + P`) öffnet den Dialog. Links wählst du, für wen die Datei ist, rechts siehst du die fertigen Seiten.
+
+**Selbst drucken** (A3, A4 auf mehreren Blättern, auch verkleinert):
+
+1. Papier wählen. „Mit Beiblatt“ hängt eine A4-Seite mit Ortsliste, Baukosten und Legende an.
+2. „PDF speichern“ und die Datei öffnen.
+3. Im Druckfenster **„Tatsächliche Größe“** oder 100 % einstellen, nicht „An Seite anpassen“.
+4. Kontrollstrecke nachmessen: Sie muss 100 mm lang sein, ein Feld misst dann 12 mm (verkleinert etwas weniger).
 
 A4-Blätter an den Schnittmarken beschneiden und auf die markierte Klebekante kleben; die Reihenfolge steht unten auf jedem Blatt. Kommt das Beiblatt mit A3 in dieselbe Datei, braucht der Drucker beide Formate. Sonst die Seiten einzeln drucken.
+
+**Für die Druckerei** (ein Bogen A3, A2 oder A1, das kleinste, auf das der Plan passt):
+
+1. „A3, ein Bogen“ bzw. A2 oder A1 wählen. Für Pläne, die größer als A3 sind, ist das schon gewählt. Pläne größer als A1 passen auf keinen Bogen.
+2. „Beschnitt je Seite“ aus dem Datenblatt der Druckerei eintragen (Vorgabe 3 mm, 0 bis 20 mm). Darunter steht, wie groß die Datei wird. Die gestrichelte Linie in der Vorschau ist die Schnittkante.
+3. „PDF speichern“. Mit „Mit Beiblatt“ kommt der Knopf „Beiblatt speichern“ dazu, denn das Beiblatt ist eine eigene Datei auf A4.
+
+Die Datei hat die Farben in CMYK, eingebettete Schriften, `TrimBox` und `BleedBox` und keine Schnittmarken. Sie ist kein PDF/X. Vor dem Bestellen das Datenblatt der Druckerei vergleichen: Bei A3 bleiben zwischen Schnittkante und Karte 10 mm, manche verlangen 15 mm. Quellenangaben und die Erläuterungen der Legende sind kleiner als die 6 pt, die manche als Mindestgröße nennen.
 
 ## Weiteres
 

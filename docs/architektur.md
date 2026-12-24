@@ -68,7 +68,9 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 - **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
 - **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
 - **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplement` das Beiblatt.
-- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten. Papiere sind A4 bis A1; `paperMargin` gibt 10 mm, bei A2 und A1 15 mm. `singleSheetBeyondA3` nennt das Papier, das der Druckdialog für größere Pläne zuerst anbietet.
+- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten. Papiere sind A4 bis A1; `paperMargin` gibt 10 mm, bei A2 und A1 15 mm. `shopPaper` nennt das kleinste Papier, auf das der Plan als ein Bogen passt (ab A3), `singleSheetBeyondA3` dasselbe nur für Pläne, die auf A3 nicht passen; dort ist die Druckerei im Dialog vorgewählt.
+- **Druckerei:** `buildShopSheet` und `buildShopSupplement` geben je eine Seite in Endformat plus Beschnitt (`Sheet.bleed`), ohne Schnitt- und Klebemarken, die Karte mit Koordinaten in 2,12 mm statt 1,7 mm (`SHOP_COORDINATE_MM`). `renderPdf` setzt dafür `TrimBox` und `BleedBox`.
+- **`cmyk.ts`**: die einzige Zuordnung von Bildschirmfarbe zu CMYK. `cmykColors(plan, { inkSaving })` geht als `cmyk` an `renderPdf`; eine Farbe ohne Eintrag ist ein Fehler. **Wer in `style.ts` oder in einer Zeichenfunktion eine Farbe ergänzt oder ändert, trägt sie hier ein.** Die zwei Grenzfarben mischt `cmyk.ts` mit demselben Anteil (`borderShare`) wie der Bildschirm. Ohne die Option bleibt das PDF in RGB.
 - **Streifen:** ab 330 mm Breite Titel, Legende und Kontrollstrecke nebeneinander, ab 230 mm Titel neben der Kontrollstrecke und die Legende darunter, sonst alles untereinander.
 - **`turned`** an einer Textform dreht sie um 90°; genutzt für die Klebekante zwischen Blättern untereinander.
 - **`block.ts`**: `blockShapes` und `riverShape` zeichnen für den Kartenmodus einen Block mit den Maßen aus `scene.ts`.
@@ -256,7 +258,11 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 
 ### Druck
 
-- Ein Probedruck auf Papier steht aus.
+- Ein Probedruck auf Papier steht aus, auch einer aus der Druckerei. Die CMYK-Werte sind nicht am Druck geprüft, die Vorschau im Dialog zeigt die Bildschirmfarben.
+- Das Druckerei-PDF ist kein PDF/X: ohne Ausgabeprofil und Überdruckangaben.
+- Im Druckerei-PDF sind Quellenzeilen (ab rund 5,7 pt, bei sehr langen weniger) und die Erläuterungen der Legende (5,95 pt) kleiner als 6 pt.
+- Bei A3 liegt die Karte nur rund 12 mm von der Schnittkante (Rand 10 mm), manche Druckereien verlangen 15 mm.
+- Bei 120 × 80 Feldern braucht der Druckdialog rund 10 s zum Öffnen (Chromium ohne Grafikkarte), weil die Vorschau alle Blätter zeichnet.
 - Die Blattzahl unter der Größenauswahl rechnet mit der Legende eines leeren Plans. Bei eigenen Größen nahe einer Blattgrenze kann ein voller Plan ein Blatt mehr brauchen.
 - Die Schrift kennt Latein, Griechisch und Kyrillisch. Anderes erscheint im PDF als Kästchen.
 - Schnittkanten können durch Ortsnamen laufen.
