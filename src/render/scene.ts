@@ -149,13 +149,16 @@ export function borderStrength(geo: GeoReference | undefined): number {
   return Math.max(0, Math.min(1, 1 - Math.log(km / BORDER_FULL) / Math.log(BORDER_FAINT / BORDER_FULL)));
 }
 
+/** Share of the border colour in the mix with the paper below it; the print colours mix alike. */
+export const borderShare = (geo: GeoReference | undefined): number => 0.15 + 0.85 * borderStrength(geo);
+
 /**
  * Strich der Grenze, im Spielfeld und am Kartenrand. Ganz verschwindet sie nie, denn über sie darf
  * nicht gebaut werden.
  */
 export function borderPen(plan: Pick<Plan, 'geo'>, style: MapStyle): { width: number; color: string; rim: string } {
   const strength = borderStrength(plan.geo);
-  const share = 0.15 + 0.85 * strength;
+  const share = borderShare(plan.geo);
   return {
     width: BORDER_WIDTH * (0.4 + 0.6 * strength),
     color: mixed(style.border, style.land, share),
