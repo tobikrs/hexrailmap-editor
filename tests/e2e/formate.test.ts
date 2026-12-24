@@ -75,14 +75,15 @@ test('A2: choose, apply, save, open again and print', async () => {
 
   await page.keyboard.press('Control+p');
   await page.getByRole('heading', { name: 'Drucken und exportieren' }).waitFor({ timeout: 30_000 });
-  expect(await radio('A2 1 Blatt, Originalgröße: Feld 12 mm').isChecked()).toBe(true);
+  expect(await radio('A2, ein Bogen Originalgröße: Feld 12 mm').isChecked()).toBe(true);
   expect(await page.getByTestId('druckseite').count()).toBe(1);
   // The dialog fades in.
   await page.waitForTimeout(600);
   await app.screenshot('formate-a2-druck');
   const pdf = await download('PDF speichern');
   const size = /Page size:\s+([\d.]+) x ([\d.]+)/.exec(execFileSync('pdfinfo', [pdf], { encoding: 'utf8' }))!;
-  expect([Number(size[1]), Number(size[2])].map((pt) => Math.round((pt / 72) * 25.4))).toEqual([594, 420]);
+  // The print shop file carries the bleed of 3 mm on every side.
+  expect([Number(size[1]), Number(size[2])].map((pt) => Math.round((pt / 72) * 25.4))).toEqual([600, 426]);
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
 });
