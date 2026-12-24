@@ -6,6 +6,9 @@ import type { Plan } from './plan.ts';
 
 const GONE = '[…]';
 
+/** The rest of a longer text is dropped: a broken plan file can end up in its own error message in full. */
+const MAX_TEXT = 4000;
+
 /** Title and names of a plan. */
 export const planSecrets = (plan: Plan): string[] =>
   [plan.title, ...plan.places.map((p) => p.name), ...plan.harbours.map((h) => h.name ?? '')].filter(Boolean);
@@ -77,13 +80,16 @@ function withoutQuoted(line: string): string {
   return out;
 }
 
+/** Letters that Unicode does not take apart into a base letter and an accent. */
+const PLAIN: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
+
 /** Comparable form: without case and accents, and `ü`, `ue` and `u` alike. */
 const fold = (word: string): string =>
   word
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/ß/g, 'ss')
+    .replace(/[ßæœøłđðþı]/g, (letter) => PLAIN[letter]!)
     .replace(/([aou])e/g, '$1');
 
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
@@ -110,8 +116,10 @@ function gives(word: string, secret: string, cut: boolean): boolean {
 const ADDRESS = /\b(?:[a-z][a-z0-9+.-]*:\/\/|(?:blob|data|file|mailto):)\S+/gi;
 
 export function redact(text: string, secrets: readonly string[]): string {
+  // The mark at the end shows that the last word is only the beginning of one.
+  const start = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
   // Addresses first: decoded, their parts would no longer hang together.
-  const readable = decode(text.replace(ADDRESS, GONE)).replace(ADDRESS, GONE);
+  const readable = decode(start.replace(ADDRESS, GONE)).replace(ADDRESS, GONE);
   const words = wordsOf(secrets);
   return (
     readable
@@ -122,7 +130,7 @@ export function redact(text: string, secrets: readonly string[]): string {
       .replace(/\S*\.(?:json|pdf|png|svg|txt)\b/gi, GONE)
       .replace(/(?:[a-z]:)?(?:[\\/][^\s\\/]+){2,}/gi, GONE)
       // Coordinates and map tiles would tell the spot.
-      .replace(/-?\d{1,3}[.,]\d{3,}/g, GONE)
+      .replace(/-?\d{1,3}[.,]\d{2,}/g, GONE)
       .replace(/\b\d{1,2}\/\d+\/\d+\b/g, GONE)
       // Long codes could carry anything.
       .replace(/(?=[a-z+=_-]*\d)[a-z0-9+=_-]{20,}|[a-z0-9+=_-]{28,}/gi, GONE)

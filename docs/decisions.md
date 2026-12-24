@@ -364,4 +364,3 @@ Implemented on 24.12.2026 according to an approved plan.
 - A message with a report stays until closed instead of fading after twelve seconds.
 - No report for a service that does not answer, nor for files of the app that did not load for the same reason.
 - A failed worker of map mode keeps its message; before, the next report of the other worker overwrote it.
-

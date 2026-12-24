@@ -68,6 +68,28 @@ test('coordinates and tiles in an error text do not tell the spot', () => {
   expect(text).not.toMatch(/2148|1327|53\.5|9\.99|13743/);
 });
 
+test('letters without a base letter in Unicode do not hide a name either', () => {
+  expect(redact('Lodz Łódź, Aeroe Ærø, Thorshofn', ['Łódź', 'Ærø', 'Þórshöfn'])).toBe('[…] […], […] […], […]');
+});
+
+test('rounded coordinates tell the spot, too', () => {
+  expect(redact('[53.55,9.99] 48,13', [])).not.toMatch(/53|9\.99|48/);
+});
+
+test('a very long text is cut before it is searched, also in the middle of a name', () => {
+  for (const piece of ['a', '1', '/a', 'a.', '„a', '%C3%BC']) {
+    const begin = performance.now();
+    redact(piece.repeat(200_000), secrets);
+    // Uncut, it would take minutes.
+    expect(performance.now() - begin).toBeLessThan(5000);
+  }
+  for (const letters of [1, 2, 3, 5]) {
+    const said = redact(`${'. '.repeat(2000).slice(letters)}Zwölfhäuser`, secrets);
+    expect(said).not.toMatch(/Z/);
+    expect(said.endsWith('[…]…')).toBe(true);
+  }
+});
+
 test('the names of an unreadable file are known before it is read', () => {
   const text = readFileSync(new URL('../fixtures/beispiel.dampfross.json', import.meta.url), 'utf8');
   const names = namesIn(text);
