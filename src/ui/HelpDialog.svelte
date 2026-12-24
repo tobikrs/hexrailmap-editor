@@ -2,6 +2,8 @@
   import { APP_NAME, APP_SUBTITLE } from '../core/app-name.ts';
   import { TERRAIN_NAMES } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
+  import ReportButton from './ReportButton.svelte';
+  import VersionLine from './VersionLine.svelte';
   import { TERRAIN_KEYS, TOOLS } from './tools.ts';
 
   let { onclose, onabout }: { onclose: () => void; onabout: () => void } = $props();
@@ -62,8 +64,14 @@
 
 {#snippet footer()}
   <div class="about">
-    <p><b>{APP_NAME}</b> <span class="note">{APP_SUBTITLE}</span></p>
-    <button type="button" onclick={onabout}>Über, Quellen, Datenschutz</button>
+    <div>
+      <p><b>{APP_NAME}</b> <span class="note">{APP_SUBTITLE}</span></p>
+      <p class="note"><VersionLine /></p>
+    </div>
+    <div class="ways">
+      <ReportButton />
+      <button type="button" onclick={onabout}>Über, Quellen, Datenschutz</button>
+    </div>
   </div>
 {/snippet}
 
@@ -95,6 +103,11 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--s2) var(--s4);
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
   }
   h3 {
     margin-bottom: var(--s2);

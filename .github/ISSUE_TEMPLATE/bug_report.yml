@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a hobby project. There is no promise when you will get an answer.
+
+        Everything you write or attach here is **public**.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? English or German.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        If it helps, attach your plan: click "Speichern" in the app, then drag the `.dampfross.json` file into the
+        text field above. GitHub may ask you to add `.txt` or to zip the file first. **The file is then public**,
+        including its title, place names and, for plans from real landscape, where it lies.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+  - type: input
+    id: plan
+    attributes:
+      label: Plan size
+  - type: input
+    id: excerpt
+    attributes:
+      label: Map excerpt
+      description: Optional. It can reveal where you live.
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      render: text

@@ -22,6 +22,8 @@ export type Selection = { type: 'place' | 'ferry'; id: string } | null;
 export interface Message {
   text: string;
   kind: 'info' | 'error';
+  /** Technical side of a fault of the app: the message then offers to report it, and stays until closed. */
+  detail?: string;
 }
 
 /** State of the user interface. The plan changes only via commands. */
@@ -148,9 +150,10 @@ export class Editor {
     );
   }
 
-  notify(text: string, kind: Message['kind'] = 'info'): void {
+  notify(text: string, kind: Message['kind'] = 'info', detail?: string): void {
     clearTimeout(this.#messageTimer);
-    this.message = { text, kind };
+    this.message = { text, kind, ...(detail !== undefined && { detail }) };
+    if (detail !== undefined) return;
     this.#messageTimer = setTimeout(() => (this.message = null), kind === 'error' ? 12_000 : 5_000);
   }
   dismissMessage(): void {

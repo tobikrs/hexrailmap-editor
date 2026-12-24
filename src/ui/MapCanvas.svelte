@@ -353,7 +353,7 @@
       {view}
       {width}
       {height}
-      onproblem={(text) => editor.notify(text, 'error')}
+      onproblem={(text, detail) => editor.notify(text, 'error', detail)}
     />
   {/if}
   <!-- The map is operated with pointer and keyboard shortcuts; all places are also in the list. -->

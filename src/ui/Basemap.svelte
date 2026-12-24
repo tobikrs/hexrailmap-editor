@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { projectionOf, toWorld, type Frame } from '../geo/mercator.ts';
   import type { MapLibre } from './basemap.ts';
+  import { detailOf } from './reporting.svelte.ts';
 
   interface Props {
     frame: Frame;
@@ -9,7 +10,8 @@
     view: { x: number; y: number; scale: number };
     width: number;
     height: number;
-    onproblem: (text: string) => void;
+    /** `detail` only for a fault of the app, not for a silent service. */
+    onproblem: (text: string, detail?: string) => void;
   }
   let { frame, view, width, height, onproblem }: Props = $props();
 
@@ -22,8 +24,8 @@
     let created: MapLibre | null = null;
     const reported = new Set<string>();
     /** Each service once. */
-    const report = (text: string) => {
-      if (!reported.has(text)) onproblem(text);
+    const report = (text: string, detail?: string) => {
+      if (!reported.has(text)) onproblem(text, detail);
       reported.add(text);
     };
     void (async () => {
@@ -34,7 +36,7 @@
         map = { map: created, setView: setMapView };
       } catch (error) {
         console.warn('Karte nicht verfügbar', error);
-        report('Dieser Browser kann die echte Karte nicht zeigen.');
+        report('Dieser Browser kann die echte Karte nicht zeigen.', detailOf(error));
       }
     })();
     return () => {

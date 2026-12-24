@@ -1,8 +1,11 @@
 <script lang="ts">
   import { FILE_EXTENSION, parsePlan } from '../core/file.ts';
+  import { namesIn } from '../core/redact.ts';
   import { inGame, type Plan } from '../core/plan.ts';
   import Dialog from './Dialog.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import ReportButton from './ReportButton.svelte';
+  import { detailOf, reporting } from './reporting.svelte.ts';
   import { download, loadEarlier, type EarlierPlan } from './storage.ts';
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
@@ -14,6 +17,7 @@
 
   const read = async (): Promise<Entry[]> =>
     (await loadEarlier()).map((entry) => {
+      reporting.remember(...namesIn(entry.text));
       try {
         return { ...entry, plan: parsePlan(entry.text) };
       } catch {
@@ -61,8 +65,9 @@
       {list.length ? '' : 'Noch keine. '}Hier liegen die letzten zehn Pläne, die ein neuer Plan, eine
       Datei, ein Beispiel oder ein anderes Fenster ersetzt hat. Sie verschwinden mit den Browserdaten.
     </p>
-  {:catch}
+  {:catch error}
     <p class="note">Der Browser gibt die früheren Pläne nicht heraus.</p>
+    <ReportButton request={{ error: `Der Browser gibt die früheren Pläne nicht heraus.\n${detailOf(error)}` }} />
   {/await}
 </Dialog>
 

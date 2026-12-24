@@ -272,7 +272,10 @@ Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIO
 - **Name:** `APP_NAME` and `APP_SUBTITLE` in `core/app-name.ts`; `index.html` repeats them. Files (`.dampfross.json`), the internal format and the names of the saved copy in the browser (`aktueller-plan`, `dampfross-ungesichert`, `dampfross.fertiger-plan`) keep the old name, so that existing plans still open. On the printed plan, “Dampfross-Spielplan” names the game.
 - **Page “Über, Quellen, Datenschutz”** (`ui/AboutDialog.svelte`): lies on top of whatever is open. Reachable from help, start view, map mode and `?seite=ueber`. Its privacy text names only what the providers or the app's behaviour bear out; whoever adds a service or changes when it is asked updates it.
 - **Operator** (`ui/operator.ts`): `VITE_CONTACT_NAME`, `VITE_CONTACT_EMAIL`, `VITE_IMPRINT_ADDRESS` at build time. No details in the repository.
-- **Services** (`geo/services.ts`): every address of a foreign host and the message per service; a test rejects addresses elsewhere in `src/`. Starting, drawing, opening a file and printing ask none of them (`tests/e2e/network.test.ts`).
+- **Version** (`ui/version.ts`): the number only stands in `package.json`; `scripts/version.ts` hands it and the commit to the build (`__APP_VERSION__`, `__APP_COMMIT__`). Without Git, or in an unpacked archive, the commit is empty. Only `VITE_RELEASE=1` makes a release: number, link to the changes and to the source at tag `v<version>`; otherwise “Entwicklungsstand” and the source at the commit.
+- **Reports** (`ui/report.ts`, `ui/ReportDialog.svelte`): the window lists what goes along, and only its link asks GitHub for anything. The field names are the `id`s of the forms in `.github/ISSUE_TEMPLATE/`. Error texts only leave through `redact` (`core/redact.ts`), which removes addresses, quoted text, file names, coordinates, long codes and every word that is, contains or starts like a word of a title, place name, file name or search word. It rather removes too much. Whoever adds a source of such names calls `reporting.remember`.
+- **Which errors offer a report:** faults of the app, not silent services. A message of the editor offers it if `notify` got a `detail`, and then stays until closed; the plan worker sends `detail` only for errors other than `GeoLoadError`; a preview error counts as a fault only if no download failed.
+- **Services** (`geo/services.ts`): every address of a foreign host, the address of the repository and the message per service; a test rejects addresses elsewhere in `src/`. Starting, drawing, opening a file and printing ask none of them (`tests/e2e/network.test.ts`).
 - **Licenses** (`scripts/licenses.ts`): at build time, the packages behind the modules and assets of page and workers, plus those named in source maps of prebuilt modules, go with their license texts into `dist/licenses.json`. `licenses/<package>.txt` supplies a missing text (`/` written as `__`). `licenses/inlined.json` lists by hand what `@pdf-lib/fontkit` carries inside without a source map, with the texts in `licenses/fontkit/`; **check it when that package changes.** The development server lists the dependencies of `package.json` instead. `tests/unit/licenses.test.ts` builds the app and turns red if a text is missing.
 
 ## Tests and scripts
@@ -282,7 +285,7 @@ Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- st
 - **Browser tests:** `startApp()` in `tests/e2e/helper.ts` starts development server and Chromium, `errors` collects console errors. `startMapApp()` in `map-mode-helper.ts` answers the map services from stored data and can let individual ones fail. `tests/e2e/map.ts` converts plan dimensions into screen points and reads the saved plan. Screenshots end up in `tests/e2e/screenshots/`.
 - **On GitHub**, every pull request and `main` run the same checks as `npm run verify` (`.github/workflows/verify.yml`), without the real map services. There, `CHROMIUM_PATH` names the browser, `E2E_WORKERS` sets the number of simultaneous browsers and `E2E_SLOWDOWN` stretches all time limits by that factor; the defaults are `/usr/bin/chromium`, 4 and 1. Every time limit of its own in a browser test goes through `patient(ms)` from `helper.ts`, otherwise it is too tight on GitHub. Actions are pinned to a commit hash. Whoever updates one changes hash and comment.
 - **WebGL without a graphics card** needs the switches in `CHROMIUM_ARGS`.
-- **`beispiel-format2` and `beispiel-format3`** in `tests/fixtures/` are old plan files. Do not regenerate them, they test the conversion.
+- **`beispiel-format2` to `beispiel-format5`** in `tests/fixtures/` are kept plan files, one per format. Do not regenerate them. A new format needs a file of its own, otherwise `tests/unit/saved-plans.test.ts` turns red.
 - **Stored map data** in `tests/fixtures/` is at most 10 MB in total.
 
 | Command | Purpose |
@@ -306,6 +309,7 @@ Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- st
 - Not tested: touch devices, screen readers, browsers other than Chromium. Two-finger zoom is missing.
 
 - The list of code inside `@pdf-lib/fontkit` (`licenses/inlined.json`) was compiled by reading its bundle and is not checked by a test.
+- `redact` only knows the names that the app has met. A fault of the generator could quote a name from the map data that no plan carries yet; unquoted, it would stay in the report.
 
 ### Print
 

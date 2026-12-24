@@ -1,0 +1,21 @@
+name: Feature request
+description: A wish or an idea.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a hobby project. There is no promise when you will get an answer, or that a wish comes true.
+
+        Everything you write or attach here is **public**.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like?
+      description: And what would you use it for? English or German.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version

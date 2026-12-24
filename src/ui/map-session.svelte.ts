@@ -82,7 +82,13 @@ export class MapSession {
   #jobs = 0;
   #previous: Settled | null = null;
   #previewError = '';
-  #planError: { key: string; message: string } | null = null;
+  /** A worker that failed, with the event's message; nothing that the other one reports afterwards undoes it. */
+  #dead = '';
+  /** Technical side of the preview error, empty if a service is at fault. */
+  #previewDetail = '';
+  /** Technical side of `problem` if it is a fault of the app and no silent service; then it can be reported. */
+  fault = $state('');
+  #planError: { key: string; message: string; detail?: string } | null = null;
   #missing = 0;
   /** Last level whose images were complete; lies under the new one until that one is. */
   #under: Lattice | null = null;
@@ -192,7 +198,7 @@ export class MapSession {
     planner.onmessage = ({ data }: MessageEvent<PlanMessage<PlanImages>>) => this.#plan(data);
     live.onerror = planner.onerror = (event) => {
       console.warn('Worker ausgefallen', event.message);
-      this.#previewError = 'Die Berechnung ließ sich nicht starten.';
+      this.#dead = event.message || 'worker failed';
     };
   }
 
@@ -200,6 +206,7 @@ export class MapSession {
     this.#live?.terminate();
     this.#planner?.terminate();
     this.#live = this.#planner = null;
+    this.#dead = '';
     for (const answer of this.#questions.values()) answer(null);
     this.#questions.clear();
   }
@@ -212,7 +219,7 @@ export class MapSession {
     this.#job = this.#previous = null;
     this.settled = null;
     this.#planError = null;
-    this.#previewError = '';
+    this.#previewError = this.#previewDetail = '';
     this.blockTimes = [];
     this.start();
   }
@@ -221,7 +228,7 @@ export class MapSession {
   retry(): void {
     this.#asked = '';
     this.#planError = null;
-    this.#previewError = '';
+    this.#previewError = this.#previewDetail = '';
   }
 
   /** Other plan size; afterwards `resize` with the new frame. The blocks stay, they do not depend on it. */
@@ -276,7 +283,7 @@ export class MapSession {
     if (asked === this.#asked) return;
     this.#asked = asked;
     this.#missing = 1;
-    this.#previewError = '';
+    this.#previewError = this.#previewDetail = '';
     const { home, hillDensity, riverDensity } = this.#options;
     this.#send({ type: 'show', view: { lattice, ...range, home, hillDensity, riverDensity, version: this.#version } });
   }
@@ -301,6 +308,7 @@ export class MapSession {
     if (message.lattice !== this.camera.lattice.id) return;
     this.#missing = message.missing;
     this.#previewError = message.error ? serviceProblem(message.tiles, message.error) : '';
+    this.#previewDetail = message.error && message.tiles.failed === 0 ? message.error : '';
   }
 
   /** Request the finished plan as soon as the map stands still and the preview for it is there. */
@@ -324,7 +332,8 @@ export class MapSession {
   #plan(message: PlanMessage<PlanImages>): void {
     if (message.type === 'error') {
       if (this.#job?.id !== message.id) return;
-      this.#planError = { key: this.#job.key, message: message.message };
+      const { message: text, detail } = message;
+      this.#planError = { key: this.#job.key, message: text, ...(detail !== undefined && { detail }) };
       this.#job = null;
       return;
     }
@@ -348,9 +357,11 @@ export class MapSession {
 
   #report(): void {
     const key = this.#key();
-    const problem = this.#planError?.message ?? this.#previewError;
+    const problem = this.#dead ? 'Die Berechnung ließ sich nicht starten.' : (this.#planError?.message ?? this.#previewError);
     const ready = this.settled?.key === key;
     this.problem = ready ? '' : problem;
+    const detail = this.#dead || (this.#planError ? (this.#planError.detail ?? '') : this.#previewDetail);
+    this.fault = ready ? '' : detail;
     this.status = this.camera.moving ? 'moving' : ready ? 'ready' : problem ? 'error' : this.#job ? 'computing' : 'loading';
   }
 
