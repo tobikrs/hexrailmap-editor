@@ -143,7 +143,7 @@ test('a drawn plan is kept, the bar points this out', async () => {
   await fileMenu(page, 'Frühere Pläne');
   await page.getByRole('dialog').getByText('32 × 24').first().waitFor();
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('dialog').waitFor({ state: 'detached' });
 });
 
 test('other size: centre and scale stay, frame and plan fit together', async () => {
