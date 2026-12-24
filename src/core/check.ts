@@ -83,11 +83,16 @@ function checkNumbers(plan: Plan, kind: PlaceKind, error: Report, warn: Report):
   const all = numbersFor(plan, kind);
   const missing = all.filter((n) => !owners.has(n));
   if (missing.length === 0) return;
-  const list = missing.map((n) => numberLabel(dice, kind, n)).join(', ');
   if (kind === 'town') {
-    const count = missing.length === 1 ? '1 Nummer fehlt' : `${missing.length} Nummern fehlen`;
-    error(missing.length === all.length ? 'Keine der 36 Nummern ist vergeben.' : `${count}: ${list}.`);
+    // Free numbers do not stop a game, only a plan without any number does.
+    if (missing.length === all.length) error(`Keine der ${all.length} Nummern ist vergeben.`);
+    else if (missing.length === 1) {
+      warn(`1 von ${all.length} Nummern ist frei. Wer sie würfelt, nimmt die nächste vergebene.`);
+    } else {
+      warn(`${missing.length} von ${all.length} Nummern sind frei. Wer eine davon würfelt, nimmt die nächste vergebene.`);
+    }
   } else {
+    const list = missing.map((n) => numberLabel(dice, kind, n)).join(', ');
     warn(`${missing.length === 1 ? 'Ein Sonderziel fehlt' : 'Sonderziele fehlen'}: ${list}.`);
   }
 }
