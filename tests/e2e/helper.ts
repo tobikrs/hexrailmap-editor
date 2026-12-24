@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 
 /** Another browser of the same family via `CHROMIUM_PATH`, for example on GitHub. */
 const CHROMIUM = process.env['CHROMIUM_PATH'] ?? '/usr/bin/chromium';
+/** How long to wait for an element, in milliseconds. `E2E_SLOWDOWN` stretches it on slow machines. */
+export const PATIENCE = 6_000 * Number(process.env['E2E_SLOWDOWN'] ?? 1);
 /**
  * WebGL ohne Grafikkarte (SwiftShader), nötig für MapLibre. Die Seite selbst rastert die CPU
  * direkt; über SwiftShader dauert die große SVG-Karte ein Vielfaches.
@@ -52,8 +54,8 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
-    // Fehlende Elemente schnell melden, nicht erst am Testende. Slower machines need more patience.
-    page.setDefaultTimeout(Number(process.env['E2E_TIMEOUT'] ?? 6_000));
+    // Fehlende Elemente schnell melden, nicht erst am Testende.
+    page.setDefaultTimeout(PATIENCE);
     // Das erste Laden übersetzt die ganze App; auf einem ausgelasteten Rechner dauert das länger.
     page.setDefaultNavigationTimeout(30_000);
     const errors: string[] = [];
