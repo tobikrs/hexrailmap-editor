@@ -20,10 +20,11 @@
   } from '../core/plan.ts';
   import { numberLabel, placeLabel, townNumbers, writeNumber } from '../core/dice.ts';
   import CheckPanel from './CheckPanel.svelte';
+  import DiceRow from './DiceRow.svelte';
   import type { Editor } from './editor.svelte.ts';
   import Icon from './Icon.svelte';
 
-  let { editor, findings }: { editor: Editor; findings: Finding[] } = $props();
+  let { editor, findings, ondice }: { editor: Editor; findings: Finding[]; ondice: () => void } = $props();
 
   let nameInput = $state<HTMLInputElement>();
   const place = $derived(editor.selectedPlace);
@@ -300,8 +301,10 @@
           </details>
         {/if}
       </div>
-      {#if towns.length + specials.length > 1}
-        <footer>
+      <!-- Always there: drawn plans are played with dice too. -->
+      <footer>
+        <DiceRow {dice} onchange={ondice} />
+        {#if towns.length + specials.length > 1}
           <button
             type="button"
             title="Vergibt {writeNumber(dice, townNumbers(dice)[0]!)}–{writeNumber(dice, townNumbers(dice).at(-1)!)} neu: Orte einer Gegend teilen {dice.length === 2
@@ -309,8 +312,8 @@
               : 'die ersten zwei Ziffern'}. Jeder Ort behält die Anzahl seiner Nummern."
             onclick={() => editor.run(renumberPlaces())}>Neu nummerieren</button
           >
-        </footer>
-      {/if}
+        {/if}
+      </footer>
     </section>
   {:else if editor.panel === 'check'}
     <section class="open">
@@ -367,10 +370,13 @@
     padding: var(--s2) var(--s2) var(--s1) var(--s4);
   }
   footer {
-    padding: var(--s2) var(--s4);
+    display: grid;
+    flex: none;
+    gap: var(--s2);
+    padding: var(--s2) var(--s4) var(--s3);
     border-top: 1px solid var(--line);
   }
-  footer button,
+  footer > button,
   .form > button {
     width: 100%;
   }

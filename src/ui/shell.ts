@@ -38,6 +38,8 @@ export interface Shell {
   /** Öffnet den Kartenmodus: den Weg zu einem Plan aus echter Landschaft. */
   openMap(start?: MapStart): void;
   openFile(): void;
+  /** Opens the dice panel for the open plan. */
+  openDice(): void;
   zoomBy(factor: number): void;
   fit(): void;
 }

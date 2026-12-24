@@ -263,7 +263,7 @@
     </div>
 
     <div class="props {aside}" style:--rail="{aside === 'left' ? leftRail : rightRail}px" bind:clientWidth={panelWidth}>
-      <Inspector {editor} findings={shell.findings} />
+      <Inspector {editor} findings={shell.findings} ondice={() => shell.openDice()} />
     </div>
   {/if}
   <Notice {shell} />

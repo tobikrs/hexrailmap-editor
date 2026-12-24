@@ -2,10 +2,13 @@
   import type { Format } from '../core/formats.ts';
   import { onMount } from 'svelte';
   import { checkPlan } from '../core/check.ts';
+  import { changeDice, type DiceMode } from '../core/commands.ts';
+  import { diceName, type Dice } from '../core/dice.ts';
   import { FILE_EXTENSION, fileName, parsePlan, PlanFileError, serializePlan } from '../core/file.ts';
   import { parseField } from '../core/hex.ts';
-  import { describeField, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
+  import { describeField, diceOf, placeAt, TERRAIN_NAMES, terrainOf } from '../core/plan.ts';
   import { surfaceAt } from '../core/rim.ts';
+  import DiceDialog from './DiceDialog.svelte';
   import { Editor } from './editor.svelte.ts';
   import EarlierDialog from './EarlierDialog.svelte';
   import ExampleDialog from './ExampleDialog.svelte';
@@ -23,7 +26,7 @@
   const editor = new Editor();
   let canvas = $state<ReturnType<typeof MapCanvas>>();
   let fileInput: HTMLInputElement;
-  let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'print' | 'help' | null>(null);
+  let dialog = $state<'new' | 'earlier' | 'example' | 'map' | 'print' | 'help' | 'dice' | null>(null);
   /** Womit der Kartenmodus beim Öffnen beginnt. */
   let mapStart = $state.raw<MapStart>({});
   let hoverField = $state<string | null>(null);
@@ -172,6 +175,12 @@
   function openPrint(): void {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     dialog = 'print';
+  }
+
+  function applyDice(dice: Dice, mode: DiceMode): void {
+    if (editor.run(changeDice(dice, mode))) {
+      editor.notify(`Jetzt mit ${diceName(dice)}. Zurück mit Strg + Z.`);
+    }
   }
 
   async function open(file: File | undefined): Promise<void> {
@@ -344,6 +353,8 @@
     showExamples: () => (dialog = 'example'),
     openMap,
     openFile: () => fileInput.click(),
+    // No blur here: the focus returns to „Ändern“ when the panel closes.
+    openDice: () => (dialog = 'dice'),
     zoomBy: (factor) => canvas?.zoomBy(factor),
     fit: () => canvas?.fit(),
   };
@@ -406,6 +417,15 @@
   <MapMode {editor} start={mapStart} onclose={() => (dialog = null)} />
 {:else if dialog === 'print'}
   <PrintDialog {editor} onclose={() => (dialog = null)} />
+{:else if dialog === 'dice'}
+  <DiceDialog
+    dice={diceOf(editor.plan)}
+    cols={editor.plan.cols}
+    rows={editor.plan.rows}
+    plan={editor.plan}
+    onapply={applyDice}
+    onclose={() => (dialog = null)}
+  />
 {:else if dialog === 'help'}
   <HelpDialog onclose={() => (dialog = null)} />
 {/if}
