@@ -2,8 +2,9 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { mapMode, startMapApp, unexpected, type MapApp } from './kartenmodus-helfer.ts';
 import { fileMenu, savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { mode, shown, ready, moved, open, closed } = mapMode(() => app);
@@ -34,7 +35,7 @@ const locked = (name: string) => button(name).getAttribute('aria-disabled');
 /** How many town numbers the label says, once the plan is finished. */
 async function givenOf(most: number): Promise<number> {
   await ready();
-  await expect.poll(label, { timeout: 30_000 }).toMatch(new RegExp(`^\\d+ von ${most}$`));
+  await expect.poll(label, { timeout: patient(30_000) }).toMatch(new RegExp(`^\\d+ von ${most}$`));
   return Number((await label()).split(' ')[0]);
 }
 
@@ -135,7 +136,7 @@ test('the dice are a setting of the map mode and the slider stays at its stop', 
   await open();
   await slider().fill('30');
   expect(await label()).toMatch(/^(höchstens 30|\d+ von 64)$/);
-  await expect.poll(label, { timeout: 30_000 }).toBe('30 von 64');
+  await expect.poll(label, { timeout: patient(30_000) }).toBe('30 von 64');
   await openDice();
   await button('Ein W8 weniger').click();
   await button('Ein W6 mehr').click();
@@ -143,7 +144,7 @@ test('the dice are a setting of the map mode and the slider stays at its stop', 
   await gone();
   expect(await slider().inputValue()).toBe('30');
   expect(await slider().getAttribute('max')).toBe('48');
-  await expect.poll(label, { timeout: 30_000 }).toBe('30 von 48');
+  await expect.poll(label, { timeout: patient(30_000) }).toBe('30 von 48');
   await page.getByRole('button', { name: 'Ausschnitt übernehmen' }).click();
   await closed();
   const changed = await savedPlan(page);
