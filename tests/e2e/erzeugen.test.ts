@@ -3,8 +3,9 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { inGame } from '../../src/core/plan.ts';
 import { mapMode, startMapApp, type MapApp } from './kartenmodus-helfer.ts';
 import { savedPlan } from './map.ts';
+import { patient } from './helper.ts';
 
-vi.setConfig({ testTimeout: 90_000 });
+vi.setConfig({ testTimeout: patient(90_000) });
 
 let app: MapApp;
 const { mode, shown, ready, moved, closed } = mapMode(() => app);
