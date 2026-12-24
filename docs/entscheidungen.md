@@ -275,3 +275,24 @@ Umsetzung am 24.12.2026, nach Abnahme des gemeinsamen Einstiegs. Ältere Einträ
 
 - **Der Generator in `geo/generate/` behält sein Verhalten,** auch wo der Kartenmodus andere Vorgaben mitgibt. Skripte und Tests nutzen ihn weiter.
 - **Die echte Karte hinter dem Plan** nimmt selbst keine Eingaben mehr an; sie folgt dem Ausschnitt des Editors.
+
+## Druckformate, Hochformat und Übersichtskarte
+
+Umsetzung am 24.12.2026 nach freigegebenem Plan.
+
+- **Das Feld bleibt 12 mm, das Papier bestimmt die Feldzahl:** A3 32 × 24 und 22 × 34, A2 46 × 34 und 31 × 51, A1 66 × 51 und 46 × 75. Die Plandatei speichert kein Format.
+- **15 mm Rand bei A2 und A1** als Einzelbogen, 10 mm beim Selbstdrucken.
+- **Vorschlag statt Automatik** für das Hochformat. **Ein fertiger Plan wird nicht gedreht.**
+- **Übersichtskarte nur im Kartenmodus,** nur zur Anzeige.
+
+### Selbst entschieden
+
+- **Beim Annehmen des Vorschlags wird der Zoom neu eingepasst,** beim Wechsel über die Knöpfe bleiben Mitte und Zoomstufe.
+- **„Deutlich höher als breit“ heißt Höhe zu Breite ab 1,25,** für das Querformat bis 0,8. Bei eigener Größe gibt es keinen Vorschlag.
+- **Der Vorschlag verschwindet,** sobald der gesuchte Ort den Rahmen verlassen hat.
+- **Ein Satz unter der Auswahl** nennt Feldzahl und Blätter, auch bei „Eigene“. Er ersetzt „füllt ein A3-Blatt“.
+- **Die Übersichtskarte zeigt rund 2.500 km Breite,** mindestens aber das Dreifache des Rahmens, aus `countries-110m`.
+- **Sie beginnt unter 800 Pixel Fensterhöhe zugeklappt.**
+- **Die Klebekante zwischen Blättern untereinander steht hochkant** im linken Blattrand, weil dort kein Platz für eine waagerechte Zeile ist.
+- **Die Befehlssuche kennt „Neuer Plan A2 hoch“ und so weiter,** zeigt diese Einträge aber nur beim Suchen.
+- **Das Beispiel Deutschland** hat 31 km je Feld, damit das ganze Land im Rahmen liegt.

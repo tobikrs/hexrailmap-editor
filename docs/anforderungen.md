@@ -8,7 +8,7 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 - Felder bekommen die verschiedenen Flächentypen (Gelände): Flachland, Hügel, Meer, See.
 - Flüsse lassen sich auf den **Kanten** zwischen Feldern einziehen.
 - Felder mit der Spitze nach oben, Kartenstil geradlinig wie der Original-Spielplan.
-- Spielpläne im Quer- und im Hochformat, beide füllen ein A3-Blatt (Hochformat geplant).
+- Spielpläne im Quer- und im Hochformat für A3, A2 und A1, dazu eigene Größen. Ein Feld ist immer 12 mm breit.
 - Orte tragen die Würfelnummern 11–66, große Städte zwei oder drei davon; dazu Sonderziele S1–S6 und Fähren.
 - Weitere Städte lassen sich als rote Punkte mit Namen zeigen. Sie spielen nicht mit; beim Generieren sind sie abwählbar.
 - Die angeschnittenen Felder am Kartenrand zeigen blasses Gelände bis zum Rahmen und gehören nicht zum Spiel.
@@ -32,7 +32,7 @@ Festgehalten aus der ursprünglichen Ideenbeschreibung (Dezember 2026), ergänzt
 
 Ganz wesentlich: Das Editierte muss sich exportieren und gut ausdrucken lassen.
 
-- Druck auf DIN A3.
+- Druck auf DIN A3, größere Pläne als ein Bogen A2 oder A1.
 - Alternativ Druck auf mehrere DIN-A4-Seiten, die man zusammenklebt.
 - Felder messen gedruckt 12 mm von Kante zu Kante.
 - Auf Wunsch ein Beiblatt mit Ortsliste nach Würfelnummern, Legende und Baukosten.

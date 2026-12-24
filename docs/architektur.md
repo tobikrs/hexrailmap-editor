@@ -46,6 +46,10 @@ Schnittstellen, Regeln und bekannte Schwächen des Map-Editors. Warum etwas so i
 - **Fehler:** fehlende oder doppelte Nummern, Ort im Wasser, unerreichbarer Ort, Fähre ohne Wasserverbindung.
 - **Warnungen:** Ort ohne Nummer oder Namen, fehlende Sonderziele, Orte direkt nebeneinander, doppelte Fähre.
 
+### Formate (`core/formats.ts`)
+
+`FORMATS` nennt je Format Papier, Ausrichtung, Spalten, Zeilen und Rand; das erste ist die Vorgabe. `formatOf(cols, rows)` ordnet eine Größe zu, `null` heißt „Eigene“. `turnedFor` liefert das gedrehte Format, wenn ein gesuchtes Gebiet nicht zum Rahmen passt. Die Plandatei speichert kein Format.
+
 ## Plandatei (`core/file.ts`)
 
 JSON mit Versionsnummer, Endung `.dampfross.json`. Gespeichert wird immer das neueste Format. `settings` kam ohne neue Nummer hinzu: Das Feld darf fehlen, ungültige Werte lehnt `parsePlan` ab.
@@ -64,7 +68,9 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 - **`scene.ts`**: `buildScene(plan, options)`. Der rote Ortsrand liegt unter Umrissen, Flüssen und Grenzen, die Nummern darüber. `borderPen` liefert Breite und Farbe der Grenze je Maßstab, auch für die Legende.
 - **`labels.ts`**: Maße der Ortszeichen (`RING`, `DOT_RADIUS`) und Lage der Namen.
 - **`sheet.ts`**: `buildCanvas` ergibt Karte und Streifen mit Titel, Quellen, Legende und Kontrollstrecke, `buildImage` dasselbe mit weißem Rand, `buildSupplement` das Beiblatt.
-- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten.
+- **`tiling.ts`**: `layoutPages` berechnet Blattzahl und Maßstab, `buildPages` die fertigen Seiten. Papiere sind A4 bis A1; `paperMargin` gibt 10 mm, bei A2 und A1 15 mm. `singleSheetBeyondA3` nennt das Papier, das der Druckdialog für größere Pläne zuerst anbietet.
+- **Streifen:** ab 330 mm Breite Titel, Legende und Kontrollstrecke nebeneinander, ab 230 mm Titel neben der Kontrollstrecke und die Legende darunter, sonst alles untereinander.
+- **`turned`** an einer Textform dreht sie um 90°; genutzt für die Klebekante zwischen Blättern untereinander.
 - **`block.ts`**: `blockShapes` und `riverShape` zeichnen für den Kartenmodus einen Block mit den Maßen aus `scene.ts`.
 - **`pdf.ts`**: `renderPdf` läuft auch in Node. `ui/export.ts` lädt Schriften und PDF-Bibliothek erst beim Export.
 - **Maße:** Feld 12,0 mm, verkleinert auf zwei A4-Blätter 11,3 mm. Die Kontrollstrecke misst immer 100 mm. `tests/unit/print.test.ts` misst nach.
@@ -73,6 +79,7 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 
 - **`load.ts`** lädt, was der Generator braucht. Die Adresse der Vektorkacheln enthält einen Datumsstand, deshalb immer über das TileJSON holen.
 - **`mercator.ts`** rechnet zwischen Welt und Planmillimetern. `nominalKm` rechnet die Feldbreite auf 50° Breite um; Regeln je Maßstab richten sich danach und ändern sich beim Verschieben nicht.
+- **`overview.ts`** macht aus den Bögen der Länderflächen (`countries-110m`) einen SVG-Pfad, an der Datumsgrenze getrennt, und rechnet Fenster und Rahmen der Übersichtskarte.
 - **`large-rivers.json`** ist die Flussliste nach Rang aus Natural Earth, gepackt 210 KB. Sie wird erst ab 9 km je Feld geladen und entsteht mit `node scripts/flussliste.ts <Ordner>`.
 - **`names.ts`** wählt deutsche oder lateinische Namen, **`sources.ts`** die Quellenangaben, **`search.ts`** fragt Photon.
 
@@ -94,6 +101,7 @@ Dieselbe Umwandlung gilt für die Sicherung im Browser und „Frühere Pläne“
 - **Hügel** (`hills.ts`): `HillMap` rechnet auf einem beliebig großen Raster, `hillsOnBoard` wendet sie auf den Plan an.
 - **Flüsse** (`rivers.ts`, `corners.ts`): ab 9 km je Feld aus der Liste nach Rang, darunter aus den Kacheln.
 - **Ausland:** Der Generator rechnet intern mit Auslandsfeldern (`Ground`), `withAbroadAsBorders` macht daraus Grenzen. Zu welchem Land ein Feld gehört, steht in `Country.fields`; `countriesIn(lands, frame)` füllt das nach derselben Regel wie die Vorschau, siehe „Land je Feld“ unter [Live-Rechnung](#live-rechnung-srcgeolive).
+- **Sonderziele ohne Heimatland** (`chooseSpecials`) sind Orte außerhalb des Plans, höchstens eine längere Planseite weit.
 - **Sonderziele mit Heimatland** (`countries.ts`, `places.ts`): `borderFields` sammelt die Grenzfelder je Nachbarland, `mainCities` die wichtigste Stadt, `neighbourSpecials` wählt aus.
 
 ## Live-Rechnung (`src/geo/live/`)
@@ -178,7 +186,8 @@ Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAU
 | --- | --- |
 | `MapMode.svelte` | Oberfläche, Gesten, Tastatur, Suche, Übernehmen, Quellenangaben, Messwerte |
 | `MapSettings.svelte` | Spalte links: Größe, Regler, Ortsnummern, Heimatland, Sonderziele, Hinweise |
-| `SizeChoice.svelte` | Spalten und Zeilen, auch für „Neuer Plan“; „füllt ein A3-Blatt“ sagt `fillsSheet` (`render/tiling.ts`) |
+| `SizeChoice.svelte` | Format oder eigene Spalten und Zeilen mit Satz zu Feldzahl und Blättern (`sheetCount`), auch für „Neuer Plan“ |
+| `Overview.svelte` | Übersichtskarte unter der Spalte, unter 15 km je Feld; Geometrie in `geo/overview.ts` |
 | `map-camera.ts` | `MapCamera`: Schieben, Schwung, Zoom in Stufen, Einrücken auf ganze Felder, Umrechnung zwischen Bildschirm, Gitter und Plan. Ohne Browser, die Zeit kommt von außen |
 | `wheel.ts` | Mausrad, Wischen und Spreizen unterscheiden, auch für die Zeichenfläche des Editors |
 | `map-session.svelte.ts` | `MapSession` verbindet Kamera, beide Worker und Zeichenfläche und bestellt den Plan, wenn die Karte ruht |
@@ -186,6 +195,8 @@ Größe und Einstellungen kommen aus dem offenen Plan, sonst 32 × 24 und `DEFAU
 | `plan-worker.ts` | Zeichnet den fertigen Plan ohne Ortsnummern, einmal mit und einmal ohne Kartenrand |
 | `map-measure.ts` | Bildrate und Zeit je Block, Messlauf über Hamburg, Schweiz und Tirol |
 | `hand-work.ts` | Erkennt, ob am Plan von Hand gearbeitet wurde |
+
+**Formatvorschlag.** Nach einer Suche bietet die Spalte das gedrehte Format an, solange der Ort im Rahmen liegt. Annehmen setzt die Größe und fliegt den Treffer neu an.
 
 **Einstellungen ändern.** Regler warten 0,15 s, dann verfallen die Blöcke (`BlockLayers.expire`): Das alte Bild bleibt stehen, bis das neue gerechnet ist. Eine neue Größe behält Mitte und Zoomstufe.
 
@@ -246,6 +257,7 @@ Einzelner Test: `npm run test -- tests/unit/app.test.ts` bzw. `npm run test:e2e 
 ### Druck
 
 - Ein Probedruck auf Papier steht aus.
+- Die Blattzahl unter der Größenauswahl rechnet mit der Legende eines leeren Plans. Bei eigenen Größen nahe einer Blattgrenze kann ein voller Plan ein Blatt mehr brauchen.
 - Die Schrift kennt Latein, Griechisch und Kyrillisch. Anderes erscheint im PDF als Kästchen.
 - Schnittkanten können durch Ortsnamen laufen.
 - PNG-Dateien enthalten keine Angabe zur Druckgröße. Zum Drucken ist das PDF gedacht.

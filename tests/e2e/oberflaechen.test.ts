@@ -8,6 +8,8 @@ import { TERRAIN_KEYS, TOOLS } from '../../src/ui/tools.ts';
 import { firstVisit, startApp, type App } from './helper.ts';
 import { clickField, FIXTURE, fileMenu, savedPlan, showPlaces, toScreen } from './map.ts';
 
+/** A landscape example of the default size, and the portrait one. */
+const COAST = new URL('../../beispiele/nordseekueste.dampfross.json', import.meta.url).pathname;
 const GERMANY = new URL('../../beispiele/deutschland.dampfross.json', import.meta.url).pathname;
 const SIZE = boardSize(DEFAULT_COLS, DEFAULT_ROWS);
 
@@ -137,7 +139,7 @@ test('Stichworte wählen Werkzeuge, zeigen Orte und suchen auf der echten Karte'
 test('Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der Auswahl aus', async () => {
   const { page } = app;
   await page.goto(app.url);
-  await page.getByTestId('datei').setInputFiles(GERMANY);
+  await page.getByTestId('datei').setInputFiles(COAST);
   await page.getByRole('slider', { name: 'Echte Karte' }).waitFor();
   await page.keyboard.press('b');
   const board = async () => {
@@ -158,7 +160,7 @@ test('Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der A
 
   await page.keyboard.press('v');
   const panel = page.getByRole('complementary', { name: 'Eigenschaften' });
-  const plan = parsePlan(await readFile(GERMANY, 'utf8'));
+  const plan = parsePlan(await readFile(COAST, 'utf8'));
   const places = [...plan.places].sort((a, b) => parseField(a.field).col - parseField(b.field).col);
   for (const place of [places[0]!, places.at(-1)!]) {
     const { col, row } = parseField(place.field);
@@ -169,5 +171,23 @@ test('Karte ist groß, nichts liegt auf den Feldern, Eigenschaften weichen der A
     expect(x < box.x || x > box.x + box.width).toBe(true);
     expect(await board()).toEqual(before);
     await page.keyboard.press('Escape');
+  }
+});
+
+test('a portrait plan fits the window with nothing lying on its fields', async () => {
+  const { page } = app;
+  await page.goto(app.url);
+  await page.getByTestId('datei').setInputFiles(GERMANY);
+  await page.getByRole('slider', { name: 'Echte Karte' }).waitFor();
+  await page.keyboard.press('b');
+  const size = boardSize(22, 34);
+  const [from, to] = await Promise.all([toScreen(page, { x: 0, y: 0 }), toScreen(page, { x: size.width, y: size.height })]);
+  expect(parseInt(await page.locator('output').innerText())).toBeGreaterThanOrEqual(60);
+  expect(from.y).toBeGreaterThanOrEqual(0);
+  expect(to.y).toBeLessThanOrEqual(900);
+  for (const card of await page.locator('.lotse .card, .lotse .composer').all()) {
+    const box = (await card.boundingBox())!;
+    const apart = box.x + box.width <= from.x || box.x >= to.x || box.y + box.height <= from.y || box.y >= to.y;
+    expect([await card.innerText(), apart]).toEqual([expect.any(String), true]);
   }
 });

@@ -24,7 +24,7 @@ const output = `${root}beispiele/`;
 
 const region = (id: string): Region => REGIONS.find((r) => r.id === id)!;
 const examples: (Region & { home?: string })[] = [
-  { id: 'deutschland', title: 'Deutschland', lat: 51.2, lon: 10.3, metersPerField: 38_000, cols: 32, rows: 24, home: 'Deutschland' },
+  { id: 'deutschland', title: 'Deutschland', lat: 51.2, lon: 10.3, metersPerField: 31_000, cols: 22, rows: 34, home: 'Deutschland' },
   { ...region('nordsee'), id: 'nordseekueste' },
   region('schweiz'),
 ];
