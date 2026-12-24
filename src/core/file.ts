@@ -14,7 +14,7 @@ import {
   MAX_ROWS,
   maxNumbers,
   MIN_SIZE,
-  numberLabel,
+  diceOf,
   numbersFor,
   TERRAINS,
   type Ferry,
@@ -26,15 +26,20 @@ import {
   type PlanSettings,
   type Terrain,
 } from './plan.ts';
+import { describeNumbers, isDefaultDice, isDice, numberLabel, type Dice } from './dice.ts';
 import { canCarryBorder, inRim } from './rim.ts';
 
 export const FILE_FORMAT = 'dampfross-plan';
 /**
  * 1: anderes Raster, wird abgelehnt. 2: Felder mit der Spitze nach oben, je Ort eine Nummer
  * (`number`). 3: je Ort eine Liste (`numbers`). 4: Grenzen als Kanten (`borders`); bis 3 war
- * Ausland ein Gelände.
+ * Ausland ein Gelände. 5: other dice than two six sided ones (`dice`).
  */
-export const FILE_VERSION = 4;
+export const FILE_VERSION = 5;
+/** Plans with two six sided dice are still written as this, so that older versions open them. */
+const PLAIN_VERSION = 4;
+/** Ab hier gibt es `dice`. */
+const DICE_VERSION = 5;
 /** Ab hier gibt es `borders` statt Auslandsfeldern. */
 const BORDERS_VERSION = 4;
 const OLDEST_VERSION = 2;
@@ -60,10 +65,11 @@ export function serializePlan(plan: Plan): string {
   );
   const head = {
     format: FILE_FORMAT,
-    version: FILE_VERSION,
+    version: plan.dice && !isDefaultDice(plan.dice) ? FILE_VERSION : PLAIN_VERSION,
     title: plan.title,
     cols: plan.cols,
     rows: plan.rows,
+    ...(plan.dice && !isDefaultDice(plan.dice) && { dice: plan.dice }),
     ...(plan.geo && { geo: plan.geo }),
     ...(plan.sources && { sources: plan.sources }),
     ...(plan.settings && { settings: plan.settings }),
@@ -135,7 +141,8 @@ export function parsePlan(text: string): Plan {
     return fieldKey(col, row);
   };
 
-  const places = readPlaces(list(data, 'places', 'Orte'), field, version);
+  const dice = version < DICE_VERSION ? {} : readDice(data['dice']);
+  const places = readPlaces(list(data, 'places', 'Orte'), field, version, diceOf(dice));
   const base: Plan = {
     title: optionalText(data['title'], 'Der Titel'),
     cols,
@@ -165,9 +172,10 @@ export function parsePlan(text: string): Plan {
         path: list(f, 'path', what).map((p) => field(p, what)),
       };
     }),
+    ...dice,
     ...readGeo(data['geo']),
     ...readSources(data['sources']),
-    ...readSettings(data['settings']),
+    ...readSettings(data['settings'], diceOf(dice)),
   };
   const plan = version < BORDERS_VERSION ? withAbroadAsBorders(base, ground, rim) : base;
   const rivers = list(data, 'rivers', 'Flüsse').map((r) => readRiver(r, plan));
@@ -230,6 +238,7 @@ function readPlaces(
   items: unknown[],
   field: (v: unknown, what: string) => FieldKey,
   version: number,
+  dice: Dice,
 ): Place[] {
   const fields = new Set<FieldKey>();
   const owners = new Map<string, string>();
@@ -239,9 +248,9 @@ function readPlaces(
     const what = `Ort ${i + 1}${name && ` („${name}“)`}`;
     const kind = p['kind'];
     if (kind !== 'town' && kind !== 'special' && kind !== 'dot') fail(`${what} hat eine unbekannte Art.`);
-    const numbers = readNumbers(p, kind, what, version);
+    const numbers = readNumbers(p, kind, what, version, dice);
     for (const number of numbers) {
-      const label = numberLabel(kind, number);
+      const label = numberLabel(dice, kind, number);
       const other = owners.get(label);
       if (other === what) fail(`${what} hat die Nummer ${label} doppelt.`);
       if (other) fail(`Die Nummer ${label} ist doppelt vergeben: ${other} und ${what}.`);
@@ -254,17 +263,17 @@ function readPlaces(
   });
 }
 
-function readNumbers(place: Json, kind: PlaceKind, what: string, version: number): number[] {
+function readNumbers(place: Json, kind: PlaceKind, what: string, version: number, dice: Dice): number[] {
   // Format 2 kannte nur eine Nummer je Ort, `null` hieß ohne Nummer.
   const single = place['number'] ?? null;
   const value = version === 2 ? (single === null ? [] : [single]) : place['numbers'];
   if (!Array.isArray(value)) fail(`${what}: Der Eintrag „numbers“ muss eine Liste sein.`);
   if (kind === 'dot' && value.length) fail(`${what} ist ein Stadtpunkt und darf keine Nummer haben.`);
   const numbers = value.map((number: unknown): number => {
-    if (typeof number === 'number' && numbersFor(kind).includes(number)) return number;
+    if (typeof number === 'number' && numbersFor({ dice }, kind).includes(number)) return number;
     return fail(
       `${what} hat die ungültige Nummer ${JSON.stringify(number)}. Erlaubt sind ${
-        kind === 'special' ? '1 bis 6' : '11 bis 66 mit den Ziffern 1 bis 6'
+        kind === 'special' ? '1 bis 6' : describeNumbers(dice)
       }.`,
     );
   });
@@ -320,8 +329,19 @@ function readSources(value: unknown): { sources?: string[] } {
   return { sources: value };
 }
 
+/** Without the entry, and with two six sided dice, the plan carries none. */
+function readDice(value: unknown): { dice?: Dice } {
+  if (value === undefined) return {};
+  if (!isDice(value)) {
+    fail(
+      'Die Würfel der Datei sind ungültig. Möglich sind zwei oder drei Würfel mit 4, 6, 8 oder 10 Seiten, kleinster zuerst; bei dreien steht für den ersten eine 2.',
+    );
+  }
+  return isDefaultDice(value) ? {} : { dice: value };
+}
+
 /** Fehlt der Eintrag, war der Plan gezeichnet oder ist älter; er lässt sich trotzdem öffnen. */
-function readSettings(value: unknown): { settings?: PlanSettings } {
+function readSettings(value: unknown, dice: Dice): { settings?: PlanSettings } {
   if (value === undefined) return {};
   if (isObject(value)) {
     const { hillDensity, riverDensity, numbers, dots, home, neighbours } = value;
@@ -332,7 +352,7 @@ function readSettings(value: unknown): { settings?: PlanSettings } {
       typeof numbers === 'number' &&
       Number.isInteger(numbers) &&
       numbers >= 0 &&
-      numbers <= numbersFor('town').length &&
+      numbers <= numbersFor({ dice }, 'town').length &&
       typeof dots === 'boolean' &&
       (home === null || (Array.isArray(home) && home.every((id) => typeof id === 'string'))) &&
       (neighbours === 'cities' || neighbours === 'countries')

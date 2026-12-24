@@ -1,7 +1,7 @@
 import { HEX_MM } from '../core/hex.ts';
 import {
   fieldName,
-  numberLabel,
+  diceOf,
   numberOwners,
   numbersFor,
   planSize,
@@ -11,6 +11,7 @@ import {
   type Plan,
   type Terrain,
 } from '../core/plan.ts';
+import { numberLabel, townNumbers } from '../core/dice.ts';
 import { BUILD_COSTS, FERRY_PURCHASE, FERRY_USE } from '../core/rules.ts';
 import { borderPen, buildScene, hexagon, placeSymbol, ship, townDot } from './scene.ts';
 import { line, rect, textWidth, type FontName, type Shape, type Sheet } from './shapes.ts';
@@ -225,7 +226,7 @@ function legendItems(plan: Plan, style: MapStyle): LegendItem[] {
       name: 'Ort',
       detail: `Bauen ${costs.place}`,
       costOnly: true,
-      symbol: scaled(placeSymbol({ kind: 'town', numbers: [11] }, { x: 0, y: 0 }, style)),
+      symbol: scaled(placeSymbol({ kind: 'town', numbers: townNumbers(diceOf(plan)).slice(0, 1) }, { x: 0, y: 0 }, style, diceOf(plan))),
     },
   ];
   if (plan.places.some((p) => p.kind === 'special')) {
@@ -362,7 +363,7 @@ export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {
 
   /** Eine Zeile der Ortsliste: Nummer, Name, Feld. Lange Namen werden kleiner gesetzt. */
   const entry = (x: number, baseline: number, kind: PlaceKind, number: number, place?: Place) => {
-    text(x + 9, baseline, numberLabel(kind, number), ENTRY_SIZE, 'bold', 'end');
+    text(x + 9, baseline, numberLabel(diceOf(plan), kind, number), ENTRY_SIZE, 'bold', 'end');
     if (!place) {
       text(x + 12, baseline, 'nicht vergeben', 3, 'italic');
       return;
@@ -384,7 +385,7 @@ export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {
   // Links die Zehner 1 bis 3, rechts 4 bis 6, zwischen den Gegenden etwas Luft.
   const top = y;
   const groupHeight = 6 * ENTRY_ROW + 2.5;
-  numbersFor('town').forEach((number, i) => {
+  numbersFor(plan, 'town').forEach((number, i) => {
     const column = Math.floor(i / 18);
     const inColumn = i % 18;
     const baseline = top + 4.6 + Math.floor(inColumn / 6) * groupHeight + (inColumn % 6) * ENTRY_ROW;
@@ -394,7 +395,7 @@ export function buildSupplement(plan: Plan, options: { inkSaving?: boolean } = {
 
   heading('Sonderziele');
   const specials = numberOwners(plan, 'special');
-  numbersFor('special').forEach((number, i) => {
+  numbersFor(plan, 'special').forEach((number, i) => {
     const x = PAGE_MARGIN + Math.floor(i / 3) * (COLUMN + COLUMN_GAP);
     entry(x, y + 4.6 + (i % 3) * ENTRY_ROW, 'special', number, specials.get(number));
   });

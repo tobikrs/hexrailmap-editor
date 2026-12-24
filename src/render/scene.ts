@@ -23,7 +23,7 @@ import {
   fieldName,
   inGame,
   isWater,
-  placeLabel,
+  diceOf,
   planSize,
   terrainAt,
   type Ferry,
@@ -41,6 +41,7 @@ import {
   visibleOutline,
 } from '../core/rim.ts';
 import { nominalKm, worldPerMmOf } from '../geo/mercator.ts';
+import { DEFAULT_DICE, placeLabel, type Dice } from '../core/dice.ts';
 import { DOT_RADIUS, overlap, placeLabels, RING, type PlacedLabel } from './labels.ts';
 import { chains, outline } from './outline.ts';
 import {
@@ -135,7 +136,7 @@ export function buildScene(plan: Plan, options: SceneOptions = {}): Shape[] {
   for (const place of plan.places) {
     const at = centerOf(place.field);
     shapes.push(
-      ...(inGame(place) ? placeNumbers(place, at, style, ringSides(place.field, reach)) : townDot(at, style)),
+      ...(inGame(place) ? placeNumbers(place, at, style, diceOf(plan), ringSides(place.field, reach)) : townDot(at, style)),
     );
   }
   shapes.push(...labels(names, style));
@@ -505,11 +506,11 @@ export const hexagon = ({ x, y }: Point, r: number): Path =>
   );
 
 /** Nummern als Zeilen: eine oder zwei nebeneinander, drei auf zwei Zeilen („11/“, „12/13“). */
-function numberLines(place: Pick<Place, 'kind' | 'numbers'>): string[] {
-  if (place.numbers.length < 3) return [placeLabel(place)];
+function numberLines(place: Pick<Place, 'kind' | 'numbers'>, dice: Dice): string[] {
+  if (place.numbers.length < 3) return [placeLabel(dice, place)];
   const first = { ...place, numbers: place.numbers.slice(0, 1) };
   const rest = { ...place, numbers: place.numbers.slice(1) };
-  return [`${placeLabel(first)}/`, placeLabel(rest)];
+  return [`${placeLabel(dice, first)}/`, placeLabel(dice, rest)];
 }
 
 /** Dicker roter Rand innen am ganzen Feld; Sonderziele sind ganz gefüllt. */
@@ -533,6 +534,7 @@ function placeNumbers(
   place: Pick<Place, 'kind' | 'numbers'>,
   field: Point,
   style: MapStyle,
+  dice: Dice,
   sides = EVEN_RING,
 ): Shape[] {
   const [upRight, right, downRight, downLeft, left, upLeft] = sides as [number, number, number, number, number, number];
@@ -543,7 +545,7 @@ function placeNumbers(
   const special = place.kind === 'special';
   const fill = special && style.specialFilled ? '#ffffff' : style.ink;
   if (place.numbers.length === 0) return [{ type: 'path', path: circle(at.x, at.y, 0.9), fill }];
-  const lines = numberLines(place);
+  const lines = numberLines(place, dice);
   // Mehrere Nummern füllen die Breite innerhalb des Rands bis auf einen schmalen Abstand.
   const room = left + right - 2 * RING.width - 0.8;
   const fitting = Math.min(...lines.map((text) => room / textWidth(text, 1, 'bold')));
@@ -560,7 +562,8 @@ export const placeSymbol = (
   place: Pick<Place, 'kind' | 'numbers'>,
   at: Point,
   style: MapStyle,
-): Shape[] => [...placeRing(place, at, style), ...placeNumbers(place, at, style)];
+  dice: Dice = DEFAULT_DICE,
+): Shape[] => [...placeRing(place, at, style), ...placeNumbers(place, at, style, dice)];
 
 /** Stadt, die nicht mitspielt: roter Punkt in der Feldmitte. */
 export const townDot = ({ x, y }: Point, style: MapStyle): Shape[] => [

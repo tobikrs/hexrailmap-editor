@@ -10,6 +10,7 @@ import {
   setBorders,
   setRivers,
 } from '../core/commands.ts';
+import { writeNumber } from '../core/dice.ts';
 import { isShore } from '../core/ferries.ts';
 import {
   distance,
@@ -37,6 +38,8 @@ import {
   allFields,
   canBuildOn,
   canCarryRiver,
+  diceOf,
+  numbersFor,
   placeAt,
   terrainAt,
   terrainOf,
@@ -249,6 +252,12 @@ function drawLine(editor: Editor, start: Point, remove: boolean, kind: LineKind)
   };
 }
 
+function allTaken(plan: Plan): string {
+  const [dice, numbers] = [diceOf(plan), numbersFor(plan, 'town')];
+  const [first, last] = [writeNumber(dice, numbers[0]!), writeNumber(dice, numbers.at(-1)!)];
+  return `Alle Nummern von ${first} bis ${last} sind vergeben. Der Ort bleibt ohne Nummer.`;
+}
+
 function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
   const existing = placeNear(editor.plan, point);
   if (existing) return dragPlace(editor, existing);
@@ -264,7 +273,7 @@ function setPlace(editor: Editor, point: Point, kind: PlaceKind): Drag {
   if (place.numbers.length === 0 && kind !== 'dot') {
     editor.notify(
       kind === 'town'
-        ? 'Alle Nummern von 11 bis 66 sind vergeben. Der Ort bleibt ohne Nummer.'
+        ? allTaken(editor.plan)
         : 'S1 bis S6 sind vergeben. Das Sonderziel bleibt ohne Nummer.',
     );
   }

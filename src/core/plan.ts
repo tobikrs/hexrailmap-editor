@@ -7,7 +7,8 @@ import {
   type Field,
   type FieldKey,
 } from './hex.ts';
-import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
+import { DEFAULT_DICE, townNumbers, type Dice } from './dice.ts';
+import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS } from './rules.ts';
 
 export const TERRAINS = ['land', 'hill', 'sea', 'lake'] as const;
 export type Terrain = (typeof TERRAINS)[number];
@@ -33,7 +34,7 @@ export interface Place {
   kind: PlaceKind;
   name: string;
   /**
-   * Aufsteigend, jede Nummer im Plan nur einmal je Art. Ort: bis zu drei aus 11–66, Sonderziel:
+   * Aufsteigend, jede Nummer im Plan nur einmal je Art. Ort: bis zu drei der Würfelnummern, Sonderziel:
    * höchstens eine aus 1–6 (S1–S6), Stadtpunkt: keine. Leer, wenn keine Nummer mehr frei war.
    */
   numbers: readonly number[];
@@ -96,6 +97,8 @@ export interface Plan {
   readonly places: readonly Place[];
   readonly harbours: readonly Harbour[];
   readonly ferries: readonly Ferry[];
+  /** Only set when the plan is not played with two six sided dice, see `diceOf`. */
+  readonly dice?: Dice;
   readonly geo?: GeoReference;
   /** Nur bei Plänen aus echter Landschaft, ältere haben keine. */
   readonly settings?: PlanSettings;
@@ -163,17 +166,12 @@ export function canCarryRiver(plan: Plan, edge: EdgeKey): boolean {
 export const placeAt = (plan: Plan, field: FieldKey): Place | undefined =>
   plan.places.find((p) => p.field === field);
 
-/** Eine Nummer, wie sie auf dem Plan steht: 11 oder S1. */
-export const numberLabel = (kind: PlaceKind, number: number): string =>
-  kind === 'special' ? `S${number}` : `${number}`;
+/** The dice this plan is played with. */
+export const diceOf = (plan: Pick<Plan, 'dice'>): Dice => plan.dice ?? DEFAULT_DICE;
 
-/** Alle Nummern eines Ortes, z. B. „25/26“. Leer, wenn er keine hat. */
-export const placeLabel = (place: Pick<Place, 'kind' | 'numbers'>): string =>
-  place.numbers.map((n) => numberLabel(place.kind, n)).join('/');
-
-/** Alle Nummern, die es für diese Art gibt. */
-export const numbersFor = (kind: PlaceKind): readonly number[] =>
-  kind === 'special' ? SPECIAL_NUMBERS : kind === 'town' ? TOWN_NUMBERS : [];
+/** Alle Nummern, die es in diesem Plan für diese Art gibt. */
+export const numbersFor = (plan: Pick<Plan, 'dice'>, kind: PlaceKind): readonly number[] =>
+  kind === 'special' ? SPECIAL_NUMBERS : kind === 'town' ? townNumbers(diceOf(plan)) : [];
 
 /** So viele Nummern darf ein Ort dieser Art höchstens haben. */
 export const maxNumbers = (kind: PlaceKind): number =>

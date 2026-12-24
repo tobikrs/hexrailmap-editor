@@ -47,7 +47,7 @@
     onabroad: (on: boolean) => void;
   } = $props();
 
-  const most = numbersFor('town').length;
+  const most = numbersFor({}, 'town').length;
   // Was in den Feldern steht, auch halb Getipptes; die Größe ändert sich erst mit gültigen Zahlen.
   let wide = $derived<number | null>(cols);
   let tall = $derived<number | null>(rows);

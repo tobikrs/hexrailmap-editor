@@ -16,6 +16,7 @@ import {
   setRivers,
   updatePlace,
 } from '../../src/core/commands.ts';
+import { DEFAULT_DICE, placeLabel } from '../../src/core/dice.ts';
 import { fileName, parsePlan, PlanFileError, serializePlan } from '../../src/core/file.ts';
 import { fieldEdge, fieldDistance, parseField } from '../../src/core/hex.ts';
 import { History } from '../../src/core/history.ts';
@@ -25,7 +26,6 @@ import {
   fieldName,
   numberOwners,
   placeAt,
-  placeLabel,
   terrainOf,
   type Place,
   type Plan,
@@ -134,7 +134,7 @@ describe('Orte', () => {
     plan = addNumber(b, 25).apply(plan);
     plan = addNumber(b, 13).apply(plan);
     expect(numbersOf(plan)).toEqual([[11], [12, 13, 25], [1]]);
-    expect(placeLabel(plan.places[1]!)).toBe('12/13/25');
+    expect(placeLabel(DEFAULT_DICE, plan.places[1]!)).toBe('12/13/25');
     // Mehr als drei, ungültig, schon eigene, Sonderziel mit zweien: keine Wirkung.
     expect(addNumber(b, 14).apply(plan)).toBe(plan);
     expect(addNumber(a, 17).apply(plan)).toBe(plan);

@@ -1,11 +1,11 @@
 import { distance, fieldCenter, parseField, type Point } from './hex.ts';
 import { numberOwners, numbersFor, type Place, type PlaceKind, type Plan } from './plan.ts';
-import { MAX_TOWN_NUMBERS, TOWN_NUMBERS } from './rules.ts';
+import { MAX_TOWN_NUMBERS, SPECIAL_NUMBERS, TOWN_NUMBERS } from './rules.ts';
 
 /** Kleinste freie Nummer oder `null`, wenn alle vergeben sind. */
 export function nextNumber(plan: Plan, kind: PlaceKind): number | null {
   const owners = numberOwners(plan, kind);
-  return numbersFor(kind).find((n) => !owners.has(n)) ?? null;
+  return numbersFor(plan, kind).find((n) => !owners.has(n)) ?? null;
 }
 
 /** So viele Gegenden wie Zehnerstellen, je Gegend so viele Nummern wie Einerstellen. */
@@ -182,7 +182,7 @@ export function numberPlaces(
   places
     .filter((p) => p.kind === 'special')
     .sort((a, b) => diagonal(centerOf(a)) - diagonal(centerOf(b)))
-    .slice(0, numbersFor('special').length)
+    .slice(0, SPECIAL_NUMBERS.length)
     .forEach((place, i) => numbers.set(place.id, [i + 1]));
   return places.map((p) => ({ ...p, numbers: numbers.get(p.id) ?? [] }));
 }

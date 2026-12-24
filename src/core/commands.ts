@@ -192,7 +192,7 @@ export const addNumber = (id: string, number: number): Command => ({
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place || place.numbers.length >= maxNumbers(place.kind)) return plan;
-    if (place.numbers.includes(number) || !numbersFor(place.kind).includes(number)) return plan;
+    if (place.numbers.includes(number) || !numbersFor(plan, place.kind).includes(number)) return plan;
     const owner = numberOwners(plan, place.kind).get(number);
     return {
       ...plan,
@@ -224,7 +224,7 @@ export const changeNumber = (id: string, from: number, to: number): Command => (
   apply(plan) {
     const place = plan.places.find((p) => p.id === id);
     if (!place?.numbers.includes(from) || place.numbers.includes(to)) return plan;
-    if (!numbersFor(place.kind).includes(to)) return plan;
+    if (!numbersFor(plan, place.kind).includes(to)) return plan;
     const owner = numberOwners(plan, place.kind).get(to);
     return {
       ...plan,

@@ -2,6 +2,7 @@
  * The dice of a plan and everything that follows from them: which town numbers exist, how they are
  * written and how they split into regions. Each die gives one digit, a number is what one reads.
  */
+import type { Place, PlaceKind } from './plan.ts';
 
 /**
  * The dice of a plan in reading order, as written into the plan file: two sides of 4, 6, 8 or 10,
@@ -67,3 +68,11 @@ export function describeNumbers(dice: Dice): string {
   const places = ['erste Ziffer', 'zweite', 'dritte'];
   return `${range}, ${dice.map((sides, i) => `${places[i]} ${digits(sides)}`).join(', ')}`;
 }
+
+/** A number as it stands on the plan: 11, 05, 222 or S1. */
+export const numberLabel = (dice: Dice, kind: PlaceKind, number: number): string =>
+  kind === 'special' ? `S${number}` : writeNumber(dice, number);
+
+/** All numbers of a place, for example „25/26“. Empty if it has none. */
+export const placeLabel = (dice: Dice, place: Pick<Place, 'kind' | 'numbers'>): string =>
+  place.numbers.map((n) => numberLabel(dice, place.kind, n)).join('/');
