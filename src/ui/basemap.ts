@@ -23,7 +23,10 @@ const NAME = [
   ['get', 'name'],
 ] as const;
 
-/** Plain style that shows what the generator evaluates: water, heights, borders, places, railways. */
+/**
+ * Plain style that shows what the generator evaluates: water, heights, borders, places, ferries. Roads and
+ * railways only help with orientation.
+ */
 const STYLE: StyleSpecification = {
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',

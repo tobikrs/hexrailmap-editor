@@ -57,7 +57,7 @@ export class Editor {
   replaced: Plan[] = [];
   /** Spot visited last in map mode; it opens there again if the plan has no map reference. */
   mapSpot: GeoReference | null = null;
-  /** Fingerprint of the last plan from map mode, generator or example. */
+  /** Fingerprint of the last plan from map mode or an example. */
   #pristine = $state(pristineMark());
   /** The plan has been worked on by hand: replacing it should not happen unnoticed. */
   readonly handWork = $derived.by(() => isHandWork(this.plan, this.#pristine));
@@ -102,7 +102,7 @@ export class Editor {
     this.#travel(() => this.#history.redo());
   }
 
-  /** Whole plan as one step: new plan, loaded file, generator. */
+  /** Whole plan as one step: new plan, loaded file, example, map mode. */
   replace(plan: Plan, label: string): void {
     this.replaced.push(this.plan);
     this.selection = null;

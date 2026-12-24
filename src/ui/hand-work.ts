@@ -1,6 +1,6 @@
 /**
- * How can one tell that the plan has been worked on by hand? Map mode, generator and examples remember the
- * fingerprint of what they delivered; everything else counts as own work.
+ * How can one tell that the plan has been worked on by hand? Map mode and examples remember the fingerprint
+ * of what they delivered; everything else counts as own work.
  */
 import { serializePlan } from '../core/file.ts';
 import type { Plan } from '../core/plan.ts';
