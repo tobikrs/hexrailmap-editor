@@ -7,7 +7,7 @@ Taken from the original description of the idea (December 2026), extended by the
 - A hexagonal grid whose fields (tiles) can be edited.
 - Fields get the different surface types (terrain): flat land, hill, sea, lake.
 - Rivers can be drawn on the **edges** between fields.
-- Fields are pointy side up, and the map style uses straight lines like the original board.
+- Fields are pointy-top hexagons, and the map style uses straight lines like the original board.
 - Maps in landscape and portrait for A3, A2 and A1, plus custom sizes. A field is always 12 mm wide.
 - Places carry dice numbers, large cities two or three of them; there are also special destinations S1–S6 and ferries.
 - The dice belong to the plan: the default is two d6 (11–66), and two or three of d4, d6, d8 and d10 are possible. Each die gives one digit, the sum never counts. A panel in map mode and in the editor sets them and shows beforehand what follows; format and dice never change each other on their own.

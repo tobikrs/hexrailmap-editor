@@ -33,7 +33,7 @@ The documentation uses these words throughout. Where the code already has a word
 
 ## Grid (`core/hex.ts`)
 
-- Fields are pointy side up, odd rows are shifted right by half a field.
+- Fields are pointy-top hexagons, odd rows are shifted right by half a field.
 - Every field, vertex and edge has exactly one key: field `"col,row"` starting at 0, vertex `"x,y"` on an integer grid, edge `"vertex|vertex"`.
 - `fieldCenter`, `vertexPoint` and `edgeMidpoint` give millimetres from the top left corner of the plan, `fieldAt`, `vertexAt` and `edgeAt` convert back.
 - `edgeNet` delivers the network of edges, `netPath` the best way on it, `shortestPath` is the general search.
@@ -86,7 +86,7 @@ The documentation uses these words throughout. Where the code already has a word
 
 ## Plan file (`core/file.ts`)
 
-JSON with a version number, extension `.dampfross.json`. Format 4 is saved, with dice other than two d6 format 5 with `dice`; older program versions then report “neuere Version” (newer version). `settings` was added without a new number: the field may be missing, `parsePlan` rejects invalid values.
+JSON with a version number, extension `.dampfross.json`. Format 4 is saved, with dice other than two d6 format 5 with `dice`; older versions of the app then say that the file comes from a newer one. `settings` was added without a new number: the field may be missing, `parsePlan` rejects invalid values.
 
 | Format | Change | On opening |
 | --- | --- | --- |
@@ -272,7 +272,7 @@ Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIO
 Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- start`. Imports of TypeScript files carry the extension `.ts`.
 
 - **Browser tests:** `startApp()` in `tests/e2e/helper.ts` starts development server and Chromium, `errors` collects console errors. `startMapApp()` in `kartenmodus-helfer.ts` answers the map services from stored data and can let individual ones fail. `tests/e2e/map.ts` converts plan dimensions into screen points and reads the saved plan. Screenshots end up in `tests/e2e/screenshots/`.
-- **On GitHub**, every pull request and `main` run the same checks as `npm run verify` (`.github/workflows/verify.yml`), without the real map services. There, `CHROMIUM_PATH` names the browser, `E2E_WORKERS` the number of simultaneous browsers and `E2E_SLOWDOWN` how much longer tests take and may wait; if not given, `/usr/bin/chromium`, four and single apply. Actions are pinned to a commit hash. Whoever updates one changes hash and comment.
+- **On GitHub**, every pull request and `main` run the same checks as `npm run verify` (`.github/workflows/verify.yml`), without the real map services. There, `CHROMIUM_PATH` names the browser, `E2E_WORKERS` sets the number of simultaneous browsers and `E2E_SLOWDOWN` stretches all time limits by that factor; the defaults are `/usr/bin/chromium`, 4 and 1. Actions are pinned to a commit hash. Whoever updates one changes hash and comment.
 - **WebGL without a graphics card** needs the switches in `CHROMIUM_ARGS`.
 - **`beispiel-format2` and `beispiel-format3`** in `tests/fixtures/` are old plan files. Do not regenerate them, they test the conversion.
 - **Stored map data** in `tests/fixtures/` is at most 10 MB in total.

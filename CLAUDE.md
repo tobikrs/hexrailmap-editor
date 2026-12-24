@@ -24,7 +24,7 @@ Editor, print, generator, playability check, supplement sheet, examples and map 
 ## Rules
 
 - The plan is immutable. Changes go only as a `Command` through `History` or `Editor.run`.
-- Fields are pointy side up, 12 mm from edge to edge, only this orientation.
+- Fields are pointy-top hexagons, 12 mm from edge to edge, only this orientation.
 - Map style like the original: everything straight along the field edges, flat land white, no smoothing.
 - Building costs live only in `src/core/rules.ts`.
 - `src/render/font-metrics.json` is created with `node scripts/font-metrics.mjs`, do not edit it by hand.
@@ -53,7 +53,7 @@ Private repository `dampfross-map-editor`. It was created on 23.12.2026 from the
 
 ## Sessions, agents, models
 
-Save first on context and thinking effort, then on the model; the acceptance bar stays the same.
+Save on context and thinking effort first, then on the model; the acceptance bar stays the same.
 
 - Start a new session at stage boundaries, on a change of topic or above roughly 150,000 tokens, never in the middle of debugging. Only one session writes at a time.
 - Use agents only for lots of reading with a short answer (Haiku) or for self-contained, testable modules of about 15 steps or more (Sonnet). No parallel teams.

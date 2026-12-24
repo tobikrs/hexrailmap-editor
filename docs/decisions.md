@@ -14,7 +14,7 @@ Made during implementation, grouped by work stage. The requirements are in [`req
 ### Changed by the user on 23.12.2026
 
 - **Map style:** straight lines and exact to the field like the original board instead of “softly drawn”. Flat land and abroad white, hills orange-brown with outline and hatching, water blue with wavy lines, rivers and red border straight on the field edges, places as red hexagon rings with names in capitals, ship symbol instead of anchor, field coordinates, blue frame.
-- **Orientation:** hexagons pointy side up instead of flat top. Standard plan 32 × 24 fields (390 × 252.9 mm) instead of 38 × 21. Plans in the old grid (format 1) are rejected, not converted.
+- **Orientation:** pointy-top hexagons instead of flat-top. Standard plan 32 × 24 fields (390 × 252.9 mm) instead of 38 × 21. Plans in the old grid (format 1) are rejected, not converted.
 
 ### Decided independently
 
