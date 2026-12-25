@@ -399,4 +399,3 @@ Implemented on 25.12.2026 according to an approved plan.
 - In the properties, name and text stand above the photo, and the part shrinks and scrolls beside an open list.
 - A missing photo does not cost the text; such an answer is not kept, so that the photo is tried again.
 - The photo is shown whole, not cropped.
-
