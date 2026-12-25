@@ -41,6 +41,12 @@
       link: [LINKS.photon, 'Photon'],
     },
     {
+      who: 'Wikimedia (Wikipedia, Wikidata und Commons, USA)',
+      when: 'Erst wenn du mit der Maus auf einem Ort eines Plans aus echter Landschaft stehen bleibst oder ihn auswählst. Unter „Datei“ kannst du die Ortsinfo ausschalten.',
+      what: 'Deine IP-Adresse und der Name des Ortes, wenn die Suche im Umkreis nötig ist auch seine ungefähre Lage. Die Daten werden in die USA übermittelt.',
+      link: [LINKS.wikimediaPrivacy, 'Datenschutz bei Wikimedia'],
+    },
+    {
       who: 'GitHub (Meldungen)',
       when: 'Erst wenn du eine Meldung öffnest.',
       what: 'Deine IP-Adresse und die Angaben, die das Fenster vorher zeigt. Abgeschickte Meldungen sind öffentlich und tragen deinen GitHub-Namen.',
@@ -131,6 +137,7 @@
         </li>
         <li>Ortssuche: {@render link(LINKS.photon, 'Photon')}, Daten © OpenStreetMap-Mitwirkende</li>
         <li>Küsten, große Flüsse und Ländergrenzen: {@render link(LINKS.naturalEarth, 'Natural Earth')}, gemeinfrei</li>
+        <li>Ortsinfo: Texte aus der Wikipedia (CC BY-SA), Fotos von Wikimedia Commons mit Fotograf und Lizenz am Bild</li>
         <li>Schriften: Fira Sans, Fraunces und Geist, SIL Open Font License 1.1</li>
         <li>
           Höhen: {@render link(LINKS.terrainTiles, 'Mapzen/Tilezen Terrain Tiles')}

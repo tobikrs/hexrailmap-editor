@@ -17,6 +17,9 @@ export const CHROMIUM_ARGS = [
   '--disable-gpu-rasterization',
 ];
 
+/** Every host the place info asks. */
+export const WIKIMEDIA = /^https:\/\/([\w-]+\.)*(wikipedia|wikidata|wikimedia)\.org\//;
+
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const screenshotDir = fileURLToPath(new URL('./screenshots/', import.meta.url));
 
@@ -54,6 +57,10 @@ export async function startApp(viewport = { width: 1280, height: 800 }): Promise
     const browser = await chromium.launch({ executablePath: CHROMIUM, args: CHROMIUM_ARGS });
     cleanup.push(() => browser.close());
     const page = await browser.newPage({ viewport });
+    // No browser test asks the real Wikipedia; a test with stored answers routes over this one.
+    await page.context().route(WIKIMEDIA, (route) =>
+      route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }),
+    );
     // Report missing elements quickly, not only at the end of the test.
     page.setDefaultTimeout(patient(6_000));
     // The first load compiles the whole app; on a busy machine that takes longer.

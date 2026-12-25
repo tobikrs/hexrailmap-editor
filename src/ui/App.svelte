@@ -17,6 +17,7 @@
   import HelpDialog from './HelpDialog.svelte';
   import Lotse from './layouts/Lotse.svelte';
   import MapCanvas from './MapCanvas.svelte';
+  import { placeInfo } from './place-info.svelte.ts';
   import MapMode from './MapMode.svelte';
   import NewPlanDialog from './NewPlanDialog.svelte';
   import { nextStep, type Preview } from './preview.ts';
@@ -364,6 +365,7 @@
       { label: 'Datei öffnen', keys: 'Strg + O', run: () => fileInput.click() },
       { label: 'Frühere Pläne', run: () => (dialog = 'earlier') },
       { label: 'Beispiel öffnen', run: () => (dialog = 'example') },
+      { label: 'Ortsinfo aus der Wikipedia', checked: placeInfo.enabled, run: () => placeInfo.toggle() },
     ],
     startBlank: () => (starting = false),
     openNew,

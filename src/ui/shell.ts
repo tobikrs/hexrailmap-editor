@@ -30,7 +30,8 @@ export interface Shell {
   readonly dropping: boolean;
   readonly anchor: Anchor | null;
   readonly actions: Record<ActionId, Action>;
-  readonly fileEntries: { label: string; keys?: string; run: () => void }[];
+  /** An entry with `checked` is a switch. */
+  readonly fileEntries: { label: string; keys?: string; checked?: boolean; run: () => void }[];
   startBlank(): void;
   /** Opens “Neuer Plan”, optionally with a format preselected. */
   openNew(format?: Format): void;

@@ -4,6 +4,8 @@
   interface Entry {
     label: string;
     keys?: string;
+    /** Set for a switch. */
+    checked?: boolean;
     run: () => void;
   }
   let { entries }: { entries: Entry[] } = $props();
@@ -12,7 +14,7 @@
   let box: HTMLDivElement;
   let trigger: HTMLButtonElement;
 
-  const items = () => [...box.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  const items = () => [...box.querySelectorAll<HTMLElement>('[role^=menuitem]')];
 
   function show(): void {
     open = true;
@@ -61,11 +63,12 @@
   </button>
   {#if open}
     <div class="list" role="menu" aria-label="Datei">
-      {#each entries as { label, keys, run } (label)}
+      {#each entries as { label, keys, checked, run } (label)}
         <button
           type="button"
           class="quiet"
-          role="menuitem"
+          role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+          aria-checked={checked}
           tabindex="-1"
           onclick={() => {
             open = false;
@@ -74,6 +77,7 @@
         >
           {label}
           {#if keys}<kbd>{keys}</kbd>{/if}
+          {#if checked !== undefined}<kbd>{checked ? 'an' : 'aus'}</kbd>{/if}
         </button>
       {/each}
     </div>

@@ -111,7 +111,8 @@ test('operate menu and dialog with the keyboard', async () => {
   // The first entry only gets the focus with the next frame.
   await expect.poll(focused).toBe('Neuer leerer Plan');
   await press('ArrowUp');
-  expect(await focused()).toBe('Beispiel öffnen');
+  // The last entry is the switch for the place info.
+  expect(await focused()).toMatch(/^Ortsinfo aus der Wikipedia/);
   await press('Escape');
   expect(await page.getByRole('menu').count()).toBe(0);
   expect(await focused()).toBe('Datei');

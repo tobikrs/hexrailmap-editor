@@ -13,12 +13,14 @@
     type FieldKey,
     type Point,
   } from '../core/hex.ts';
+  import { placeAt } from '../core/plan.ts';
   import { surfaceAt, visibleOutline } from '../core/rim.ts';
   import { buildScene, ferryPoints } from '../render/scene.ts';
   import { COLOR_STYLE } from '../render/style.ts';
   import { shapesToSvg } from '../render/svg.ts';
   import Basemap from './Basemap.svelte';
   import type { Editor } from './editor.svelte.ts';
+  import PlaceCard from './PlaceCard.svelte';
   import { startDrag } from './pointer.ts';
   import { aimsAtPoint, previewField, previewPoint, type Preview } from './preview.ts';
   import type { Anchor, Insets } from './shell.ts';
@@ -57,6 +59,7 @@
   const PAPER = 5;
 
   let svg: SVGSVGElement;
+  let card = $state<ReturnType<typeof PlaceCard>>();
   let width = $state(0);
   let height = $state(0);
   /** Top left corner of the view in mm and pixels per mm. */
@@ -169,6 +172,7 @@
   let panFrom: { x: number; y: number; view: Point } | null = null;
 
   function onpointerdown(event: PointerEvent): void {
+    card?.close();
     if (event.button > 2 || drag || panFrom) return;
     // Take over an open name field first.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -199,6 +203,11 @@
     const { col, row } = fieldAt(pointer);
     hoverField = surfaceAt(editor.plan, col, row) ? fieldKey(col, row) : null;
     drag?.move(pointer);
+    // A finger does not rest over a place, and nothing opens while something is held.
+    if (!drag && event.pointerType !== 'touch') {
+      const place = hoverField ? placeAt(editor.plan, hoverField) : undefined;
+      card?.move(place ?? null, { x: event.clientX, y: event.clientY });
+    }
   }
 
   function onpointerup(): void {
@@ -213,6 +222,7 @@
     if (drag) return;
     pointer = null;
     hoverField = null;
+    card?.move(null);
   }
 
   let wheel: WheelSource = { mouse: false, time: 0 };
@@ -220,6 +230,7 @@
   /** The mouse wheel zooms, swiping on the trackpad pans, pinching (Ctrl + wheel) zooms. */
   function onwheel(event: WheelEvent): void {
     event.preventDefault();
+    card?.close();
     const box = svg.getBoundingClientRect();
     const at = { x: event.clientX - box.left, y: event.clientY - box.top };
     wheel = wheelSource(event, event.timeStamp, wheel);
@@ -259,6 +270,18 @@
   function onkeyup(event: KeyboardEvent): void {
     if (event.key === ' ') spaceHeld = false;
     if (event.key === 'Shift') shiftHeld = false;
+  }
+
+  // Keys that move or zoom the map take the card along no further.
+  $effect(() => {
+    void view;
+    untrack(() => card?.close());
+  });
+
+  /** Where a field is in pixels of the map. */
+  function locate(col: number, row: number) {
+    const c = fieldCenter(col, row);
+    return { x: (c.x - view.x) * view.scale, y: (c.y - view.y) * view.scale, reach: HEX_RADIUS * view.scale };
   }
 
   const outline = (key: FieldKey): string =>
@@ -424,6 +447,14 @@
       {/each}
     </g>
   </svg>
+  <PlaceCard
+    bind:this={card}
+    plan={editor.plan}
+    allowed={editor.tool === 'select' || editor.tool === 'hand'}
+    {locate}
+    {width}
+    {height}
+  />
 </div>
 
 <style>

@@ -117,6 +117,7 @@ The same conversion applies to the saved copy in the browser and “Frühere Pl�
 - **`load.ts`** loads what the generator needs. The address of the vector tiles contains a date stamp, so always get it via the TileJSON.
 - **`mercator.ts`** converts between world and plan millimetres. `nominalKm` converts the field width to 50° latitude; rules by scale are based on it and do not change on panning.
 - **`overview.ts`** turns the arcs of the country areas (`countries-110m`) into an SVG path, split at the date line, and computes window and frame of the overview map.
+- **`place-info.ts`** finds the article about a place of a plan with `geo`; the plan only knows name and field, so position and name decide, in this order: the article of exactly that name within two fields (at least 3 km); for special destinations the same article within one plan width; a search for the name nearby, towns and municipalities only (“Heide” becomes “Heide (Holstein)”). A town is never matched with a country (the dot “Luxemburg” is the city), and a redirect to an article of another name counts only if its first sentences name the place. The photo is the image of the Wikidata entry (P18), its credits come from Commons. `place-text.ts` cuts the introduction to two sentences without pronunciation and foreign names, turns HTML into text and admits only `https:` links. Fetching comes from outside as `fetch`, not as `Services`, because status and `Retry-After` matter. One place is asked at a time; answers, including “nothing”, are kept until the app closes, failures are not.
 - **`large-rivers.json`** is the river list by rank from Natural Earth, 210 KB packed. It is only loaded from 9 km per field and is created with `node scripts/flussliste.ts <folder>`.
 - **`names.ts`** chooses German or Latin names, **`sources.ts`** the source credits, **`search.ts`** queries Photon.
 
@@ -125,6 +126,7 @@ The same conversion applies to the saved copy in the browser and “Frühere Pl�
 | Waters, rivers, places, ferry lines, background map | OpenFreeMap (OpenStreetMap) |
 | Elevations | Terrain Tiles on AWS (Terrarium PNG) |
 | Place search | Photon, only on submitting the search |
+| Info about a town | German Wikipedia, Wikidata, Commons; only on resting on or selecting a place |
 | Country areas | `world-atlas` (Natural Earth), built in |
 | Major rivers | Natural Earth, built in |
 
@@ -267,6 +269,8 @@ Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIO
 - **`storage.ts`** keeps saving in the browser. Displaced plans are under “Frühere Pläne” (earlier plans), at most ten. When the page is closed, the app writes to `localStorage`, because IndexedDB no longer finishes then.
 - **Start view** only without a saved copy. An unreadable saved copy leads to a message.
 
+- **Place info:** `place-info.svelte.ts` holds the switch (`localStorage`, `dampfross.ortsinfo`) and the one source of answers; names from the network go to `reporting.remember`. `PlaceArticle.svelte` shows one answer, `PlaceCard.svelte` is the card at the pointer, `PlacePanel.svelte` the same in the properties. The card opens only on movement (not after a click, drag or zoom), only with “Auswählen” and “Schieben”, and takes `Esc` before the app does. The photo is loaded with `crossorigin="anonymous"`, so without cookies.
+
 ## About page, licenses, services
 
 - **Name:** `APP_NAME` and `APP_SUBTITLE` in `core/app-name.ts`; `index.html` repeats them. Files (`.dampfross.json`), the internal format and the names of the saved copy in the browser (`aktueller-plan`, `dampfross-ungesichert`, `dampfross.fertiger-plan`) keep the old name, so that existing plans still open. On the printed plan, “Dampfross-Spielplan” names the game.
@@ -275,14 +279,14 @@ Size and settings come from the open plan, otherwise 32 × 24 and `DEFAULT_OPTIO
 - **Version** (`ui/version.ts`): the number only stands in `package.json`; `scripts/version.ts` hands it and the commit to the build (`__APP_VERSION__`, `__APP_COMMIT__`). Without Git, or in an unpacked archive, the commit is empty. Only `VITE_RELEASE=1` makes a release: number, link to the changes and to the source at tag `v<version>`; otherwise “Entwicklungsstand” and the source at the commit.
 - **Reports** (`ui/report.ts`, `ui/ReportDialog.svelte`): the window lists what goes along, and only its link asks GitHub for anything. The field names are the `id`s of the forms in `.github/ISSUE_TEMPLATE/`. Error texts only leave through `redact` (`core/redact.ts`), which removes addresses, quoted text, file names, coordinates, long codes and every word that is, contains or starts like a word of a title, place name, file name or search word. It rather removes too much. Whoever adds a source of such names calls `reporting.remember`.
 - **Which errors offer a report:** faults of the app, not silent services. A message of the editor offers it if `notify` got a `detail`, and then stays until closed; the plan worker sends `detail` only for errors other than `GeoLoadError`; a preview error counts as a fault only if no download failed.
-- **Services** (`geo/services.ts`): every address of a foreign host, the address of the repository and the message per service; a test rejects addresses elsewhere in `src/`. Starting, drawing, opening a file and printing ask none of them (`tests/e2e/network.test.ts`).
+- **Services** (`geo/services.ts`): every address of a foreign host, the address of the repository and the message per service; a test rejects addresses elsewhere in `src/`. Starting, drawing, opening a file and printing ask none of them, nor does resting on a town while the place info is off (`tests/e2e/network.test.ts`). The hosts of photos come with the answers of Commons.
 - **Licenses** (`scripts/licenses.ts`): at build time, the packages behind the modules and assets of page and workers, plus those named in source maps of prebuilt modules, go with their license texts into `dist/licenses.json`. `licenses/<package>.txt` supplies a missing text (`/` written as `__`). `licenses/inlined.json` lists by hand what `@pdf-lib/fontkit` carries inside without a source map, with the texts in `licenses/fontkit/`; **check it when that package changes.** The development server lists the dependencies of `package.json` instead. `tests/unit/licenses.test.ts` builds the app and turns red if a text is missing.
 
 ## Tests and scripts
 
 Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- start`. Imports of TypeScript files carry the extension `.ts`.
 
-- **Browser tests:** `startApp()` in `tests/e2e/helper.ts` starts development server and Chromium, `errors` collects console errors. `startMapApp()` in `map-mode-helper.ts` answers the map services from stored data and can let individual ones fail. `tests/e2e/map.ts` converts plan dimensions into screen points and reads the saved plan. Screenshots end up in `tests/e2e/screenshots/`.
+- **Browser tests:** `startApp()` in `tests/e2e/helper.ts` starts development server and Chromium, `errors` collects console errors, and Wikimedia answers with nothing unless a test routes over it; stored answers are in `tests/fixtures/wikimedia.json`. `startMapApp()` in `map-mode-helper.ts` answers the map services from stored data and can let individual ones fail. `tests/e2e/map.ts` converts plan dimensions into screen points and reads the saved plan. Screenshots end up in `tests/e2e/screenshots/`.
 - **On GitHub**, every pull request and `main` run the same checks as `npm run verify` (`.github/workflows/verify.yml`, on `main` called by `main.yml`), without the real map services. There, `CHROMIUM_PATH` names the browser, `E2E_WORKERS` sets the number of simultaneous browsers and `E2E_SLOWDOWN` stretches all time limits by that factor; the defaults are `/usr/bin/chromium`, 4 and 1. Every time limit of its own in a browser test goes through `patient(ms)` from `helper.ts`, otherwise it is too tight on GitHub. Actions are pinned to a commit hash. Whoever updates one changes hash and comment.
 - **Releases** (`.github/workflows/main.yml`): after green checks on `main`, [release-please](https://github.com/googleapis/release-please) keeps a pull request with the next version up to date; merging it creates tag and release, and the same run builds that tag and puts it on GitHub Pages. Only with the repository variable `RELEASE_ENABLED` and only in `tobikrs/hexrailmap-editor`. `release-please-config.json` holds the settings, `.release-please-manifest.json` the last version; release-please writes the latter, together with `CHANGELOG.md` and the version in `package.json`. `title.yml` checks the titles of pull requests. How to publish: [“Releases”](../README.md#releases).
 - **WebGL without a graphics card** needs the switches in `CHROMIUM_ARGS`.
@@ -311,6 +315,13 @@ Single test: `npm run test -- tests/unit/app.test.ts` or `npm run test:e2e -- st
 
 - The list of code inside `@pdf-lib/fontkit` (`licenses/inlined.json`) was compiled by reading its bundle and is not checked by a test.
 - `redact` only knows the names that the app has met. A fault of the generator could quote a name from the map data that no plan carries yet; unquoted, it would stay in the report.
+
+### Place info
+
+- Equal names in small areas can lead to the wrong article; position and type of place narrow it down but cannot rule it out. Texts and photos come live and are not checked beforehand.
+- A place renamed or moved by hand is looked up anew by what it then says.
+- Pronunciation and foreign names are recognised by a list of signs and languages; an unusual one stays in brackets.
+- Without a mouse, the info is only in the properties of the selected place.
 
 ### Print
 

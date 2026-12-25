@@ -84,8 +84,9 @@ export function allCommands(shell: Shell): Command[] {
       run: action.run,
     });
   }
-  for (const { label, run } of fileEntries) {
-    list.push({ id: `datei-${label}`, label, words: 'Datei', icon: 'file', group: 'Plan', run });
+  for (const { label, checked, run } of fileEntries) {
+    const note = checked === undefined ? {} : { note: checked ? 'an' : 'aus' };
+    list.push({ id: `datei-${label}`, label, words: 'Datei', ...note, icon: 'file', group: 'Plan', run });
   }
   for (const format of FORMATS) {
     list.push({
