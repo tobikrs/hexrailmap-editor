@@ -23,6 +23,7 @@
   import DiceRow from './DiceRow.svelte';
   import type { Editor } from './editor.svelte.ts';
   import Icon from './Icon.svelte';
+  import PlacePanel from './PlacePanel.svelte';
 
   let { editor, findings, ondice }: { editor: Editor; findings: Finding[]; ondice: () => void } = $props();
 
@@ -255,6 +256,8 @@
         </button>
       </div>
     </section>
+    <!-- Its own part, which shrinks and scrolls, so that an open list stays in the window. -->
+    <div class="info"><PlacePanel plan={editor.plan} {place} /></div>
   {:else if ferry}
     <section>
       {@render head('Fähre', 'Auswahl aufheben', () => (editor.selection = null))}
@@ -348,6 +351,17 @@
   section + section {
     border-top: 1px solid var(--line);
   }
+  .info {
+    flex: 0 1 auto;
+    overflow-y: auto;
+  }
+  .info:has(:global(article)) {
+    min-height: 9rem;
+    border-top: 1px solid var(--line);
+  }
+  .info + .open {
+    border-top: 1px solid var(--line);
+  }
   .open {
     display: flex;
     flex: 0 1 auto;
@@ -355,7 +369,8 @@
     min-height: 0;
   }
   /* Some lines of the list stay visible next to the properties. */
-  section + .open {
+  section + .open,
+  .info + .open {
     flex-shrink: 1;
     min-height: min(17rem, 60%);
   }

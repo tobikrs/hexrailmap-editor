@@ -1,7 +1,10 @@
 /** Starting, drawing, opening a file and printing ask no foreign server for anything. */
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { firstVisit, patient, startApp, type App } from './helper.ts';
-import { clickField, FIXTURE } from './map.ts';
+import { parsePlan } from '../../src/core/file.ts';
+import { fieldCenter, parseField } from '../../src/core/hex.ts';
+import { clickField, fileMenu, FIXTURE, toScreen } from './map.ts';
 
 let app: App;
 const foreign: string[] = [];
@@ -41,10 +44,42 @@ test('start, drawing, opening a file and printing stay at home', async () => {
   expect(app.errors).toEqual([]);
 });
 
-test('the watch does see foreign requests: map mode asks the map services', async () => {
+test('a real town asks Wikimedia only when rested on, and not while the place info is off', async () => {
   const { page } = app;
   await page.getByRole('button', { name: 'Schließen', exact: true }).click();
   await page.locator('dialog').waitFor({ state: 'detached' });
+  await fileMenu(page, 'Beispiel öffnen');
+  await page.locator('dialog').getByRole('button', { name: 'Deutschland' }).click();
+  await page.getByText('Beispiel „Deutschland“ geöffnet.').waitFor();
+  await page.keyboard.press('v');
+  const plan = parsePlan(readFileSync(new URL('../../beispiele/deutschland.dampfross.json', import.meta.url), 'utf8'));
+  const { col, row } = parseField(plan.places.find((p) => p.name === 'Kiel')!.field);
+  const kiel = await toScreen(page, fieldCenter(col, row));
+  const hover = async () => {
+    await page.mouse.move(kiel.x - 20, kiel.y);
+    await page.mouse.move(kiel.x, kiel.y);
+    await page.waitForTimeout(900);
+  };
+  const toggle = async () => {
+    await page.getByRole('button', { name: 'Datei', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: /Ortsinfo/ }).click();
+  };
+
+  await toggle();
+  await hover();
+  await page.mouse.click(kiel.x, kiel.y);
+  await page.waitForTimeout(900);
+  expect(foreign).toEqual([]);
+  // Switched on again, the selected town is asked about.
+  await toggle();
+  await expect.poll(() => foreign.some((url) => url.startsWith('https://de.wikipedia.org/'))).toBe(true);
+  foreign.length = 0;
+  // The route above cuts the request off, which the browser notes.
+  app.errors.length = 0;
+});
+
+test('the watch does see foreign requests: map mode asks the map services', async () => {
+  const { page } = app;
   await page.getByRole('button', { name: /^(Echte Landschaft|Ausschnitt ändern)$/ }).click();
   await expect.poll(() => foreign.some((url) => url.includes('openfreemap')), { timeout: patient(20_000) }).toBe(true);
 });

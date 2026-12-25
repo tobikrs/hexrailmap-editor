@@ -378,3 +378,25 @@ Implemented on 24.12.2026 according to an approved plan, switched off until the 
 
 - **On `main`, the checks run as part of the release workflow,** so that they run once per commit and a release cannot overtake them.
 - **Runs on `main` are not cancelled** by a newer commit, otherwise a release could stop halfway.
+
+## Info about towns
+
+Implemented on 25.12.2026 according to an approved plan.
+
+- **Loads without asking.** It starts only on resting or selecting, and can be switched off; the privacy text says who receives what.
+- **German Wikipedia, live, nothing stored in the plan.** Generator, plan file and print stay unchanged.
+- **The photo is the image of the Wikidata entry,** not the main image of the article, which is mostly a coat of arms, flag or map. Without photographer and license there is no photo.
+- **Only in the editor, with “Auswählen” and “Schieben”.** The card would cover the map while drawing, and in map mode the map moves.
+- **One place at a time, nothing in advance,** because Wikipedia slows down quick searches.
+
+### Decided independently
+
+- The switch is a checkable entry in the “Datei” menu, the only menu; it also appears in the command search.
+- Only movement opens the card; a click, drag or zoom closes it until the pointer moves again.
+- Below the photo's credit stands the license of the text, and “Foto” links to the file page on Commons.
+- A license link with `http:` or without a scheme is raised to `https:`; a license other than public domain or CC0 without a link means no photo.
+- Two rules beyond the plan against wrong articles: no country for a town or dot, and a redirect to another name only if the text names the place. The second costs one of the 160 places of the examples; 156 find an article.
+- In the properties, name and text stand above the photo, and the part shrinks and scrolls beside an open list.
+- A missing photo does not cost the text; such an answer is not kept, so that the photo is tried again.
+- The photo is shown whole, not cropped.
+

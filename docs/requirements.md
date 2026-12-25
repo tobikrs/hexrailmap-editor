@@ -24,6 +24,13 @@ Taken from the original description of the idea (December 2026), extended by the
 - Ideally, you can edit the generated plan afterwards. It does not have to be finished, but should provide much of the basic structure.
 - Countries outside the playing area can be marked off as abroad when generating; in the plan, a border stands for this.
 
+## Info about towns
+
+- Resting the pointer on a real town in the editor shows a small card: photo, name, two sentences, a link to Wikipedia, photographer and license. The selected place shows the same beside the plan.
+- The card does not ask before loading; it can be switched off. Drawing tools show none, and map mode shows none.
+- Without a matching article or network nothing appears. No photo without photographer and license.
+- Plan file and print stay as they are.
+
 ## Zoom
 
 - Zoom in and out.

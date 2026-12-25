@@ -1,0 +1,789 @@
+{
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Kiel&redirects=1&prop=coordinates%7Cpageprops%7Cextracts&coprop=type&ppprop=wikibase_item%7Cdisambiguation&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 2822460,
+     "ns": 0,
+     "title": "Kiel",
+     "coordinates": [
+      {
+       "lat": 54.32321,
+       "lon": 10.14019,
+       "primary": true,
+       "type": "city"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1707"
+     },
+     "extract": "Kiel ist die Landeshauptstadt Schleswig-Holsteins. Mit 251.842 Einwohnern (31. Dezember 2025) ist sie dessen bevölkerungsreichste Stadt. Als Holstenstadt tom Kyle im 13. Jahrhundert gegründet, wurde sie im Jahr 1900 zur Großstadt. Heute ist Kiel die nördlichste Großstadt Deutschlands und gehört zu den 30 größten Städten Deutschlands. Die Stadt ist kreisfrei und bildet das Zentrum der Region Kiel.\nKiel liegt an der Ostsee (Kieler Förde) und ist Endpunkt der meistbefahrenen künstlichen Wasserstraße der Welt, des international Kiel Canal genannten Nord-Ostsee-Kanals. Kiel ist traditionell ein bedeutender Marinestützpunkt. Bekannt ist die Stadt durch die Kieler Woche, durch den Handballverein THW Kiel, den Fußballverein Holstein Kiel und durch die kulinarische Spezialität Kieler Sprotten.\nVon wirtschaftlicher Bedeutung sind neben dem Dienstleistungssektor, die größte deutsche Werft ThyssenKrupp Marine Systems und der Seehafen mit Fährverbindungen nach Skandinavien und ins Baltikum. Kiel ist Sitz dreier Hochschulen: der Christian-Albrechts-Universität, der Hochschule für Angewandte Wissenschaften Kiel sowie der Muthesius Kunsthochschule."
+    }
+   ]
+  }
+ },
+ "https://www.wikidata.org/w/api.php?format=json&formatversion=2&origin=*&action=wbgetclaims&entity=Q1707&property=P18": {
+  "claims": {
+   "P18": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P18",
+      "hash": "3c879a9b7b99c4758d72f511bf9e8424b62b332e",
+      "datavalue": {
+       "value": "KielerStadtzentrumLuftaufnahme.jpg",
+       "type": "string"
+      },
+      "datatype": "commonsMedia"
+     },
+     "type": "statement",
+     "id": "q1707$F5474A65-DC69-4360-9735-7422E435A92F",
+     "rank": "normal"
+    }
+   ]
+  }
+ },
+ "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=File%3AKielerStadtzentrumLuftaufnahme.jpg&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=500&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 84111,
+     "ns": 6,
+     "title": "File:KielerStadtzentrumLuftaufnahme.jpg",
+     "imagerepository": "local",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/KielerStadtzentrumLuftaufnahme.jpg/500px-KielerStadtzentrumLuftaufnahme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+       "thumbwidth": 500,
+       "thumbheight": 375,
+       "responsiveUrls": {
+        "2": "https://upload.wikimedia.org/wikipedia/commons/6/62/KielerStadtzentrumLuftaufnahme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled"
+       },
+       "thumbattribs": {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/KielerStadtzentrumLuftaufnahme.jpg/500px-KielerStadtzentrumLuftaufnahme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "decoding": "async",
+        "loading": "lazy",
+        "width": 500,
+        "height": 375,
+        "srcset": "https://upload.wikimedia.org/wikipedia/commons/6/62/KielerStadtzentrumLuftaufnahme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled 2x"
+       },
+       "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/KielerStadtzentrumLuftaufnahme.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:KielerStadtzentrumLuftaufnahme.jpg",
+       "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/84111",
+       "extmetadata": {
+        "Artist": {
+         "value": "Klaas Ole Kürtz (<a href=\"//commons.wikimedia.org/wiki/User:Drbashir117\" title=\"User:Drbashir117\">Drbashir117</a>)",
+         "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+         "value": "CC BY-SA 2.5",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by-sa/2.5",
+         "source": "commons-desc-page"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Wien&redirects=1&prop=coordinates%7Cpageprops%7Cextracts&coprop=type&ppprop=wikibase_item%7Cdisambiguation&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 5632,
+     "ns": 0,
+     "title": "Wien",
+     "coordinates": [
+      {
+       "lat": 48.20833333,
+       "lon": 16.37305556,
+       "primary": true,
+       "type": "city"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1741"
+     },
+     "extract": "Wien (Aussprache [viːn] ) ist die Bundeshauptstadt der Republik Österreich und zugleich eines der neun österreichischen Bundesländer. Mit mehr als 2 Millionen Einwohnern ist das an der Donau gelegene Wien die bevölkerungsreichste Großstadt Österreichs sowie die zweitgrößte Stadt des deutschen Sprachraums und Mitteleuropas. Sie ist die fünftgrößte Stadt der Europäischen Union, die zehntgrößte Stadt Europas und die 190. größte Stadt der Welt. Im Großraum Wien leben etwa drei Millionen Menschen – das entspricht rund einem Drittel der österreichischen Gesamtbevölkerung.\nArchitektonisch ist die Stadt bis heute vor allem von den Bauwerken um die Wiener Ringstraße aus der Gründerzeit, aber auch von Barock und Jugendstil (Wiener Moderne bzw. Wiener Secessionsstil) geprägt. Durch seine Rolle als kaiserliche Reichshaupt- und Residenzstadt des Kaisertums Österreich ab 1804 wurde Wien zu einem kulturellen und politischen Zentrum Europas. Um das Jahr 1910, als Wien noch Hauptstadt der Habsburgermonarchie war, zählte die Stadt über zwei Millionen Einwohner. Das historische Zentrum von Wien sowie das Schloss Schönbrunn gehören heute zum UNESCO-Weltkulturerbe. Mit jährlich über 8 Millionen Touristen…"
+    }
+   ]
+  }
+ },
+ "https://www.wikidata.org/w/api.php?format=json&formatversion=2&origin=*&action=wbgetclaims&entity=Q1741&property=P18": {
+  "claims": {
+   "P18": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P18",
+      "hash": "141bc9d981547ef5b9f07a29abd1d2b9d308ef9f",
+      "datavalue": {
+       "value": "Wien katedra sw Szczepana widok z wiezy 6.jpg",
+       "type": "string"
+      },
+      "datatype": "commonsMedia"
+     },
+     "type": "statement",
+     "id": "Q1741$c2850d5d-44be-3210-5e17-c0869ac166d9",
+     "rank": "normal"
+    }
+   ]
+  }
+ },
+ "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=File%3AWien+katedra+sw+Szczepana+widok+z+wiezy+6.jpg&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=500&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 54280496,
+     "ns": 6,
+     "title": "File:Wien katedra sw Szczepana widok z wiezy 6.jpg",
+     "imagerepository": "local",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg/500px-Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+       "thumbwidth": 500,
+       "thumbheight": 333,
+       "responsiveUrls": {
+        "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg/1280px-Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+       },
+       "thumbattribs": {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg/500px-Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "decoding": "async",
+        "loading": "lazy",
+        "width": 500,
+        "height": 333,
+        "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg/1280px-Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+       },
+       "url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Wien_katedra_sw_Szczepana_widok_z_wiezy_6.jpg",
+       "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/54280496",
+       "extmetadata": {
+        "Artist": {
+         "value": "<a href=\"//commons.wikimedia.org/wiki/User:Andrzej_O\" title=\"User:Andrzej O\">Andrzej Otrębski</a>",
+         "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+         "value": "CC BY-SA 4.0",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by-sa/4.0",
+         "source": "commons-desc-page"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Heide&redirects=1&prop=coordinates%7Cpageprops%7Cextracts&coprop=type&ppprop=wikibase_item%7Cdisambiguation&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 4284075,
+     "ns": 0,
+     "title": "Heide",
+     "pageprops": {
+      "disambiguation": "",
+      "wikibase_item": "Q1526724"
+     },
+     "extract": "Heide steht für:\n\nHeide (Landschaft), ein Landschaftstyp\nDahlener Heide, Landschaft im Freistaat Sachsen\nKönigsbrücker Heide, Landschaft im Freistaat Sachsen\nLüneburger Heide, Landschaft in Niedersachsen\nNiederschlesische Heide, Landschaft in der Lausitz\nRominter Heide, Landschaft in Ostpreußen, Russland\nTucheler Heide (Hinterpommern), Landschaft in Polen\nUeckermünder Heide, Landschaft in Mecklenburg-Vorpommern\neine Pflanzengattung, siehe Heidekräuter\neine „ungläubige“ Person aus Sicht der Christen, siehe Heidentum\nHeide (Name), Vor- und Familienname – dort auch zu Namensträgern\n\nHeide heißen folgende geographische Objekte:\nStädte und Gemeinden:\n\nHeide (Holstein), Kreisstadt des Kreises Dithmarschen, Schleswig-Holstein\nStadt- und Ortsteile in Deutschland:\n\nHeide (Asbach), Ortsteil der Gemeinde Asbach, Landkreis Neuwied, Rheinland-Pfalz\nHeide (Barmen), Ortslage in der Stadt Wuppertal, Nordrhein-Westfalen\nHeide (Bergisch Gladbach), Ortslage im Stadtteil Hand der Stadt Bergisch Gladbach, Rheinisch-Bergischer Kreis, Nordrhein-Westfalen\nHeide (Bernsdorf), Siedlung im Ortsteil Wiednitz der Stadt Bernsdorf, Landkreis Bautzen, Sachsen\nHeide (Bochum), Ortslage in Wattenscheid, Stadt Bochum,…"
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrsearch=intitle%3A%22Heide%22+nearcoord%3A12km%2C54.2073%2C9.0703&gsrlimit=10&colimit=10&prop=coordinates%7Cpageprops&coprop=type&ppprop=wikibase_item%7Cdisambiguation": {
+  "batchcomplete": true,
+  "continue": {
+   "gsroffset": 10,
+   "continue": "gsroffset||"
+  },
+  "query": {
+   "pages": [
+    {
+     "pageid": 31220,
+     "ns": 0,
+     "title": "Heide (Holstein)",
+     "index": 1,
+     "coordinates": [
+      {
+       "lat": 54.19508,
+       "lon": 9.09274,
+       "primary": true,
+       "type": "city"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q492322"
+     }
+    },
+    {
+     "pageid": 336255,
+     "ns": 0,
+     "title": "Fachhochschule Westküste",
+     "index": 3,
+     "coordinates": [
+      {
+       "lat": 54.19527778,
+       "lon": 9.12166667,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1391235"
+     }
+    },
+    {
+     "pageid": 733069,
+     "ns": 0,
+     "title": "Bahnbetriebswerk Heide",
+     "index": 6,
+     "coordinates": [
+      {
+       "lat": 54.1902,
+       "lon": 9.1031,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q800305"
+     }
+    },
+    {
+     "pageid": 1102983,
+     "ns": 0,
+     "title": "Gymnasium Heide-Ost",
+     "index": 9,
+     "coordinates": [
+      {
+       "lat": 54.20081111,
+       "lon": 9.11608889,
+       "primary": true,
+       "type": "building"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1549296"
+     }
+    },
+    {
+     "pageid": 2803282,
+     "ns": 0,
+     "title": "Bahnhof Heide (Holst)",
+     "index": 4,
+     "coordinates": [
+      {
+       "lat": 54.193039,
+       "lon": 9.100982,
+       "primary": true,
+       "type": "railwaystation"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q800902"
+     }
+    },
+    {
+     "pageid": 3504552,
+     "ns": 0,
+     "title": "Sender Heide",
+     "index": 2,
+     "coordinates": [
+      {
+       "lat": 54.195467,
+       "lon": 9.248333,
+       "primary": true,
+       "type": "building"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1719815"
+     }
+    },
+    {
+     "pageid": 4426097,
+     "ns": 0,
+     "title": "Wasserturm Heide",
+     "index": 8,
+     "coordinates": [
+      {
+       "lat": 54.19769444,
+       "lon": 9.09747222,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1264578"
+     }
+    },
+    {
+     "pageid": 8120758,
+     "ns": 0,
+     "title": "Raffinerie Heide",
+     "index": 7,
+     "coordinates": [
+      {
+       "lat": 54.157832,
+       "lon": 9.074402,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q15841584"
+     }
+    },
+    {
+     "pageid": 8358513,
+     "ns": 0,
+     "title": "Werner-Heisenberg-Gymnasium (Heide)",
+     "index": 5,
+     "coordinates": [
+      {
+       "lat": 54.19772,
+       "lon": 9.09228,
+       "primary": true,
+       "type": "building"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q18029553"
+     }
+    },
+    {
+     "pageid": 9086747,
+     "ns": 0,
+     "title": "St. Jürgen (Heide)",
+     "index": 10,
+     "coordinates": [
+      {
+       "lat": 54.194427,
+       "lon": 9.09195,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q21644406"
+     }
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Heide+%28Holstein%29&prop=extracts&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 31220,
+     "ns": 0,
+     "title": "Heide (Holstein)",
+     "extract": "Heide (niederdeutsch Heid) ist eine Mittelstadt in Schleswig-Holstein und die Kreisstadt des Kreises Dithmarschen."
+    }
+   ]
+  }
+ },
+ "https://www.wikidata.org/w/api.php?format=json&formatversion=2&origin=*&action=wbgetclaims&entity=Q492322&property=P18": {
+  "claims": {
+   "P18": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P18",
+      "hash": "24b2409c58d81ca0e3bf78ccbf22172b9073e442",
+      "datavalue": {
+       "value": "Heide am markt.JPG",
+       "type": "string"
+      },
+      "datatype": "commonsMedia"
+     },
+     "type": "statement",
+     "id": "Q492322$1B565C22-1D5D-4AD2-BAD2-42B392CEF205",
+     "rank": "normal",
+     "references": [
+      {
+       "hash": "fa278ebfc458360e5aed63d5058cca83c46134f1",
+       "snaks": {
+        "P143": [
+         {
+          "snaktype": "value",
+          "property": "P143",
+          "hash": "e4f6d9441d0600513c4533c672b5ab472dc73694",
+          "datavalue": {
+           "value": {
+            "entity-type": "item",
+            "numeric-id": 328,
+            "id": "Q328"
+           },
+           "type": "wikibase-entityid"
+          },
+          "datatype": "wikibase-item"
+         }
+        ]
+       },
+       "snaks-order": [
+        "P143"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=File%3AHeide+am+markt.JPG&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=500&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 3880881,
+     "ns": 6,
+     "title": "File:Heide am markt.JPG",
+     "imagerepository": "local",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Heide_am_markt.JPG/500px-Heide_am_markt.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+       "thumbwidth": 500,
+       "thumbheight": 334,
+       "responsiveUrls": {
+        "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Heide_am_markt.JPG/1280px-Heide_am_markt.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+       },
+       "thumbattribs": {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Heide_am_markt.JPG/500px-Heide_am_markt.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "decoding": "async",
+        "loading": "lazy",
+        "width": 500,
+        "height": 334,
+        "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Heide_am_markt.JPG/1280px-Heide_am_markt.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+       },
+       "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Heide_am_markt.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Heide_am_markt.JPG",
+       "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/3880881",
+       "extmetadata": {
+        "Artist": {
+         "value": "<a href=\"//commons.wikimedia.org/wiki/User:Southgeist\" title=\"User:Southgeist\">Dirk Ingo Franke</a>",
+         "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+         "value": "CC BY-SA 2.0 de",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by-sa/2.0/de/deed.en",
+         "source": "commons-desc-page"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Schwyz&redirects=1&prop=coordinates%7Cpageprops%7Cextracts&coprop=type&ppprop=wikibase_item%7Cdisambiguation&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 19972,
+     "ns": 0,
+     "title": "Schwyz",
+     "pageprops": {
+      "disambiguation": "",
+      "wikibase_item": "Q446085"
+     },
+     "extract": "Schwyz [ʃviːts] (französisch Schwytz oder Schwyz) steht für:\n\neinen Schweizer Kanton, siehe Kanton Schwyz\neinen Bezirk eines Schweizer Kantons, siehe Bezirk Schwyz\neine Gemeinde im Kanton Schwyz, der Hauptort des Schweizer Bezirks und Kantons, siehe Schwyz (Gemeinde)\neine Ortschaft (Ortsteil), auch «Flecken» genannt, in der gleichnamigen politischen Gemeinde, siehe Schwyz, Abschnitt Geographie\nein Schiff (Baujahr 1959) auf dem Vierwaldstättersee, siehe Schwyz (Schiff)\n\nSiehe auch:\n\nSchwietz"
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrsearch=intitle%3A%22Schwyz%22+nearcoord%3A23km%2C47.0232%2C8.6650&gsrlimit=10&colimit=10&prop=coordinates%7Cpageprops&coprop=type&ppprop=wikibase_item%7Cdisambiguation": {
+  "batchcomplete": true,
+  "continue": {
+   "gsroffset": 10,
+   "continue": "gsroffset||"
+  },
+  "query": {
+   "pages": [
+    {
+     "pageid": 21745,
+     "ns": 0,
+     "title": "Kanton Schwyz",
+     "index": 1,
+     "coordinates": [
+      {
+       "lat": 47.05,
+       "lon": 8.7,
+       "primary": true,
+       "type": "adm1st"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q12433"
+     }
+    },
+    {
+     "pageid": 885022,
+     "ns": 0,
+     "title": "Fronalpstock (Schwyz)",
+     "index": 6,
+     "coordinates": [
+      {
+       "lat": 46.96805556,
+       "lon": 8.6375,
+       "primary": true,
+       "type": "mountain"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q235840"
+     }
+    },
+    {
+     "pageid": 2283784,
+     "ns": 0,
+     "title": "Forum Schweizer Geschichte Schwyz",
+     "index": 5,
+     "coordinates": [
+      {
+       "lat": 47.02119444,
+       "lon": 8.65180556,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1425698"
+     }
+    },
+    {
+     "pageid": 2585869,
+     "ns": 0,
+     "title": "Rickenbach SZ",
+     "index": 4,
+     "coordinates": [
+      {
+       "lat": 47.0147,
+       "lon": 8.6671,
+       "primary": true,
+       "type": "city"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1760092"
+     }
+    },
+    {
+     "pageid": 2890227,
+     "ns": 0,
+     "title": "Kantonsschule Kollegium Schwyz",
+     "index": 2,
+     "coordinates": [
+      {
+       "lat": 47.024504,
+       "lon": 8.653557,
+       "primary": true,
+       "type": "building"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q1728118"
+     }
+    },
+    {
+     "pageid": 3943127,
+     "ns": 0,
+     "title": "Antoniuskapelle (Schwyz)",
+     "index": 8,
+     "coordinates": [
+      {
+       "lat": 47.012798,
+       "lon": 8.66197,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q606968"
+     }
+    },
+    {
+     "pageid": 5706622,
+     "ns": 0,
+     "title": "Pädagogische Hochschule Schwyz",
+     "index": 3,
+     "coordinates": [
+      {
+       "lat": 47.04499,
+       "lon": 8.55329,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q2044172"
+     }
+    },
+    {
+     "pageid": 7068235,
+     "ns": 0,
+     "title": "Oberallmeindkorporation Schwyz",
+     "index": 10,
+     "coordinates": [
+      {
+       "lat": 47.0052,
+       "lon": 8.648,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q2008897"
+     }
+    },
+    {
+     "pageid": 9847778,
+     "ns": 0,
+     "title": "Staatsarchiv des Kantons Schwyz",
+     "index": 9,
+     "coordinates": [
+      {
+       "lat": 47.0245,
+       "lon": 8.65442,
+       "primary": true,
+       "type": "building"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q14848094"
+     }
+    },
+    {
+     "pageid": 10016567,
+     "ns": 0,
+     "title": "Standseilbahn Schwyz–Stoos",
+     "index": 7,
+     "coordinates": [
+      {
+       "lat": 46.99107,
+       "lon": 8.67331,
+       "primary": true,
+       "type": "landmark"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q37821693"
+     }
+    }
+   ]
+  }
+ },
+ "https://de.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=Aarau&redirects=1&prop=coordinates%7Cpageprops%7Cextracts&coprop=type&ppprop=wikibase_item%7Cdisambiguation&exintro=1&explaintext=1&exchars=1200": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 28565,
+     "ns": 0,
+     "title": "Aarau",
+     "coordinates": [
+      {
+       "lat": 47.39285,
+       "lon": 8.04434,
+       "primary": true,
+       "type": "city"
+      }
+     ],
+     "pageprops": {
+      "wikibase_item": "Q14274"
+     },
+     "extract": "Aarau [ˈaːraʊ], im schweizerdeutschen Ortsdialekt [ˈɑːɾaʊ], ist eine Mittelstadt und Einwohnergemeinde im Schweizer Kanton Aargau. Sie ist Hauptort dieses Kantons und gleichzeitig des Bezirks Aarau. Die Stadt liegt 39 km südöstlich von Basel, 38 km westlich von Zürich, 67 km nordöstlich von Bern (jeweils Luftlinie) und ist Teil der Nordwestschweiz.\nDie Stadt am rechten Ufer der Aare liegt am Nordrand des Schweizer Mittellandes und am Übergang zum Jura-Gebirge. Die westliche Stadtgrenze bildet gleichzeitig die Grenze zum Kanton Solothurn. Aarau zählt über 21'000 Einwohner und ist damit seit 2024 nach Baden die zweitbevölkerungsreichste Gemeinde des Kantons. In der engen Agglomeration wohnen rund 80'000 Personen, im Wirtschaftsraum Aarau gut 220'000.\nZwischen 1240 und 1250 von den Grafen von Kyburg gegründet, erhielt Aarau im Jahr 1283 von den Habsburgern das Stadtrecht. Ab 1415 war Aarau eine Untertanenstadt Berns und nach Einführung der Reformation im Jahr 1528 einer der Tagsatzungsorte der Eidgenossenschaft. Von März bis September 1798, im ersten Jahr der Helvetischen Republik, war Aarau die erste Hauptstadt der Schweiz. Seit 1803 ist Aarau Kantonshauptstadt und erfüllt seither als…"
+    }
+   ]
+  }
+ },
+ "https://www.wikidata.org/w/api.php?format=json&formatversion=2&origin=*&action=wbgetclaims&entity=Q14274&property=P18": {
+  "claims": {
+   "P18": [
+    {
+     "mainsnak": {
+      "snaktype": "value",
+      "property": "P18",
+      "hash": "e050675dca0ebab6614c7897fbb95d0156b33b73",
+      "datavalue": {
+       "value": "Aarau Altstadt Kirche 8941.jpg",
+       "type": "string"
+      },
+      "datatype": "commonsMedia"
+     },
+     "type": "statement",
+     "id": "Q14274$5dae97a4-4b79-1cd1-d264-70178ab198b6",
+     "rank": "normal"
+    }
+   ]
+  }
+ },
+ "https://commons.wikimedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&titles=File%3AAarau+Altstadt+Kirche+8941.jpg&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=500&iiextmetadatafilter=Artist%7CLicenseShortName%7CLicenseUrl": {
+  "batchcomplete": true,
+  "query": {
+   "pages": [
+    {
+     "pageid": 14983361,
+     "ns": 6,
+     "title": "File:Aarau Altstadt Kirche 8941.jpg",
+     "imagerepository": "local",
+     "imageinfo": [
+      {
+       "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Aarau_Altstadt_Kirche_8941.jpg/500px-Aarau_Altstadt_Kirche_8941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+       "thumbwidth": 500,
+       "thumbheight": 221,
+       "responsiveUrls": {
+        "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Aarau_Altstadt_Kirche_8941.jpg/1280px-Aarau_Altstadt_Kirche_8941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+       },
+       "thumbattribs": {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Aarau_Altstadt_Kirche_8941.jpg/500px-Aarau_Altstadt_Kirche_8941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+        "decoding": "async",
+        "loading": "lazy",
+        "width": 500,
+        "height": 221,
+        "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Aarau_Altstadt_Kirche_8941.jpg/1280px-Aarau_Altstadt_Kirche_8941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+       },
+       "url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/Aarau_Altstadt_Kirche_8941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+       "descriptionurl": "https://commons.wikimedia.org/wiki/File:Aarau_Altstadt_Kirche_8941.jpg",
+       "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/14983361",
+       "extmetadata": {
+        "Artist": {
+         "value": "<a href=\"//commons.wikimedia.org/wiki/User:LuFiLa\" title=\"User:LuFiLa\">Lutz Fischer</a>",
+         "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+         "value": "CC BY-SA 4.0",
+         "source": "commons-desc-page",
+         "hidden": ""
+        },
+        "LicenseUrl": {
+         "value": "https://creativecommons.org/licenses/by-sa/4.0",
+         "source": "commons-desc-page"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

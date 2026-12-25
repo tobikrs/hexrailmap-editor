@@ -13,6 +13,7 @@ This is an unofficial fan project, not a product of the makers or publishers of 
 - Draw a plan by hand: terrain, rivers, borders, places, special destinations and ferries.
 - Or lay a frame over the real world and get a finished plan of the landscape there.
 - Check whether the plan can be played.
+- Rest the pointer on a real town to see a photo and two sentences about it.
 - Print it on your own printer or make a PDF for a print shop.
 
 ## Getting started
@@ -50,7 +51,7 @@ On the first start, type the name of a place, and the generator looks for it on 
 - Keyboard: arrows move (further with Shift), `+` and `-` zoom, `0` jumps to the start, `/` searches, Enter applies.
 - “Alle Quellen” (all sources) at the bottom right shows where the data comes from.
 
-Afterwards, the “Echte Karte” (real map) slider at the bottom right of the editor fades in the landscape behind the plan. Search and map mode need an internet connection, nothing else does.
+Afterwards, the “Echte Karte” (real map) slider at the bottom right of the editor fades in the landscape behind the plan. Search, map mode and the info about a town need an internet connection, nothing else does.
 
 ### Editing
 
@@ -64,6 +65,12 @@ Afterwards, the “Echte Karte” (real map) slider at the bottom right of the e
 - “Ortsliste” lists all places by number. “Neu nummerieren” (renumber) below it hands out the numbers of the [dice](#dice) again, region by region. If you give a place a number that is already taken, you take it away from the other place; the list shows the numbers that have become free.
 - “Prüfung” names whatever gets in the way of playing, such as duplicate numbers or unreachable places; free numbers are only a hint. Click a finding to jump to the spot.
 - Undo with `Ctrl + Z`. The question mark at the top right (key `?`) shows all shortcuts.
+
+### About a town
+
+On a plan from real landscape, rest the pointer for a moment on a place, special destination or red dot: a card shows a photo, the name, two sentences from the German Wikipedia with a link to read on, and who took the photo under which license. It works with the tools “Auswählen” (select) and “Schieben” (pan), stays while the pointer is on the place or the card, and `Esc` closes it. If a place is selected, for instance in the list of places, the same stands beside the plan.
+
+The card asks Wikimedia, only when you rest on or select a place; “Datei” > “Ortsinfo aus der Wikipedia” switches it off, and the browser remembers that. Where no article matches the name and position, nothing appears. Plans drawn by hand have no position, so they show none.
 
 ### Dice
 
@@ -109,7 +116,7 @@ This is a hobby project, with no promise when you will get an answer.
 
 ## Data sources
 
-The maps, the example plans in [`beispiele/`](beispiele/) and the stored test data in [`tests/fixtures/`](tests/fixtures/) contain data from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL). Map tiles come from [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/), elevations from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), coasts, major rivers and country areas from [Natural Earth](https://www.naturalearthdata.com/), and the place search is [Photon](https://photon.komoot.io/). The app lists all credits under “Über, Quellen, Datenschutz” (about, sources, privacy).
+The maps, the example plans in [`beispiele/`](beispiele/) and the stored test data in [`tests/fixtures/`](tests/fixtures/) contain data from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, available under the Open Database License (ODbL). Map tiles come from [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://openmaptiles.org/), elevations from [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), coasts, major rivers and country areas from [Natural Earth](https://www.naturalearthdata.com/), and the place search is [Photon](https://photon.komoot.io/). The info about a town comes live from the [German Wikipedia](https://de.wikipedia.org/) (texts under CC BY-SA), [Wikidata](https://www.wikidata.org/) and [Wikimedia Commons](https://commons.wikimedia.org/) (photos, each with its own license); nothing of it is stored in the plan or the print. The app lists all credits under “Über, Quellen, Datenschutz” (about, sources, privacy).
 
 ## Running your own copy
 
